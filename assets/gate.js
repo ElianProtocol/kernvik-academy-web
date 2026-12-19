@@ -14,11 +14,23 @@ async function content(s){const raw=await call(PATH,{token:s.access_token});pars
 async function leave(){try{const s=session();if(navigator.onLine&&s)await call('/auth/v1/logout?scope=local',{token:s.access_token,method:'POST'})}catch{}localStorage.removeItem(SESSION);try{await CACHE.clear()}catch{}location.reload()}
 window.KVPrivateLogout=leave;
 window.KVPrivateRefreshOffline=async pw=>{const s=session();if(!s||!navigator.onLine)throw Error('Требуется интернет');const raw=await lock('kv-auth-refresh',()=>call('/auth/v1/token?grant_type=password',{method:'POST',body:{email:s.user.email,password:pw}}));const auth=JSON.parse(raw);if(auth.user?.id!==s.user.id)throw Error('Аккаунт изменился');const next=writeSession(auth);const text=await content(next);await CACHE.save(next.user.id,pw,text)};
+// Keep browser/password-manager autofill away from content search. Preserve real typed queries.
+function guardSearch(root=document){const seen=new WeakSet(),manual=new WeakSet(),selector='input[type="search"],input#q,input#query';
+ function clear(el){const email=session()?.user?.email;if(email&&!manual.has(el)&&el.value.trim().toLowerCase()===email.toLowerCase()){el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));}}
+ function init(el){if(seen.has(el))return;seen.add(el);el.setAttribute('autocomplete','off');el.setAttribute('name','kernvik-content-search-'+(el.id||'field'));el.setAttribute('data-lpignore','true');el.setAttribute('data-1p-ignore','true');el.setAttribute('data-bwignore','true');el.setAttribute('data-form-type','other');el.setAttribute('autocapitalize','none');el.setAttribute('spellcheck','false');
+  el.addEventListener('focus',()=>clear(el));
+  el.addEventListener('beforeinput',e=>{if(e.isTrusted&&['insertText','insertCompositionText','insertFromPaste','deleteContentBackward','deleteContentForward'].includes(e.inputType))manual.add(el)});
+  el.addEventListener('keydown',e=>{if(e.isTrusted&&e.key.length===1&&!e.ctrlKey&&!e.metaKey)manual.add(el)});el.addEventListener('paste',()=>manual.add(el));
+  el.addEventListener('input',()=>{if(!manual.has(el))clear(el)},true);for(const n of [0,150,600,1500,3500])setTimeout(()=>{if(el.isConnected)clear(el)},n);
+ }
+ function scan(n){if(n.nodeType!==1&&n.nodeType!==9)return;if(n.matches?.(selector))init(n);n.querySelectorAll?.(selector).forEach(init)}
+ scan(root);const ob=new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes)scan(n)});ob.observe(root===document?document.body:root,{childList:true,subtree:true});
+}
 async function loadPage(raw){const payload=parse(raw);const type=location.pathname.endsWith('/watchlist.html')?'watchlist':'academy';const parsed=new DOMParser().parseFromString(payload.pages[type],'text/html');if(!parsed.body)throw Error('Ошибка документа');
  const scripts=Array.from(parsed.querySelectorAll('script')).map(x=>({src:x.getAttribute('src'),code:x.textContent}));for(const s of parsed.querySelectorAll('script'))s.remove();
  const allowed=new Set(['assets/pwa.js','assets/sync-core.js','assets/cloud-sync.js']);for(const s of scripts)if(s.src&&!allowed.has(s.src))throw Error('Неожиданный скрипт');
  const pwaStatus=document.querySelector('.kv-status');document.documentElement.lang='ru';document.documentElement.dataset.theme=parsed.documentElement.dataset.theme||'dark';document.title=parsed.title;for(const old of document.head.querySelectorAll('link[rel=stylesheet],style'))if(old.getAttribute('href')!=='assets/pwa.css')old.remove();for(const n of parsed.head.querySelectorAll('style,link[rel=stylesheet]')){if(n.getAttribute('href')==='assets/pwa.css')continue;document.head.append(document.importNode(n,true));}
- document.body.replaceWith(document.importNode(parsed.body,true));if(pwaStatus)document.body.append(pwaStatus);window.KVProtected=true;opened=true;
+ document.body.replaceWith(document.importNode(parsed.body,true));if(pwaStatus)document.body.append(pwaStatus);window.KVProtected=true;opened=true;guardSearch();
  try{for(const s of scripts){if(s.src==='assets/pwa.js')continue;await new Promise((ok,no)=>{const node=document.createElement('script');let blob;if(s.src)node.src=s.src;else {blob=URL.createObjectURL(new Blob([s.code],{type:'text/javascript'}));node.src=blob}node.onload=()=>{if(blob)URL.revokeObjectURL(blob);ok()};node.onerror=()=>{if(blob)URL.revokeObjectURL(blob);no(Error('Не удалось загрузить учебный интерфейс'))};document.body.append(node)})}}catch(e){document.body.textContent='Ошибка загрузки. Обнови страницу.';throw e;}
 }
 async function offline(s){if(!s){views(null);show('Войди с интернетом, чтобы создать офлайн-копию.',true);return;}const available=await CACHE.exists(s.user.id);views(s,available);show(available?'Доступна зашифрованная офлайн-копия.':'Офлайн-копия не создана. Подключись к интернету.',!available)}
