@@ -46,12 +46,65 @@ if(location.origin==='https://elianprotocol.github.io' && location.pathname.star
  }
 }
 const status=document.createElement('div');status.className='kv-status';status.setAttribute('role','status');status.hidden=true;const label=document.createElement('span');const button=document.createElement('button');button.textContent='Обновить';button.hidden=true;status.append(label,button);document.body.append(status);
-let reg,hasUpdate=false,refresh=false,timer;
-function show(message,update=false,timeout=0){clearTimeout(timer);label.textContent=message;button.hidden=!update;status.hidden=false;if(timeout)timer=setTimeout(()=>{if(!hasUpdate&&navigator.onLine)status.hidden=true},timeout)}
-function state(){if(hasUpdate){show('Доступна новая версия',true);return}if(!navigator.onLine)show('Без сети · сохранённая версия');else if(navigator.serviceWorker.controller)show('Офлайн готов',false,4000);else show('Подготовка офлайн-режима…')}
-function offer(){hasUpdate=true;state()}
-button.addEventListener('click',()=>{if(!reg?.waiting)return;refresh=true;button.disabled=true;label.textContent='Обновление…';reg.waiting.postMessage({type:'ACTIVATE'});});
-navigator.serviceWorker.addEventListener('controllerchange',()=>{if(refresh){location.reload();return}hasUpdate=false;state()});
-window.addEventListener('online',()=>{state();reg?.update().catch(()=>{})});window.addEventListener('offline',state);window.addEventListener('pageshow',()=>reg?.update().catch(()=>{}));
-navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>{reg=r;state();if(r.waiting&&navigator.serviceWorker.controller)offer();r.addEventListener('updatefound',()=>{const worker=r.installing;if(worker)worker.addEventListener('statechange',()=>{if(worker.state==='installed'){if(navigator.serviceWorker.controller)offer();else state()}if(worker.state==='redundant'&&!navigator.serviceWorker.controller)show('Офлайн пока недоступен',false,6000)})});r.update().catch(()=>{});}).catch(()=>show('Офлайн пока недоступен',false,6000));
+let reg,timer,checking,lastCheck=0,changed=false;
+const initial=navigator.serviceWorker.controller;
+const watched=new WeakSet();
+function show(message,update=false,timeout=0){
+ clearTimeout(timer);
+ label.textContent=message;
+ button.hidden=!update;
+ status.hidden=false;
+ if(timeout)timer=setTimeout(()=>{if(!changed&&!reg?.waiting)status.hidden=true},timeout);
+}
+function state(){
+ if(changed||reg?.waiting&&navigator.serviceWorker.controller)return show('Доступна новая версия',true);
+ if(!navigator.onLine)return show('Без сети · сохранённая версия');
+ status.hidden=true;
+}
+function watch(){
+ const worker=reg?.installing;
+ if(worker&&!watched.has(worker)){
+  watched.add(worker);
+  worker.addEventListener('statechange',()=>{
+   if(worker.state==='redundant'&&!navigator.serviceWorker.controller)
+    show('Офлайн пока недоступен',false,6000);
+   else state();
+  });
+ }
+ state();
+}
+function check(force=false){
+ if(!reg||document.hidden)return;
+ watch();
+ if(!navigator.onLine||checking||reg.installing||reg.waiting||changed)return;
+ if(!force&&Date.now()-lastCheck<30000)return;
+ lastCheck=Date.now();
+ checking=reg.update().then(watch).catch(()=>{lastCheck=0}).finally(()=>{checking=null});
+}
+button.addEventListener('click',()=>{
+ if(reg?.waiting&&!changed){
+  reg.waiting.postMessage({type:'ACTIVATE'});
+  return;
+ }
+ if(changed)location.reload();
+});
+// Keep the current lesson and any unsaved input open until the user reloads.
+let previous=initial;
+navigator.serviceWorker.addEventListener('controllerchange',()=>{
+ const next=navigator.serviceWorker.controller;
+ if(previous&&next&&previous!==next)changed=true;
+ previous=next;
+ state();
+});
+window.addEventListener('online',()=>check(true));
+window.addEventListener('offline',state);
+window.addEventListener('pageshow',()=>check());
+window.addEventListener('focus',()=>check());
+document.addEventListener('visibilitychange',()=>check());
+navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>{
+ reg=r;
+ r.addEventListener('updatefound',watch);
+ watch();
+ check(true);
+}).catch(()=>show('Офлайн пока недоступен',false,6000));
 })();
