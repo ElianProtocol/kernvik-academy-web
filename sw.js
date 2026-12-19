@@ -1,0 +1,15 @@
+'use strict';
+const VERSION='f9b36bd8bb68461c', PREFIX='kernvik-private-shell-', CACHE=PREFIX+VERSION;
+const ROOT=new URL(self.registration.scope);
+const FILES=["index.html", "watchlist.html", "manifest.webmanifest", "assets/cloud-sync.js", "assets/gate.css", "assets/gate.js", "assets/icon-192.png", "assets/icon-512.png", "assets/private-cache.js", "assets/pwa.css", "assets/pwa.js", "assets/sync-core.js", "assets/sync.css"];
+const URLS=FILES.map(path=>new URL(path,ROOT).href);
+const KNOWN=new Set(URLS);
+self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(URLS.map(url=>new Request(url,{cache:'reload'})))} )()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{await Promise.all((await caches.keys()).filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim()})()));
+self.addEventListener('message',event=>{if(event.data?.type==='ACTIVATE')event.waitUntil(self.skipWaiting())});
+self.addEventListener('fetch',event=>{const req=event.request;if(req.method!=='GET')return;const url=new URL(req.url);if(url.origin!==ROOT.origin||!url.pathname.startsWith(ROOT.pathname))return;
+let key=url.href;
+if(req.mode==='navigate'){if(url.pathname===ROOT.pathname)key=new URL('index.html',ROOT).href;else{url.search='';key=url.href;}}
+if(!KNOWN.has(key))return;
+event.respondWith((async()=>{const cache=await caches.open(CACHE);return (await cache.match(key))||fetch(req)})());
+});
