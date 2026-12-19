@@ -43,7 +43,7 @@
  .kv-academy-shell .top-actions>button span{display:none}
  .kv-academy-shell .kv-account-dock{margin:0;gap:0}
  .kv-academy-shell .topbar .kv-account-button{font-size:0!important;width:44px;height:42px;padding:0!important;position:relative}
- .kv-academy-shell .topbar .kv-account-button::before{content:'☁';font-size:21px;line-height:1}
+ .kv-academy-shell .topbar .kv-account-button::before{content:none}
  .kv-academy-shell .topbar .kv-account-dock>span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
  .kv-academy-shell .content{padding:18px 12px calc(88px + env(safe-area-inset-bottom));width:100%;min-width:0;overflow-wrap:anywhere}
  .kv-academy-shell .hero{padding:19px 16px}
