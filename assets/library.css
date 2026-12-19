@@ -1,0 +1,42 @@
+/* The embedded catalogue keeps its own layout and progress state. */
+html{overflow-x:hidden}
+body{min-width:0}
+main{width:100%;padding:20px 24px 36px}
+header{padding-top:0}
+header h1{font-size:clamp(27px,4vw,39px);margin:0 0 8px}
+header p{font-size:14px;margin:0 0 12px}
+header .kv-account-dock{margin:10px 0 0}
+header .kv-account-dock>span{overflow-wrap:anywhere}
+.kv-lesson-link{color:#8ce8ce;font-size:13px}
+.start{display:none}
+.actions .kv-play{background:#65d5bb;color:#08241e;font-weight:750;border-color:transparent;padding:9px 13px}
+.actions .kv-original{background:transparent;border:1px solid #334455;color:#aabbcb;font-weight:500;padding:8px}
+.actions{justify-content:flex-start}
+.actions .watch{margin-left:auto}
+html[data-theme=light]{color-scheme:light;background:#edf2f7;color:#182b3d}
+html[data-theme=light] :is(.entry,.stats div,.source,input,select,button){background:#fff;color:#182b3d;border-color:#ccd8e5}
+html[data-theme=light] :is(header p,.stats small,.meta,.entry p,.backup small,#count,.source small,.notice){color:#4e6479}
+html[data-theme=light] :is(.stats b,.kv-lesson-link){color:#147963}
+html[data-theme=light] .tab[aria-selected="true"]{background:#ddf0e9;color:#147963}
+html[data-theme=light] .actions .kv-original{color:#315ab0}
+html[data-theme=light] .actions .kv-play{background:#147963;color:#fff}
+@media(max-width:650px){
+ main{padding:15px 13px 27px}
+ .stats{gap:7px;margin:14px 0}
+ .stats div{min-width:0;flex:1 1 0;padding:8px}
+ .stats b{font-size:22px}
+ .stats small{display:block;font-size:11px;line-height:1.3}
+ .tabs{display:grid;grid-template-columns:1fr 1.15fr .8fr;gap:3px;margin-top:12px}
+ .tab{min-width:0;justify-content:center;padding:8px 3px;white-space:normal;font-size:12px;min-height:44px}
+ .tab span{min-width:0;font-size:11px}
+ .controls{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+ .controls input,.controls select{grid-column:1/-1;width:100%;min-width:0;font-size:16px}
+ .controls button,.actions a,.actions button,.backup button{min-height:44px}
+ .actions .kv-play{flex:1 1 auto}
+ .actions .watch{margin-left:0;flex:1 1 100%}
+ .actions a{display:inline-flex;align-items:center;justify-content:center}
+ .entry{padding:14px}
+ .backup small{font-size:11px}
+ .section h2{font-size:19px}
+ .kv-sync-dialog{padding:15px}
+}
