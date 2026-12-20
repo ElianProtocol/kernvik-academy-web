@@ -33,7 +33,7 @@ window.KVCheckCopy=async pw=>{
  if(!opened||!id||!await CACHE.exists(id))return null;
  if(!pw)return {};
  const data=await verified(await CACHE.load(id,pw));
- return {notes:await window.KVNotes.check(data.vault),review:data.media?.review};
+ return {notes:await window.KVNotes.check(data.vault),soc:data.media?.soc?.length,review:data.media?.review};
 };
 window.KVPrivateRefreshOffline=async pw=>{const s=session();if(!s||!navigator.onLine)throw Error('Требуется интернет');const raw=await lock('kv-auth-refresh',()=>call('/auth/v1/token?grant_type=password',{method:'POST',body:{email:s.user.email,password:pw}}));const auth=JSON.parse(raw);if(auth.user?.id!==s.user.id)throw Error('Аккаунт изменился');const next=writeSession(auth);const {raw:text}=await content(next);await CACHE.save(next.user.id,pw,text)};
 // Keep browser/password-manager autofill away from content search. Preserve real typed queries.

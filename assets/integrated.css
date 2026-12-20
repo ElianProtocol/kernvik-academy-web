@@ -69,3 +69,10 @@
  .kv-player-dialog{padding:13px}
 }
 @media(prefers-reduced-motion:reduce){.kv-mobile-nav{scroll-behavior:auto}}
+
+.kv-shift label{display:block;padding:12px 0;overflow-wrap:anywhere;cursor:pointer}
+.kv-shift input[type=checkbox]{width:20px;height:20px;vertical-align:middle}
+.kv-shift :is(select,textarea,progress){width:100%;min-width:0}
+.kv-shift button{max-width:100%;white-space:normal;text-align:left;margin:4px 6px 4px 0}
+.kv-shift #kv-desk{scroll-margin-top:85px}
+.kv-shift small{display:inline-block}

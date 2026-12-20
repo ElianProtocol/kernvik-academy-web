@@ -61,6 +61,7 @@ function ready(A){
    else{
     row('Уроки',true,'Копия открылась, целостность курса и видеотеки подтверждена.');
     row('Конспекты',!!data.notes,data.notes?data.notes+' шт.':'Обнови копию.',true);
+    row('Виртуальный SOC',data.soc>=6,data.soc?data.soc+' заданий':'Обнови копию.',true);
     const complete=data.review?.length===38&&data.review.every(q=>q?.length===7);
     row('Дополнительные карточки',complete,complete?'266 шт.':'Обнови копию.',true);
    }
@@ -75,5 +76,75 @@ function ready(A){
  form.onsubmit=e=>{e.preventDefault();const pw=field.value;field.value='';check(pw)};
  check('');
 }
-window.KVWork={ready};
+let cases=[],owner;
+function init(media){
+ cases=Array.isArray(media?.soc)?media.soc:[];
+ owner=JSON.parse(localStorage.getItem('kv-cloud-session-v1')).user.id;
+}
+function el(root,tag,text,click){
+ const e=document.createElement(tag);if(text!=null)e.textContent=text;
+ if(click){e.type='button';e.onclick=click}
+ root.append(e);return e;
+}
+function soc(A){
+ const key='kv-soc-v1:'+owner, actions=['Закрыть как штатную активность','Запросить дополнительные данные','Срочно передать на L2'];
+ const saved=JSON.parse(localStorage.getItem(key)||'{}');
+ A.innerHTML='<section class="card kv-shift"><div class="eyebrow">Учебная смена · SOC L1</div><h1>Виртуальный SOC</h1><p class="muted">События вымышлены. Решения и черновики хранятся на этом устройстве. Не вводи рабочие данные.</p><div id="kv-desk"></div></section>';
+ const desk=A.querySelector('#kv-desk');
+ if(!cases.length){desk.textContent='Подключись к интернету, перезапусти академию и обнови офлайн-копию через облако.';return}
+ function queue(){
+  desk.replaceChildren();
+  const count=cases.filter((_,i)=>saved[i]?.passed).length;
+  el(desk,'h2','Разобрано '+count+' из '+cases.length);
+  const bar=el(desk,'progress');bar.max=cases.length;bar.value=count;
+  cases.forEach(([title],i)=>{
+   if(i%2===0)el(desk,'h3',['Основы','Контекст','Расследование'][i/2]);
+   const line=el(desk,'p'),state=saved[i];
+   el(line,'button','#00'+(i+1)+' · '+title,()=>open(i));
+   el(line,'small',state?.passed?' ✓ Зачёт':state?.sent?' Повторить':state?' Черновик':' Новый');
+  });
+ }
+ function open(i){
+  const [title,task,logs,proof,answer,why]=cases[i];
+  const d=saved[i]??={selected:[],action:'',note:''};
+  desk.replaceChildren();
+  el(desk,'button','← Очередь',queue);
+  el(desk,'h2',title);el(desk,'p',task);
+  el(desk,'h3','1. Отметь события, на которых основан вывод');
+  const box=el(desk,'div');
+  const checks=logs.map((line,j)=>{
+   const label=el(box,'label'),c=el(label,'input');c.type='checkbox';c.checked=d.selected.includes(j);label.append(' '+(j+1)+'. '+line);return c;
+  });
+  el(box,'h3','2. Выбери действие');
+  const select=el(box,'select');select.setAttribute('aria-label','Действие');
+  el(select,'option','Выбери решение').value='';
+  actions.forEach((v,j)=>el(select,'option',v).value=j);select.value=d.action;
+  el(box,'h3','3. Запиши вывод для следующей смены');
+  const note=el(box,'textarea');note.rows=4;note.placeholder='Время, объект, что произошло и что проверить дальше';note.value=d.note;
+  const warn=el(desk,'p');warn.role='status';
+  function store(){
+   d.selected=checks.flatMap((c,j)=>c.checked?[j]:[]);d.action=select.value;d.note=note.value;
+   try{localStorage.setItem(key,JSON.stringify(saved));warn.textContent='Сохранено на устройстве'}catch{warn.textContent='Нет места для сохранения. Скопируй отчёт вручную.'}
+  }
+  box.oninput=store;
+  if(!d.sent){
+   el(desk,'button','Проверить решение',()=>{
+    if(!checks.some(c=>c.checked)||!select.value||!note.value.trim()){warn.textContent='Выбери события, действие и запиши вывод.';return}
+    store();d.sent=true;d.passed=+d.action===answer&&d.selected.join()===proof.join();store();open(i);
+   }).className='primary';
+  }else{
+   [...checks,select,note].forEach(c=>c.disabled=true);
+   const result=el(desk,'h3',d.passed?'Зачёт':'Разбор решения');
+   el(desk,'p',actions[answer]+' · строки '+proof.map(j=>j+1).join(', '));
+   el(desk,'p',why);el(desk,'small','Оценены события и действие. Сравни свой отчёт с разбором самостоятельно.');
+   const foot=el(desk,'p');
+   if(!d.passed)el(foot,'button','Повторить',()=>{d.sent=false;store();open(i)});
+   el(foot,'button',i+1<cases.length?'Следующий тикет':'К очереди',()=>i+1<cases.length?open(i+1):queue());
+   result.scrollIntoView({block:'center'});
+  }
+  if(!d.sent)desk.scrollIntoView({block:'start'});
+ }
+ queue();
+}
+window.KVWork={ready,init,soc};
 })();
