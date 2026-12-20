@@ -43,6 +43,8 @@ import secrets
 import mimetypes
 import hashlib
 import time
+from http.client import HTTPConnection, HTTPException
+import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HOST = '127.0.0.1'
@@ -52,12 +54,19 @@ ROOT = Path.home()/'storage/downloads/KERNVIK'
 KEY = Path.home()/'.kernvik-video-key'
 TICKETS = {}
 
+def rotate():
+    with tempfile.NamedTemporaryFile(mode='w', dir=KEY.parent, delete=False) as f:
+        f.write(secrets.token_urlsafe(18))
+    os.replace(f.name,KEY)
+
 def secret():
     if not KEY.exists():
-        with open(os.open(KEY, os.O_CREAT|os.O_EXCL|os.O_WRONLY, 0o600),'w') as f:
-            f.write(secrets.token_urlsafe(18))
+        rotate()
+    return read_key()
+
+def read_key():
     key = KEY.read_text().strip()
-    if not re.fullmatch(r'[\w-]{24}',key):
+    if not re.fullmatch(r'[a-zA-Z0-9_-]{24}',key):
         raise ValueError('Повреждён ключ KERNVIK')
     return key
 
@@ -181,15 +190,28 @@ class Video(BaseHTTPRequestHandler):
             return self.send_error(403)
         if self.command=='OPTIONS':
             return self.reply(204)
+        try:
+            key=read_key()
+        except (OSError,ValueError):
+            return self.reply(503)
+        with LOCK:
+            if key!=self.server.key:
+                TICKETS.clear()
+                self.server.key=key
+        if self.command=='GET' and re.fullmatch('/pair/[a-f0-9]{32}',self.path):
+            proof=hmac.digest(key.encode(),self.path.encode(),'sha256').hex().encode()
+            self.reply(200,len(proof))
+            self.wfile.write(proof)
+            return
         if self.command=='DELETE':
-            if not self.path.startswith('/remove/') or not secrets.compare_digest(self.headers.get('Authorization','').encode(),('Bearer '+self.server.key).encode()):
+            if not self.path.startswith('/remove/') or not secrets.compare_digest(self.headers.get('Authorization','').encode(),('Bearer '+key).encode()):
                 return self.reply(403)
             try:
                 return self.reply(remove_one(self.path[8:]))
             except OSError:
                 return self.reply(409)
         if self.path=='/videos':
-            if not secrets.compare_digest(self.headers.get('Authorization','').encode(),('Bearer '+self.server.key).encode()):
+            if not secrets.compare_digest(self.headers.get('Authorization','').encode(),('Bearer '+key).encode()):
                 return self.reply(403)
             try:
                 items=scan()
@@ -256,15 +278,57 @@ def serve():
         server.key=secret()
         server.serve_forever()
 
+def verify_service(key):
+    client=HTTPConnection(HOST,PORT,timeout=8)
+    try:
+        # Never pass the key to an unknown listener on the local port.
+        path='/pair/'+secrets.token_hex(16)
+        client.request('GET',path,headers={'Origin':ORIGIN})
+        proof=client.getresponse()
+        expected=hmac.digest(key.encode(),path.encode(),'sha256').hex().encode()
+        if proof.status!=200 or not hmac.compare_digest(proof.read(65),expected):
+            raise SystemExit('Старая или другая служба на порту 38671. Перезагрузи планшет и повтори --pair.')
+        client.close()
+        client.request('GET','/videos',headers={'Origin':ORIGIN,'Authorization':'Bearer '+key})
+        response=client.getresponse()
+        if response.status!=200:
+            raise SystemExit(f'HTTP {response.status}. Проверь доступ Termux к папке Download/KERNVIK.')
+        data=json.loads(response.read())
+        print('HTTP 200 · файлов:',len(data['_metadata']))
+    finally:
+        client.close()
+
 def start():
+    pairing=sys.argv[1:] in (['--pair'],['--rekey'])
+    if sys.argv[1:]==['--rekey']:
+        rotate()
     key=secret()
-    proc=subprocess.Popen([sys.executable,str(Path(__file__).resolve()),'--serve'],
-        stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
-    if '--pair' in sys.argv:
-        time.sleep(.4)
+    proc=None
+    for attempt in range(30):
+        try:
+            if pairing:
+                verify_service(key)
+            else:
+                import socket
+                with socket.create_connection((HOST,PORT),timeout=1):
+                    return
+            break
+        except ConnectionRefusedError:
+            if proc is None:
+                proc=subprocess.Popen([sys.executable,str(Path(__file__).resolve()),'--serve'],
+                    stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
+                if not pairing:
+                    return
+            if proc.poll() is not None or attempt==29:
+                raise SystemExit('Служба не запустилась. Проверь ~/bin/termux-url-opener --serve')
+            time.sleep(.15)
+        except (OSError,HTTPException,ValueError,KeyError):
+            if not pairing:
+                return
+            raise SystemExit('Не удалось проверить службу. Проверь доступ к папке Download/KERNVIK.')
+    if pairing:
         print('Ключ для вкладки Офлайн (не пересылай его):')
         print(key)
-        print('Если подключение не работает, запусти ~/bin/termux-url-opener --serve')
 
 
 def download(url,h,folder):
@@ -341,7 +405,7 @@ if __name__ == '__main__':
         serve()
         sys.exit()
     start()
-    if sys.argv[1:]==['--pair']:
+    if sys.argv[1:] in (['--pair'],['--rekey']):
         sys.exit()
     main()
     input('Enter для выхода ')
