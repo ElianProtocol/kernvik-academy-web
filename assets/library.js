@@ -26,9 +26,9 @@ function button(host,label){
  b.type='button'; b.textContent=label;host.append(b);return b;
 }
 const filter=button(bar,'Скачанные');
-const pick=button(bar,'Выбрать файлы');
+const pick=button(bar,'Выбрать файлы по имени');
 const input=document.createElement('input');
-input.type='file';input.multiple=true;input.accept='video/*,.mkv,.webm,.mp4';input.hidden=true;
+input.type='file';input.multiple=true;input.hidden=true;
 const note=document.createElement('small');
 note.setAttribute('role','status');
 note.textContent='Отметки хранятся в этом браузере. Автопривязка доступна во вкладке «Офлайн».';
@@ -110,7 +110,7 @@ const tab=button(document.querySelector('.tabs'),'Офлайн');
 tab.className='tab';tab.setAttribute('role','tab');tab.setAttribute('aria-selected','false');
 const offline=el('div',document.querySelector('#catalog').parentElement);
 offline.className='kv-offline';offline.hidden=true;
-const offlinePick=button(offline,'Выбрать файлы');
+const offlinePick=button(offline,'Выбрать файлы по имени');
 el('p',offline,'Без Termux можно открыть файлы вручную. Для автоматической привязки оставь ID в квадратных скобках в имени файла.');
 const info=el('small',offline);info.setAttribute('role','status');
 const list=el('div',offline);
@@ -181,10 +181,13 @@ input.onchange=()=>{
   const found=f.name.match(/\[([\w-]+)\]\.(?:mp4|webm|mkv|mov|m4v)$/i)?.[1];
   const id=found||target;
   if(f.size&&rows.has(id)&&(!target||target===id)&&/\.(mp4|webm|mkv|mov|m4v)$/i.test(f.name)){
+   if(!found&&target&&!parent.confirm('Привязать файл «'+f.name+'» к ролику «'+rows.get(id).card.querySelector('h3').textContent+'»?')){
+    input.value='';return;
+   }
    files.set(id,f);saved.add(id);queue.delete(id);n++;
   }
  }
- const msg='Привязано '+n+' из '+input.files.length+'. '+(n<input.files.length?'Проверь ID или привяжи старый файл на его карточке.':'Видео доступны во вкладке «Офлайн».');
+ const msg='Привязано '+n+' из '+input.files.length+'. '+(n<input.files.length?'Выбери MP4, WebM, MKV, MOV или M4V. Видео без ID привяжи на его карточке.':'Видео доступны во вкладке «Офлайн».');
  info.textContent=msg;commit(msg);updateQueue();input.value='';
  if(target&&n)openVideo(target);
 };
