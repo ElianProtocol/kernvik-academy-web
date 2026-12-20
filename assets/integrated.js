@@ -43,6 +43,8 @@ function expandMedia(parsed,data){
   card.querySelector('[data-watch]').dataset.watch=card.dataset.id;
   sections[g].prepend(card);added.set(id,card);
  }
+ // Move existing cards so the archive, export IDs and category filters stay intact.
+ const alternatives=new Set();
  for(const [index,id,relation] of data.alt||[]){
   const card=byId.get(index);if(!card)continue;
   const vk=/^-\d+_\d+$/.test(id);
@@ -50,10 +52,27 @@ function expandMedia(parsed,data){
   const a=parsed.createElement('a');a.target='_blank';a.rel='noopener noreferrer';
   a.href=vk?'https://vkvideo.ru/video'+id:rutube(id);
   const related=added.get(id);
+  if(relation==='similar'){
+   if(!related)continue;
+   related.dataset.alternative='similar';
+   card.dataset.related=id;
+   alternatives.add(related);
+  }else if(relation==='mirror'){
+   card.dataset.alternative='mirror';
+   alternatives.add(card);
+  }
   a.textContent=relation==='similar'?'По теме на RUTUBE · '+related?.querySelector('h3').textContent:(vk?'Выпуск на VK Видео ↗':'Вероятная копия на RUTUBE ↗');
   a.className='kv-alt';card.querySelector('.actions').after(a);
   if(!vk&&relation==='mirror')card.dataset.mirror=id;
-  if(vk)card.dataset.vk='1';
+  if(vk)card.dataset.vk=id;
+ }
+ if(alternatives.size){
+  const block=parsed.createElement('section');block.className='section kv-alternatives';
+  const heading=parsed.createElement('h2');heading.textContent='Замены YouTube ';
+  const number=parsed.createElement('small');number.dataset.sectionCount='';heading.append(number);
+  const items=parsed.createElement('div');items.className='items';
+  items.append(...alternatives);block.append(heading,items);
+  sections[0].closest('.section').before(block);
  }
  const stats=parsed.querySelectorAll('.stats b');
  if(stats.length>=2){

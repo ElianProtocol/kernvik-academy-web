@@ -7,7 +7,7 @@ window.KVPrivateReload=()=>parent.location.reload();
 const head=document.querySelector('header');head.querySelector('.kv-back')?.remove();head.querySelector('.brand')?.remove();
 const h=head.querySelector('h1');h.textContent='Видеотека';
 const link=document.createElement('button');link.type='button';link.className='kv-lesson-link';link.textContent='Видео к урокам →';link.onclick=()=>app.go('videos');head.insertBefore(link,head.querySelector('.kv-account-dock'));
-for(const card of document.querySelectorAll('.entry')){const a=card.querySelector('.actions a');if(!a||!app.embedURL(a.href))continue;const button=document.createElement('button');button.type='button';button.className='kv-play';button.textContent='▶ Смотреть';button.onclick=()=>{const mark=card.querySelector('[data-watch]');if(!navigator.onLine){document.querySelector('#status').textContent='Для просмотра видео нужен интернет.';return;}if(!app.play(a.href,card.querySelector('h3').textContent,card.classList.contains('done')?null:()=>{if(!card.classList.contains('done'))mark.click()},button)){a.click()}};a.before(button);a.classList.add('kv-original');}
+for(const card of document.querySelectorAll('.entry')){const a=card.querySelector('.actions a');if(!a||!app.embedURL(a.href))continue;const button=document.createElement('button');button.type='button';button.className='kv-play';button.textContent='▶ Смотреть';button.onclick=()=>{const mark=card.querySelector('[data-watch]');if(!navigator.onLine){document.querySelector('#status').textContent='Для просмотра видео нужен интернет.';return;}if(!app.play(card.dataset.mirror?card.querySelector('.kv-alt').href:a.href,card.querySelector('h3').textContent,card.classList.contains('done')?null:()=>{if(!card.classList.contains('done'))mark.click()},button)){a.click()}};a.before(button);a.classList.add('kv-original');}
 app.guard(document);app.theme();
 })();
 
@@ -35,17 +35,28 @@ note.textContent='Отметки хранятся в этом браузере. 
 bar.append(input,note);
 const files=new Map(), queue=new Set();let saved=new Set();
 try{saved=new Set(JSON.parse(localStorage.getItem(key)||'[]'))}catch{}
+const bindingsKey='kv-offline-links-v1';
+let bindings={};
+try{bindings=JSON.parse(localStorage.getItem(bindingsKey))||{}}catch{}
+function bindFile(raw,id){
+ const updated={...bindings};
+ if(id)updated[raw]=id;else delete updated[raw];
+ try{localStorage.setItem(bindingsKey,JSON.stringify(updated));bindings=updated}
+ catch{info.textContent='Не удалось сохранить привязку.';return}
+ scanFolder();
+}
 function paint(){
  for(const [id,{card,b}] of rows){
   const on=saved.has(id);
+  if(card.dataset.related)card.querySelector('.kv-alt').hidden=saved.has(card.dataset.related);
   if(!on)files.delete(id);else queue.delete(id);
   card.toggleAttribute('data-local-copy',on);
   b.textContent=on?'✓ Скачано':'Отметить скачанным';
   b.title=files.get(id)?.streamURL?'Смотреть с планшета':on?'Снять отметку без удаления файла':'Отметить локальную копию';
   b.setAttribute('aria-pressed',String(on));
  }
- updateQueue();refreshOffline();
  document.querySelector('#q').dispatchEvent(new Event('input'));
+ updateQueue();refreshOffline();
 }
 function commit(message){
  try{localStorage.setItem(key,JSON.stringify([...saved]));note.textContent=message}
@@ -79,7 +90,7 @@ function select(host,label,values,initial){
  for(const [v,t] of values)el('option',box,t).value=v;
  box.value=initial;return box;
 }
-const platform=select(bar,'Источник',[['','Все площадки'],['rt','RUTUBE'],['yt','YouTube'],['vk','Есть VK Видео'],['other','Другие'],['fresh','Новые 40']],'');
+const platform=select(bar,'Источник',[['','Все площадки'],['alt','Замены YouTube'],['rt','RUTUBE'],['yt','YouTube'],['vk','Есть VK Видео'],['other','Другие'],['fresh','Новые 40']],'');
 bar.prepend(platform);
 const mirrors=new Map();
 for(const card of document.querySelectorAll('.entry')){
@@ -88,6 +99,16 @@ for(const card of document.querySelectorAll('.entry')){
  const tag=el('span',card.querySelector('.meta'),type==='rt'?'RUTUBE · ↓ Termux':type==='yt'?'YouTube · возможен запрос входа':host+' · внешняя ссылка');
  tag.className='kv-provider '+type;
  const types=[type];
+ if(card.dataset.alternative){
+  types.push('alt');
+  if(card.dataset.mirror){
+   tag.textContent='Копия на RUTUBE · ↓ Termux';
+   tag.className='kv-provider rt';
+   card.querySelector('.kv-play').textContent='▶ RUTUBE';
+  }else if(card.dataset.vk){
+   tag.textContent='Копия на VK Видео';
+  }else tag.textContent='По теме · RUTUBE';
+ }
  if(card.dataset.mirror)types.push('rt');
  if(card.dataset.vk)types.push('vk');
  if(card.dataset.id.startsWith('rt-'))types.push('fresh');
@@ -99,21 +120,31 @@ platform.onchange=()=>{
 };
 const quality=select(bar,'Качество загрузки',[360,480,720,1080].map(h=>[h,'До '+h+'p']),'720');
 const send=button(bar,''),clear=button(bar,'Сбросить выбор');
+const addAlternatives=button(bar,'');
+function availableAlternatives(){
+ return [...rows].filter(([id,r])=>r.card.dataset.alternative&&!r.card.dataset.vk&&!r.card.classList.contains('done')&&!saved.has(id)&&!queue.has(id)&&!r.card.hidden);
+}
+addAlternatives.onclick=()=>{
+ for(const [id] of availableAlternatives())queue.add(id);
+ updateQueue();
+};
 const fallback=el('input',bar);fallback.readOnly=true;fallback.hidden=true;
 fallback.setAttribute('aria-label','Ссылка для Termux');fallback.onclick=()=>fallback.select();
 bar.append(note);
 function updateQueue(){
+ updateQueueCount();
  send.textContent='В Termux · '+queue.size;send.disabled=!queue.size;clear.hidden=!queue.size;
  fallback.hidden=true;
  for(const [id,r] of rows){
   r.add.setAttribute('aria-pressed',String(queue.has(id)));
-  r.add.textContent=queue.has(id)?'✓ В очереди':'+ В очередь';
+  r.add.textContent=(queue.has(id)?'✓ В очереди':'+ В очередь')+(r.card.dataset.vk?' YouTube':'');
  }
 }
 clear.onclick=()=>{queue.clear();updateQueue()};
 quality.onchange=updateQueue;
 async function share(ids){
- ids=ids.map(id=>rows.get(id)?.card.dataset.mirror||id);
+ ids=[...new Set(ids.filter(id=>!saved.has(id)).map(id=>rows.get(id)?.card.dataset.mirror||id))];
+ if(!ids.length){note.textContent='Эти ролики уже скачаны.';return}
  const url='https://elianprotocol.github.io/kernvik-academy-web/#kv1='+quality.value+'.'+ids.join('.');
  fallback.value=url;fallback.hidden=false;
  note.textContent='Выбери Termux. Если его нет в списке, скопируй ссылку и вставь в ~/bin/termux-url-opener.';
@@ -437,7 +468,16 @@ function refreshOffline(){
     try{setChecked(id,!checked(id));refreshOffline()}
     catch{info.textContent='Не удалось сохранить отметку.'}
    };
+   if(file.linkedFrom)button(actions,'Убрать привязку').onclick=()=>bindFile(file.linkedFrom,null);
    if(!catalogCard(id)){
+    if(!id.startsWith('copy-')){
+    const link=el('details',row);
+    el('summary',link,'Привязать к каталогу');
+    el('p',link,'Ролик исчезнет из «К просмотру». Отметка просмотра не изменится.');
+    const candidates=[...rows].filter(([key])=>!files.has(key)).map(([key,r])=>[key,r.card.querySelector('h3').textContent]);
+    const match=select(link,'Карточка для привязки',[['','Выбери ролик'],...candidates],'');
+    button(link,'Привязать').onclick=()=>{if(match.value)bindFile(id,match.value)};
+    }
     const picker=el('details',row);
     el('summary',picker,'Добавить в просмотренные на сайте');
     const choices=select(picker,'Видео из каталога',[['','Выбери соответствующий ролик'],...[...rows].map(([key,r])=>[key,r.card.querySelector('h3').textContent])],'');
@@ -478,10 +518,29 @@ input.onchange=()=>{
 for(const [id,r] of rows){
  const box=el('div',r.card);box.className='kv-transfer';
  if(r.card.dataset.mirror)mirrors.set(r.card.dataset.mirror,id);
- button(box,r.card.dataset.mirror?'↓ Через RUTUBE':'↓ Скачать').onclick=()=>share([id]);
+ const vk=r.card.dataset.vk;
+ if(vk&&/^-\d+_\d+$/.test(vk)){
+  const copy=button(box,'↓ VK Видео · команда для Termux');
+  const field=el('textarea',box);field.readOnly=true;field.hidden=true;field.rows=4;
+  field.setAttribute('aria-label','Команда для Termux');
+  copy.onclick=async()=>{
+   const height=Number(quality.value)||720;
+   field.value='yt-dlp --no-playlist --no-overwrites -S "res:'+height+',ext" --merge-output-format mp4 -P ~/storage/downloads/KERNVIK -o "%(title).110B ['+id+'].%(ext)s" -- "https://vkvideo.ru/video'+vk+'"';
+   field.hidden=false;field.select();
+   try{await parent.navigator.clipboard.writeText(field.value);copy.textContent='Скопировано · вставь в Termux'}
+   catch{copy.textContent='Скопируй команду ниже в Termux'}
+  };
+ }
+ button(box,r.card.dataset.mirror?'↓ Скачать с RUTUBE':vk?'↓ YouTube':'↓ Скачать').onclick=()=>share([id]);
  r.add=button(box,'');
  r.add.onclick=()=>{if(!queue.delete(id))queue.add(id);updateQueue()};
  button(box,'Привязать файл').onclick=()=>choose(id);
+}
+new MutationObserver(changes=>{if(changes.some(c=>c.target.dataset.alternative))updateQueueCount()}).observe(document.querySelector('#catalog'),{subtree:true,attributes:true,attributeFilter:['hidden']});
+function updateQueueCount(){
+ const count=availableAlternatives().length;
+ addAlternatives.hidden=!count;
+ addAlternatives.textContent='+ Замены с RUTUBE · '+count;
 }
 const localBase='http://127.0.0.1:38671';
 const authKey='kv-tablet-key-v1',autoKey='kv-tablet-files-v1';
@@ -546,13 +605,15 @@ async function scanFolder(candidate=token,linking=false){
    if(!rows.has(id)){
     if(!name)continue;
     const label=normalize(title||name);
-    const match=raw.startsWith('file-')&&label.length>=10&&names.get(label);
-    if(!match||result[match]||next.has(match)){
+    const manual=bindings[raw];
+    const match=rows.has(manual)?manual:raw.startsWith('file-')&&label.length>=10&&names.get(label);
+    if(match&&manual===match)entry.linkedFrom=raw;
+    if(!match||result[match]||result[rows.get(match)?.card.dataset.mirror]||next.has(match)){
      extras.set(raw,entry);continue;
     }
     id=match;
    }
-   if(!saved.has(id)||files.get(id)?.streamURL!==streamURL||files.get(id)?.size!==size||files.get(id)?.seconds!==seconds||files.get(id)?.remove!==remove)changed=true;
+   if(files.get(id)?.linkedFrom!==entry.linkedFrom||!saved.has(id)||files.get(id)?.streamURL!==streamURL||files.get(id)?.size!==size||files.get(id)?.seconds!==seconds||files.get(id)?.remove!==remove)changed=true;
    files.set(id,entry);saved.add(id);next.add(id);
    if(queue.delete(id))changed=true;
   }
