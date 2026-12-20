@@ -1,0 +1,28 @@
+#dstu{max-width:980px;margin:auto;overflow-wrap:anywhere;padding-bottom:50px}
+#dstu .card{margin:0 0 16px;padding:clamp(16px,3vw,26px)}
+#dstu h1{font-size:clamp(1.55rem,4vw,2.4rem);line-height:1.2;margin:8px 0 20px}
+#dstu h2{font-size:clamp(1.16rem,3vw,1.52rem);line-height:1.35;margin:10px 0}
+#dstu nav,#dstu .drow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0}
+#dstu .db,#dstu button,#dstu select{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:46px;max-width:100%;padding:10px 14px;white-space:normal;line-height:1.4;border-radius:12px}
+#dstu .db{background:var(--panel2);color:var(--text);border:1px solid var(--border);font-weight:600}
+#dstu .db.primary{color:var(--bg);background:var(--accent)}
+#dstu .picked,#dstu .studied{color:var(--accent);border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
+#dstu .dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));column-gap:16px}
+#dstu .dgrid>*{min-width:0}
+#dstu progress{display:block;width:100%;height:10px;accent-color:var(--accent);margin:10px 0;border:none;border-radius:10px;background:var(--border)}
+#dstu progress::-webkit-progress-bar{background:var(--border);border-radius:10px}
+#dstu progress::-webkit-progress-value{background:var(--accent);border-radius:10px}
+#dstu summary,#dstu .dtopic{padding:16px 0;border-bottom:1px solid var(--border);cursor:pointer;color:var(--text);font-weight:650}
+#dstu .dtopic{display:block;text-decoration:none}
+#dstu .dtopic:hover,#dstu dt,#dstu #dtime{color:var(--accent)}
+#dstu small{display:block;color:var(--muted);font-weight:500;margin-top:3px}
+#dstu dt{font-weight:bold;padding-top:12px}
+#dstu dd{margin:0;padding:4px 0 12px;border-bottom:1px solid var(--border)}
+#dstu .dface{display:grid;justify-items:center;align-content:center;min-height:220px;gap:18px;text-align:center}
+#dstu .dopts{display:grid;gap:10px;margin:20px 0}
+#dstu .dopts button{text-align:left;justify-content:flex-start;padding:15px}
+#dstu .ddays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+#dstu .ddays span{border-radius:8px;padding:4px 0}
+#dstu .today{outline:2px solid var(--accent2)}
+#dstu #dtime{margin-left:auto;font:700 1.15rem var(--mono)}
+@media(max-width:540px){#dstu nav .db{flex:auto;font-size:14px;padding:8px}#dstu .drow>*{flex-grow:1}}

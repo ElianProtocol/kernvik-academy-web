@@ -61,6 +61,7 @@ function ready(A){
    else{
     row('Уроки',true,'Копия открылась, целостность курса и видеотеки подтверждена.');
     row('Конспекты',!!data.notes,data.notes?data.notes+' шт.':'Обнови копию.',true);
+    row('Магистратура ДГТУ 2027',data.dstu,data.dstu?'75 тем · 750 карточек · 1000 заданий':'Обнови копию в меню облака.');
     row('Термины и разборы',data.words===500&&data.parts===8,data.words===500&&data.parts===8?'500 терминов · 8 разборов':'Обнови копию.',true);
     row('Английский',data.english===6,data.english?data.english+' уроков':'Обнови копию.',true);
     row('Словарь',data.terms>=312,data.terms?data.terms+' терминов':'Обнови копию.',true);
