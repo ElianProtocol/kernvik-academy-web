@@ -72,3 +72,14 @@ body.kv-show-local :is(#catalog,#sourcesPanel,.backup){display:none!important}
 .meta .kv-provider.rt{background:#33be9822}
 .meta .kv-provider.yt{background:#ff985529}
 .kv-local-bar select{max-width:100%}
+.kv-storage{margin:18px 0}
+.kv-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kv-totals>div{padding:14px;background:#48bfaa10;border:1px solid #7996aa44;border-radius:12px}
+.kv-totals strong{display:block;font-size:clamp(17px,2.4vw,25px);font-variant-numeric:tabular-nums}
+.kv-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.kv-tools select{flex:1;min-width:145px;max-width:100%;font-size:15px;min-height:44px;background:transparent;color:inherit;border:1px solid #7996aa77;border-radius:10px;padding:8px}
+.kv-tools option{color:#121d2c;background:white}
+.kv-storage p{font-size:14px}
+.kv-offline .kv-remove,.kv-offline .kv-low{color:#ff896f;background:#e744291a;border-color:#e7442970}
+.kv-offline article details{padding:0 10px 6px}
+@media(max-width:540px){.kv-totals{grid-template-columns:repeat(2,minmax(0,1fr))}.kv-tools select:first-child{flex-basis:100%}}

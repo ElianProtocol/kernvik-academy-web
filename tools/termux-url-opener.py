@@ -61,22 +61,102 @@ def secret():
         raise ValueError('Повреждён ключ KERNVIK')
     return key
 
+import shutil
+import threading
+import concurrent.futures
+import math
+import hmac
+import fcntl
+
+REPORT=Path.home()/'.kernvik-last-run.json'
+SALT=secrets.token_bytes(32)
+INDEX=concurrent.futures.ThreadPoolExecutor(max_workers=1)
+LOCK=threading.Lock()
+WORK={}
+WARN=10*1024**3
+
+def identity(p):
+    stat=p.lstat()
+    return (p.name,stat.st_ino,stat.st_size,stat.st_mtime_ns)
+
+def filekey(p):
+    return 'file-'+hashlib.sha256(os.fsencode(p.name)).hexdigest()
+
 def scan():
-    media = {}
-    for p in ROOT.iterdir():
-        match = re.search(r'\[([a-fA-F0-9]{32}|[a-zA-Z0-9_-]{11})\]\.(mp4|webm|mkv|mov|m4v)$',p.name,re.I)
+    media={}
+    for p in sorted(ROOT.iterdir()):
+        match=re.search(r'\[([a-fA-F0-9]{32}|[a-zA-Z0-9_-]{11})\]\.[^.]+$',p.name)
         if (p.name.startswith('.') or p.suffix.lower() not in ('.mp4','.mkv','.webm','.mov','.m4v')
-                or re.search(r'\.f[0-9][\w-]*\.[^.]+$',p.name) or p.is_symlink() or not p.is_file()):
+                or re.search(r'\.(?:f[0-9][\w-]*|temp|part)\.[^.]+$',p.name) and not match
+                or p.is_symlink() or not p.is_file()):
             continue
         try:
-            size = p.stat().st_size
+            if not p.stat().st_size:
+                continue
+            k=match[1] if match else filekey(p)
+            if k in media:
+                if p.stat().st_size>media[k].stat().st_size:
+                    media[k],p=p,media[k]
+                k=filekey(p)
+            media[k]=p
         except FileNotFoundError:
             continue
-        if size:
-            k = match[1] if match else 'file-'+hashlib.sha256(os.fsencode(p.name)).hexdigest()
-            if k not in media or size>media[k][0]:
-                media[k] = (size,p)
-    return {k:p for k,(_,p) in media.items()}
+    return media
+
+def inspect_file(p):
+    duration=0
+    sample=''
+    try:
+        with open(os.open(p,os.O_RDONLY|os.O_NOFOLLOW),'rb') as f:
+            size=os.fstat(f.fileno()).st_size
+            digest=hashlib.sha256(str(size).encode())
+            for offset in (0,size//2,max(0,size-65536)):
+                f.seek(offset)
+                digest.update(f.read(65536))
+            sample=digest.hexdigest()
+        out=subprocess.check_output(['ffprobe','-v','error','-protocol_whitelist','file',
+            '-show_entries','format=duration','-of','csv=p=0',str(p)],timeout=15,stderr=subprocess.DEVNULL)
+        value=float(out)
+        if math.isfinite(value) and value>0:
+            duration=round(value,2)
+    except (OSError,ValueError,subprocess.SubprocessError):
+        pass
+    return duration,sample
+
+def capability(sig):
+    return hmac.digest(SALT,repr(sig).encode(),'sha256').hex()
+
+def inventory(items):
+    meta={}
+    live=set()
+    with LOCK:
+        for i,p in items.items():
+            sig=identity(p)
+            live.add(sig)
+            if sig not in WORK:
+                WORK[sig]=INDEX.submit(inspect_file,p)
+            job=WORK[sig]
+            duration,sample=job.result() if job.done() else (None,'')
+            meta[i]=[sig[0],sig[2],duration,sig[3]//1000000,capability(sig),sample]
+        for sig in set(WORK)-live:
+            WORK.pop(sig).cancel()
+    space=shutil.disk_usage(ROOT)
+    try:
+        report=json.loads(REPORT.read_text())
+    except (ValueError,OSError):
+        report=None
+    return {'_metadata':meta,'_disk':{'free':space.free,'total':space.total,'warn':WARN},'_report':report}
+
+def remove_one(code):
+    with LOCK:
+        if not re.fullmatch('[a-f0-9]{64}',code):
+            return 400
+        for p in scan().values():
+            sig=identity(p)
+            if hmac.compare_digest(code,capability(sig)) and not p.is_symlink() and identity(p)==sig:
+                p.unlink()
+                return 204
+    return 409
 
 class Video(BaseHTTPRequestHandler):
     def log_message(self,*args):
@@ -87,7 +167,7 @@ class Video(BaseHTTPRequestHandler):
         self.send_header('Access-Control-Allow-Origin',ORIGIN)
         self.send_header('Access-Control-Allow-Private-Network','true')
         self.send_header('Access-Control-Allow-Headers','Authorization, Range')
-        self.send_header('Access-Control-Allow-Methods','GET, HEAD, OPTIONS')
+        self.send_header('Access-Control-Allow-Methods','GET, HEAD, OPTIONS, DELETE')
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('Content-Type',kind)
@@ -101,6 +181,13 @@ class Video(BaseHTTPRequestHandler):
             return self.send_error(403)
         if self.command=='OPTIONS':
             return self.reply(204)
+        if self.command=='DELETE':
+            if not self.path.startswith('/remove/') or not secrets.compare_digest(self.headers.get('Authorization','').encode(),('Bearer '+self.server.key).encode()):
+                return self.reply(403)
+            try:
+                return self.reply(remove_one(self.path[8:]))
+            except OSError:
+                return self.reply(409)
         if self.path=='/videos':
             if not secrets.compare_digest(self.headers.get('Authorization','').encode(),('Bearer '+self.server.key).encode()):
                 return self.reply(403)
@@ -110,7 +197,7 @@ class Video(BaseHTTPRequestHandler):
                 return self.reply(503)
             result={i:TICKETS.setdefault(i,secrets.token_urlsafe(24)) for i in items}
             try:
-                result['_metadata']={i:[p.name,p.stat().st_size] for i,p in items.items()}
+                result.update(inventory(items))
             except OSError:
                 return self.reply(503)
             data=json.dumps(result).encode()
@@ -161,7 +248,7 @@ class Video(BaseHTTPRequestHandler):
             self.handle_video()
         except (BrokenPipeError,ConnectionResetError):
             pass
-    do_HEAD=do_OPTIONS=do_GET
+    do_DELETE=do_HEAD=do_OPTIONS=do_GET
 
 def serve():
     ROOT.mkdir(exist_ok=True,parents=True)
@@ -180,6 +267,60 @@ def start():
         print('Если подключение не работает, запусти ~/bin/termux-url-opener --serve')
 
 
+def download(url,h,folder):
+    item=url.split('v=')[-1] if 'youtube.com' in url else url.rstrip('/').split('/')[-1]
+    if item in scan():
+        return item,'skip','Уже скачано'
+    if shutil.disk_usage(folder).free<WARN:
+        print('Внимание: свободно меньше 10 ГиБ')
+    args=['yt-dlp','--no-playlist','--js-runtimes','node','--continue','--no-overwrites',
+          '--retries','5','--fragment-retries','5','--retry-sleep','exp=1:10',
+          '--retry-sleep','fragment:exp=1:10','--abort-on-unavailable-fragments',
+          '--no-mtime','--merge-output-format','mp4','-P',str(folder),
+          '-o','%(title).110B [%(id)s].%(ext)s']
+    formats=f'bv*[height<={h}][ext=mp4]+ba[ext=m4a]/b[height<={h}][ext=mp4]/bv*[height<={h}]+ba/b[height<={h}]'
+    reason='Ошибка загрузки'
+    for mode in (['-f',formats],['-S',f'res:{h},ext']):
+        if mode[0]=='-S':
+            print('Нет подходящего формата. Подбираю ближайший, он может быть выше выбранного.')
+        proc=subprocess.Popen(args+mode+['--',url],stderr=subprocess.PIPE,text=True,errors='replace')
+        fallback=False
+        for line in proc.stderr:
+            print(line,end='',file=sys.stderr)
+            if 'requested format is not available' in line.lower():
+                fallback=True
+                reason='Нет подходящего формата'
+            elif 'sign in' in line.lower():
+                reason='Площадка требует вход'
+            elif 'no space left' in line.lower():
+                reason='Недостаточно места'
+            elif 'timed out' in line.lower():
+                reason='Тайм-аут сети'
+        if proc.wait()==0:
+            return item,'ok','Скачано'
+        if not fallback:
+            break
+    return item,'failed',reason
+
+def batch(urls,h,folder):
+    results=[]
+    for i,url in enumerate(urls,1):
+        print(f'[{i}/{len(urls)}]',flush=True)
+        try:
+            record=download(url,h,folder)
+        except OSError as exc:
+            record=(url,'failed',str(exc.strerror))
+        results.append(record)
+        print(record[2])
+        tmp=REPORT.with_suffix('.tmp')
+        tmp.write_text(json.dumps({'time':int(time.time()),'items':results,'count':len(urls)}))
+        tmp.replace(REPORT)
+    failed=[x for x in results if x[1]=='failed']
+    print(f'Загружено: {sum(x[1]=="ok" for x in results)} · пропущено: {sum(x[1]=="skip" for x in results)} · ошибок: {len(failed)}')
+    for item,_,reason in failed:
+        print(item,reason)
+    print('Отчёт во вкладке Офлайн.')
+
 def main():
     try:
         h, urls = parse(sys.argv[1] if len(sys.argv)>1 else input('Вставь ссылку очереди: '))
@@ -191,15 +332,9 @@ def main():
     print(f'KERNVIK • {len(urls)} видео • до {h}p')
     if len(urls)>1 and input('Скачать все? [y/N] ').strip().lower() not in ('y','да'):
         return
-    failed = 0
-    for i,url in enumerate(urls,1):
-        print(f'[{i}/{len(urls)}]',flush=True)
-        result = subprocess.run(['yt-dlp','--no-playlist','--js-runtimes','node',
-            '--continue','--no-overwrites','--merge-output-format','mp4',
-            '-f',f'bv*[height<={h}][ext=mp4]+ba[ext=m4a]/b[height<={h}][ext=mp4]/bv*[height<={h}]+ba/b[height<={h}]',
-            '-P',str(folder),'-o',f'%(title).110B {h}p [%(id)s].%(ext)s','--',url])
-        failed += int(result.returncode != 0)
-    print(f'Без ошибок: {len(urls)-failed}/{len(urls)}. Открой вкладку Офлайн в академии.')
+    with (Path.home()/'.kernvik-queue.lock').open('w') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        batch(urls,h,folder)
 
 if __name__ == '__main__':
     if sys.argv[1:]==['--serve']:

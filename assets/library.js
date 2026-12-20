@@ -171,9 +171,11 @@ function openVideo(id){
   if(!ready)return;
   try{localStorage.setItem(position(id),String(v.ended?0:v.currentTime))}catch{message.textContent='Не удалось сохранить позицию.'}
  }
- v.onloadedmetadata=()=>{const t=resume(id);if(t&&t<v.duration)v.currentTime=t;ready=true};
+ v.onloadedmetadata=()=>{try{if(Number.isFinite(v.duration))localStorage.setItem('kv-duration:'+id+':'+file.size,String(v.duration))}catch{}const t=resume(id);if(t&&t<v.duration)v.currentTime=t;ready=true};
  v.ontimeupdate=()=>{if(Date.now()-last>4000){save();last=Date.now()}};
- v.onpause=v.onended=save;
+ v.onpause=save;
+ v.onended=()=>{save();try{localStorage.setItem('kv-complete:'+id,'1')}catch{}};
+
  v.onerror=()=>message.textContent='Не удалось открыть файл. Выбери его заново или проверь формат в системном плеере.';
  parent.addEventListener('pagehide',save);
  if(file.streamURL)v.crossOrigin="anonymous";
@@ -184,33 +186,101 @@ function openVideo(id){
  };
  dialog.showModal();v.src=url;v.play().catch(()=>{});
 }
+let disk=null,report=null;
+const dashboard=document.createElement('section');
+list.before(dashboard);dashboard.className='kv-storage';
+const stats=el('div',dashboard);stats.className='kv-totals';
+const warning=el('p',dashboard);warning.setAttribute('role','status');
+const log=el('details',dashboard),caption=el('summary',log),errors=el('div',log);
+const tools=el('div',dashboard);tools.className='kv-tools';
+const subset=select(tools,'Показать',[['all','Все файлы'],['resume','Продолжить просмотр'],['done','Просмотренные'],['copies','Возможные дубликаты']],'all');
+const order=select(tools,'Сортировка',[['date','Сначала новые'],['size','Сначала большие'],['duration','Сначала длинные'],['name','По названию']],'date');
+const flip=button(tools,'↓');flip.title='Изменить порядок';flip.setAttribute('aria-label',flip.title);
+let direction=1;
+flip.onclick=()=>{direction*=-1;flip.textContent=direction===1?'↓':'↑';refreshOffline()};
+order.onchange=subset.onchange=refreshOffline;
+function volume(n){return n>=1073741824?(n/1073741824).toFixed(1)+' ГиБ':(n/1048576).toFixed(1)+' МиБ'}
+function clock(n){n=Math.floor(n);return Math.floor(n/3600)+':'+String(Math.floor(n/60)%60).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
+function metric(label,value){
+ const box=el('div',stats);el('small',box,label);el('strong',box,value)
+}
+function finished(id){try{return localStorage.getItem('kv-complete:'+id)==='1'}catch{return false}}
+function duration(id,file){
+ if(file?.seconds>0)return file.seconds;
+ try{return Number(localStorage.getItem('kv-duration:'+id+':'+file?.size))||0}catch{return 0}
+}
+function displayReport(){
+ log.hidden=!report?.items?.length;errors.replaceChildren();
+ if(log.hidden)return;
+ const failed=report.items.filter(x=>x[1]==='failed');
+ const count=s=>report.items.filter(x=>x[1]===s).length;
+ caption.textContent='Последняя очередь · '+report.items.length+'/'+report.count+' · ошибок '+failed.length;
+ el('p',errors,new Date(report.time*1000).toLocaleString('ru')+' · загружено '+count('ok')+' · пропущено '+count('skip'));
+ for(const [id,,reason] of failed){
+  const row=rows.get(mirrors.get(id)||id);
+  el('p',errors,(row?.card.querySelector('h3').textContent||id)+' — '+reason);
+  if(row)button(errors,'Повторить через Termux').onclick=()=>share([id]);
+ }
+}
+async function removeFile(x){
+ if(busy){info.textContent='Дождись завершения проверки папки.';return}
+ if(!x.file?.remove||!token)return;
+ if(!parent.confirm('Удалить файл с планшета навсегда?\n\n'+x.file.name+'\n'+volume(x.file.size)+'\n\nОтметка просмотра сохранится.'))return;
+ busy=true;
+ try{
+  const res=await parent.fetch(localBase+'/remove/'+x.file.remove,{method:'DELETE',headers:{Authorization:'Bearer '+token},credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
+  info.textContent=res.ok?'Файл удалён.':'Не удалось удалить файл. Проверь папку и права Termux.';
+ }catch{info.textContent='Нет подтверждения удаления. Проверь папку.'}
+ finally{busy=false;await scanFolder()}
+}
 function refreshOffline(){
- list.replaceChildren();let n=0;
- for(const [id,{card}] of rows){
-  if(!saved.has(id))continue;
-  n++;
-  const row=el('article',list);el('h3',row,card.querySelector('h3').textContent);
-  const t=Math.floor(resume(id));
-  el('small',row,(card.classList.contains('done')?'Просмотрено':'Скачано')+(t?' · '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):''));
-  const meta=fileInfo(files.get(id));
-  if(meta)el('small',row,' · '+meta);
+ const entries=[];
+ for(const id of new Set([...saved,...extraFiles.keys()])){
+  const card=rows.get(id)?.card,file=files.get(id)||extraFiles.get(id);
+  if(!card&&!file)continue;
+  const done=card?card.classList.contains('done'):isDone(id);
+  const title=card?.querySelector('h3').textContent||file?.title;
+  const seconds=duration(id,file);
+  entries.push({id,file,title,done,seconds,t:resume(id),date:file?.modified||file?.lastModified||0,size:file?.size||0,
+   mediaId:file?.name?.match(/\[([a-f0-9]{32}|[\w-]{11})\]\.[^.]+$/i)?.[1]});
+ }
+ const local=entries.filter(x=>x.file);
+ const known=local.filter(x=>x.seconds>0);
+ const total=known.reduce((n,x)=>n+x.seconds,0);
+ const watched=known.reduce((n,x)=>n+(x.done||finished(x.id)?x.seconds:Math.min(x.t,x.seconds)),0);
+ stats.replaceChildren();
+ metric('Файлов',local.length);metric('Объём',volume(local.reduce((n,x)=>n+x.size,0)));
+ metric('Свободно',disk?volume(disk.free):'—');
+ metric('Длительность',known.length?clock(total):'—');
+ metric('Просмотрено ≈',known.length?clock(watched):'—');
+ metric('Осталось ≈',known.length?clock(total-watched):'—');
+ const low=disk&&disk.free<disk.warn;
+ warning.classList.toggle('kv-low',!!low);
+ warning.textContent=(low?'Мало места! Осталось меньше 10 ГиБ. ':'')+
+ (known.length<local.length?'Длительность известна для '+known.length+' из '+local.length+'. ':'')+
+ (disk?'Оценка по позиции и отметкам. Дата по изменению файла.':'Для полной статистики подключи обновлённый Termux.');
+ displayReport();
+ const candidates=local.filter(x=>local.some(y=>x!==y&&((x.mediaId&&x.mediaId===y.mediaId)||(x.file.sample&&x.file.sample===y.file.sample)||(x.title===y.title&&x.size===y.size))));
+ const shown=entries.filter(x=>subset.value==='resume'?x.t>0&&!x.done:subset.value==='done'?x.done:subset.value==='copies'?candidates.includes(x):true);
+ shown.sort((a,b)=>direction*(order.value==='name'?a.title.localeCompare(b.title,'ru'):order.value==='duration'?b.seconds-a.seconds:b[order.value]-a[order.value]));
+ list.replaceChildren();
+ if(subset.value==='copies')el('p',list,'Сравни имена и размеры. Совпадает ID, часть содержимого или название и размер. Это могут быть разные версии.');
+ for(const x of shown){
+  const {id,file,title,done,seconds,t,date}=x;
+  const row=el('article',list);el('h3',row,title);
+  el('small',row,[done?'Просмотрено':file?'Скачано':'Нет доступа к файлу',fileInfo(file),seconds?clock(seconds):'',date?new Date(date).toLocaleDateString('ru'):''].filter(Boolean).join(' · '));
+  if(t>0&&!done)el('p',row,'Продолжить с '+clock(t));
+  if(file?.name){const detail=el('details',row);el('summary',detail,'Имя файла');el('small',detail,file.name)}
   const actions=el('div',row);
-  button(actions,files.has(id)?(t?'▶ Продолжить':'▶ Смотреть'):'Открыть файл').onclick=()=>openVideo(id);
-  if(files.has(id)&&!files.get(id)?.streamURL)button(actions,'Заменить файл').onclick=()=>choose(id);
-  if(!files.get(id)?.streamURL)button(actions,'Снять отметку').onclick=()=>{saved.delete(id);commit('Файл остался на устройстве.')};
+  button(actions,file?(t&&!done?'▶ Продолжить':'▶ Смотреть'):'Открыть файл').onclick=()=>openVideo(id);
+  if(file?.remove&&(done||subset.value==='copies')){
+   const del=button(actions,'Удалить файл');del.className='kv-remove';del.onclick=()=>removeFile(x);
+  }
+  if(file&&!file.streamURL)button(actions,'Заменить файл').onclick=()=>choose(id);
+  if(!file?.streamURL)button(actions,'Снять отметку').onclick=()=>{saved.delete(id);commit('Файл остался на устройстве.')};
  }
- if(extraFiles.size)el('h3',list,'Другие видео на планшете');
- for(const [id,file] of extraFiles){
-  const row=el('article',list);
-  el('h3',row,file.title);
-  const t=Math.floor(resume(id));
-  el('small',row,(isDone(id)?'Просмотрено':'Скачано')+' · '+fileInfo(file)+(t?' · '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):''));
-  button(el('div',row),t?'▶ Продолжить':'▶ Смотреть').onclick=()=>openVideo(id);
-  n++;
- }
- filter.textContent='Скачанные · '+n;
- tab.textContent='Офлайн · '+n;
- if(!n)el('p',list,'Здесь появятся скачанные видео.');
+ filter.textContent='Скачанные · '+entries.length;tab.textContent='Офлайн · '+entries.length;
+ if(!shown.length)el('p',list,'В этой подборке пока нет видео.');
 }
 let target=null;
 function choose(id){target=id;input.multiple=!id;input.click()}
@@ -263,6 +333,7 @@ function controlsState(){
 }
 controlsState();
 function clearStreams(){
+ disk=report=null;
  extraFiles.clear();
  for(const [id,f] of files)if(f.streamURL)files.delete(id);
 }
@@ -280,7 +351,10 @@ async function scanFolder(candidate=token,linking=false){
   const result=await response.json();
   if(!result||Array.isArray(result)||typeof result!=='object')throw Error();
   const next=new Set(), extras=new Map();
-  let changed=false;
+  const stamp=()=>JSON.stringify([disk?volume(disk.free):null,report]);
+  const prev=stamp();
+  disk=result._disk||null;report=result._report||null;
+  let changed=prev!==stamp();
   const normalize=s=>s.toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/g,' ').replace(/\btelegram\b/g,'телеграм').replace(/ разбор /g,' ').trim().split(' ').map(w=>w.length>3?w.replace(/(ий|ия|ей|ы|и)$/,''):w).join(' ');
   const names=new Map();
   for(const [id,{card}] of rows){
@@ -289,11 +363,12 @@ async function scanFolder(candidate=token,linking=false){
   }
   for(const [raw,ticket] of Object.entries(result)){
    if(!/^(?:file-[a-f0-9]{64}|[\w-]{11}|[a-f0-9]{32})$/i.test(raw)||!/^[\w-]{32}$/.test(ticket))continue;
-   const [name,size]=result._metadata?.[raw]||[];
+   const [name,size,seconds,modified,remove,sample]=result._metadata?.[raw]||[];
    const title=name?.replace(/\.[^.]+$/,'').replace(/\s*\[[\w-]+\]$/,'').replace(/\s+\d{3,4}p$/i,'').trim();
    const streamURL=localBase+'/play/'+ticket;
-   const entry={streamURL,name,size,title:title||name};
+   const entry={streamURL,name,size,seconds,modified,remove,sample,title:title||name};
    let id=mirrors.get(raw)||raw;
+   if(next.has(id)){extras.set('copy-'+raw,entry);continue}
    if(!rows.has(id)){
     if(!name)continue;
     const label=normalize(title||name);
@@ -303,20 +378,20 @@ async function scanFolder(candidate=token,linking=false){
     }
     id=match;
    }
-   if(!saved.has(id)||files.get(id)?.streamURL!==streamURL||files.get(id)?.size!==size)changed=true;
+   if(!saved.has(id)||files.get(id)?.streamURL!==streamURL||files.get(id)?.size!==size||files.get(id)?.seconds!==seconds||files.get(id)?.remove!==remove)changed=true;
    files.set(id,entry);saved.add(id);next.add(id);
    if(queue.delete(id))changed=true;
   }
-  if(extraFiles.size!==extras.size||[...extras].some(([i,e])=>extraFiles.get(i)?.streamURL!==e.streamURL||extraFiles.get(i)?.size!==e.size))changed=true;
+  if(extraFiles.size!==extras.size||[...extras].some(([i,e])=>extraFiles.get(i)?.streamURL!==e.streamURL||extraFiles.get(i)?.size!==e.size||extraFiles.get(i)?.seconds!==e.seconds||extraFiles.get(i)?.remove!==e.remove))changed=true;
   extraFiles=extras;
   for(const id of autoIds)if(!next.has(id)&&(!files.has(id)||files.get(id).streamURL)){
    saved.delete(id);files.delete(id);changed=true;
   }
   autoIds=next;token=candidate;
-  state.textContent='Termux подключён · найдено роликов: '+(next.size+extras.size)+(result._metadata?'':' · обнови Termux для файлов без ID');
+  state.textContent='Termux подключён · найдено роликов: '+(next.size+extras.size)+(disk?'':' · обнови загрузчик Termux для статистики');
   if(linking){code.value='';panel.open=false}
   controlsState();
-  if(changed){updateQueue();paint()}
+  if(changed){paint()}
   try{
    localStorage.setItem(authKey,token);
    localStorage.setItem(autoKey,JSON.stringify([...next]));
