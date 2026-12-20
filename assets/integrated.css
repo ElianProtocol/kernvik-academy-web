@@ -89,3 +89,8 @@
 .kv-english input{display:block;width:100%;margin:16px 0;font-size:16px}
 .kv-english .en-example{border-left:3px solid var(--accent);padding:8px 14px;background:#50bcaa0a}
 .kv-english .en-options button{display:block;width:100%;margin:8px 0}
+.kv-english .en-case{margin:16px 0;padding:16px;border:1px solid var(--border);border-radius:14px}
+.kv-english .en-case code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:14px;color:var(--text);background:transparent;padding:0}
+.kv-english .en-case summary{color:var(--accent)}
+.kv-english .en-case p{margin:6px 0 12px}
+.kv-english select{max-width:100%;min-height:44px;font-size:16px}

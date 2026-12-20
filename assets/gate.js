@@ -33,7 +33,11 @@ window.KVCheckCopy=async pw=>{
  if(!opened||!id||!await CACHE.exists(id))return null;
  if(!pw)return {};
  const data=await verified(await CACHE.load(id,pw));
- return {notes:await window.KVNotes.check(data.vault),english:data.media?.english?.filter(l=>l.words?.length===8&&l.quiz?.length===3).length,terms:data.media?.glossary?.length,soc:data.media?.soc?.length,review:data.media?.review};
+ const lab=data.media?.englishLab;
+ const words=new Set((data.media?.english||[]).flatMap(l=>l.words.map(w=>w[0])));
+ for(const [,groups] of lab?.topics||[])for(const [pairs] of groups)for(const [term] of pairs)words.add(term);
+ const parts=lab?.cases?.flatMap(c=>c.parts).filter(p=>p.lines?.length&&p.quiz?.length===2).length;
+ return {words:words.size,parts,notes:await window.KVNotes.check(data.vault),english:data.media?.english?.filter(l=>l.words?.length===8&&l.quiz?.length===3).length,terms:data.media?.glossary?.length,soc:data.media?.soc?.length,review:data.media?.review};
 };
 window.KVPrivateRefreshOffline=async pw=>{const s=session();if(!s||!navigator.onLine)throw Error('Требуется интернет');const raw=await lock('kv-auth-refresh',()=>call('/auth/v1/token?grant_type=password',{method:'POST',body:{email:s.user.email,password:pw}}));const auth=JSON.parse(raw);if(auth.user?.id!==s.user.id)throw Error('Аккаунт изменился');const next=writeSession(auth);const {raw:text}=await content(next);await CACHE.save(next.user.id,pw,text)};
 // Keep browser/password-manager autofill away from content search. Preserve real typed queries.
