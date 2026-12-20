@@ -36,17 +36,15 @@ bar.append(input,note);
 const files=new Map(), queue=new Set();let saved=new Set();
 try{saved=new Set(JSON.parse(localStorage.getItem(key)||'[]'))}catch{}
 function paint(){
- let n=0;
  for(const [id,{card,b}] of rows){
   const on=saved.has(id);
-  if(on)n++;if(!on)files.delete(id);
+  if(!on)files.delete(id);else queue.delete(id);
   card.toggleAttribute('data-local-copy',on);
   b.textContent=on?'✓ Скачано':'Отметить скачанным';
   b.title=files.get(id)?.streamURL?'Смотреть с планшета':on?'Снять отметку без удаления файла':'Отметить локальную копию';
   b.setAttribute('aria-pressed',String(on));
  }
- refreshOffline();filter.textContent='Скачанные · '+n;
- filter.setAttribute('aria-pressed',String(!!window.kvDownloadedOnly));
+ updateQueue();refreshOffline();
  document.querySelector('#q').dispatchEvent(new Event('input'));
 }
 function commit(message){
@@ -70,7 +68,7 @@ for(const card of document.querySelectorAll('.entry')){
   commit(remove?'Отметка снята. Файл остался на устройстве.':'Отмечено в этом браузере. Нажми «Скачано», чтобы снять отметку.');
  };
 }
-filter.onclick=()=>{window.kvDownloadedOnly=!window.kvDownloadedOnly;paint()};
+filter.onclick=()=>setOffline(true);
 const doc=parent.document;
 function el(tag,host,text){
  const node=host.ownerDocument.createElement(tag);host.append(node);
@@ -210,6 +208,7 @@ function refreshOffline(){
   button(el('div',row),t?'▶ Продолжить':'▶ Смотреть').onclick=()=>openVideo(id);
   n++;
  }
+ filter.textContent='Скачанные · '+n;
  tab.textContent='Офлайн · '+n;
  if(!n)el('p',list,'Здесь появятся скачанные видео.');
 }
