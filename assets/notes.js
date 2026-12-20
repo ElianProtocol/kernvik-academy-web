@@ -1,7 +1,7 @@
 (()=>{'use strict';
 let ready,records,byPath,byName,query='',folder='',returnTo='#notes',renderId=0;
 const digest='ebd484d451e7bba567513d7ed5825b6baf433839fcfad293a6f3f937041d4b07';
-async function unpack(data){
+async function unpack(data,checkOnly=false){
  if(!data)throw Error('Нет копии');
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data));
  if(Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')!==digest)throw Error('Содержимое не подтверждено');
@@ -9,6 +9,7 @@ async function unpack(data){
  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
  const list=JSON.parse(await new Response(stream).text());
  if(!Array.isArray(list)||list.length!==186)throw Error('Неполная копия');
+ if(checkOnly)return list.length;
  records=list.map((n,i)=>({...n,id:i+1,group:n.path.split('/')[0],name:n.path.split('/').pop(),incoming:new Set(),out:new Set()}));
  byPath=new Map(records.map(n=>[n.path,n]));byName=new Map();
  for(const n of records)for(const k of [n.title,n.name,n.title.replace(/^\d+ · /,'')])byName.set(k.toLowerCase(),n);
@@ -105,5 +106,5 @@ async function render(ctx){
   host.querySelectorAll('[data-file]').forEach(x=>x.onclick=()=>download(x.dataset.file,C.datasets[x.dataset.file]))
  }
 }
-window.KVNotes={init,render,title:id=>records?.[id-1]?.title};
+window.KVNotes={check:data=>unpack(data,true).catch(()=>0),init,render,title:id=>records?.[id-1]?.title};
 })();

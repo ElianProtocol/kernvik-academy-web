@@ -13,3 +13,11 @@ if(req.mode==='navigate'){if(url.pathname===ROOT.pathname)key=new URL('index.htm
 if(!KNOWN.has(key))return;
 event.respondWith((async()=>{const cache=await caches.open(CACHE);return (await cache.match(key))||fetch(req)})());
 });
+self.addEventListener('message',event=>{
+ if(event.data?.type!=='KV_CHECK'||!event.ports[0])return;
+ event.waitUntil((async()=>{
+  const cache=await caches.open(CACHE);
+  const hits=await Promise.all(URLS.map(async url=>(await cache.match(url))?.ok));
+  event.ports[0].postMessage({total:hits.length,count:hits.filter(Boolean).length,version:VERSION});
+ })());
+});
