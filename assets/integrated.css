@@ -80,3 +80,12 @@
 .kv-shift :is(audio,input:not([type=checkbox])){max-width:100%}
 .kv-shift summary{cursor:pointer;padding:12px 0}
 .kv-shift details+details{border-top:1px solid var(--border)}
+.kv-english{overflow-wrap:anywhere}
+.kv-english progress{accent-color:var(--accent)}
+.kv-english button{min-height:44px}
+.kv-english .en-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;border-top:1px solid var(--border);padding:10px 0}
+.kv-english .en-line:first-of-type{margin-top:16px}
+.kv-english small{color:var(--muted)}
+.kv-english input{display:block;width:100%;margin:16px 0;font-size:16px}
+.kv-english .en-example{border-left:3px solid var(--accent);padding:8px 14px;background:#50bcaa0a}
+.kv-english .en-options button{display:block;width:100%;margin:8px 0}

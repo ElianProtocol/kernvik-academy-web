@@ -61,6 +61,7 @@ function ready(A){
    else{
     row('Уроки',true,'Копия открылась, целостность курса и видеотеки подтверждена.');
     row('Конспекты',!!data.notes,data.notes?data.notes+' шт.':'Обнови копию.',true);
+    row('Английский',data.english===6,data.english?data.english+' уроков':'Обнови копию.',true);
     row('Словарь',data.terms>=312,data.terms?data.terms+' терминов':'Обнови копию.',true);
     row('Виртуальный SOC',data.soc>=6,data.soc?data.soc+' заданий':'Обнови копию.',true);
     const complete=data.review?.length===38&&data.review.every(q=>q?.length===7);
@@ -77,8 +78,9 @@ function ready(A){
  form.onsubmit=e=>{e.preventDefault();const pw=field.value;field.value='';check(pw)};
  check('');
 }
-let cases=[],terms=[],owner;
+let cases=[],terms=[],owner,englishData;
 function init(media){
+ englishData=media?.english;
  terms=Array.isArray(media?.glossary)?media.glossary:[];
  cases=Array.isArray(media?.soc)?media.soc:[];
  owner=JSON.parse(localStorage.getItem('kv-cloud-session-v1')).user.id;
@@ -302,5 +304,131 @@ function work({A,C,S,MEM_BANK:bank,memStats,memEnroll,labOf,nextLesson,lessonDon
  });
  (Object.hasOwn(pages,active)?pages[active]:plan)();
 }
-window.KVWork={ready,init,soc,work,stop};
+function english(A,S,save){
+ A.innerHTML='<section class="card kv-shift kv-english"><div class="eyebrow">English · A1 / SOC</div><h1>Английский для ИБ</h1><div id="en-body"></div></section>';
+ const root=A.querySelector('#en-body');
+ if(!englishData?.length){
+  el(root,'p','Подключись к интернету, открой академию заново и обнови офлайн-копию через облако.');
+  return;
+ }
+ const status=S.meta.english||{};
+ const all=englishData.flatMap((lesson,i)=>lesson.words.map((word,j)=>({word,key:'w'+i+'-'+j,i})));
+ const missed=()=>all.filter(x=>status[x.key]===-1);
+ const score=items=>items.filter(x=>status[x.key]===1).length;
+ function set(key,value){status[key]=value;S.meta.english=status;save()}
+ function shuffle(list){
+  list=[...list];
+  for(let i=list.length-1;i>0;i--){
+   const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]];
+  }
+  return list;
+ }
+ function btn(where,label,fn,primary=false){
+  const b=el(where,'button',label,fn);if(primary)b.className='primary';return b;
+ }
+ function reset(back){
+  root.replaceChildren();
+  if(back)btn(root,'← Назад',back);
+  window.scrollTo(0,0);
+ }
+ function grade(i){return englishData[i].quiz.filter((_,j)=>status['g'+i+'-'+j]===1).length}
+ function home(){
+  reset();
+  const total=score(all),weak=missed();
+  el(root,'h2','Слова · '+total+' из '+all.length);
+  const meter=el(root,'progress');meter.max=all.length;meter.value=total;
+  el(root,'p','Начни с правила и трёх заданий. Затем прочитай примеры и проверь восемь слов в обе стороны.');
+  const next=englishData.findIndex((l,i)=>grade(i)<l.quiz.length||score(all.filter(x=>x.i===i))<l.words.length);
+  btn(root,next<0?'Повторить курс':'Открыть урок '+(next+1),()=>lesson(Math.max(0,next)),true);
+  btn(root,'Все термины',()=>vocab(all,home));
+  if(weak.length)btn(root,'Повторить ошибки · '+weak.length,()=>practice(weak,home,false));
+  englishData.forEach((l,i)=>{
+   const row=el(root,'div');row.className='en-line';
+   btn(row,(i+1)+'. '+l.intro[0],()=>lesson(i));
+   el(row,'small','Грамматика '+grade(i)+'/3 · Слова '+score(all.filter(x=>x.i===i))+'/8');
+  });
+ }
+ function lesson(i){
+  reset(home);
+  const l=englishData[i], [title,rule,text,...samples]=l.intro;
+  el(root,'h2',title);el(root,'h3',rule);el(root,'p',text);
+  for(const sample of samples)el(root,'p',sample).className='en-example';
+  const back=()=>lesson(i);
+  btn(root,'Проверить правило · '+grade(i)+'/3',()=>quiz(l.quiz.map(([prompt,answer,a,b,explain],j)=>({prompt,answer,options:[answer,a,b],explain,key:'g'+i+'-'+j})),back,()=>vocab(all.filter(x=>x.i===i),back)),true);
+  btn(root,'Слова урока',()=>vocab(all.filter(x=>x.i===i),back));
+  if(i+1<englishData.length)btn(root,'Следующий урок →',()=>lesson(i+1));
+ }
+ function vocab(items,back){
+  reset(back);
+  el(root,'h2','Термины · '+score(items)+'/'+items.length);
+  const again=()=>vocab(items,back);
+  btn(root,'EN → RU',()=>practice(items,again,false),true);
+  btn(root,'RU → EN',()=>practice(items,again,true));
+  btn(root,'Написать по-английски',()=>practice(items,again,true,true));
+  const weak=items.filter(x=>status[x.key]===-1);
+  if(weak.length)btn(root,'Ошибки · '+weak.length,()=>practice(weak,again,false));
+  const search=el(root,'input');search.type='search';search.placeholder='Поиск на двух языках';search.autocomplete='off';
+  const list=el(root,'div');
+  search.oninput=()=>{
+   list.replaceChildren();
+   for(const {word:[en,ru,eg,tr],key} of items){
+    if(!(en+' '+ru).toLowerCase().includes(search.value.trim().toLowerCase()))continue;
+    const d=el(list,'details');
+    el(d,'summary',(status[key]===1?'✓ ':status[key]===-1?'↻ ':'')+en+' — '+ru);
+    el(d,'strong',eg);el(d,'p',tr);
+   }
+   if(!list.childElementCount)el(list,'p','Совпадений нет.');
+  };
+  search.oninput();
+ }
+ function practice(items,back,reverse,type=false){
+  const questions=shuffle(items).slice(0,10).map(({word,key,i})=>{
+   const answer=word[reverse?0:1];
+   const others=all.filter(x=>x.i===i&&x.key!==key).map(x=>x.word[reverse?0:1]);
+   return {prompt:word[reverse?1:0],answer,key,options:type?null:[answer,...shuffle(others).slice(0,3)],explain:word[2]+' — '+word[3]};
+  });
+  quiz(questions,back);
+ }
+ function quiz(items,back,after){
+  let index=0;
+  const errors=[];
+  function show(){
+   reset(back);
+   if(index===items.length){
+    el(root,'h2','Верно '+(items.length-errors.length)+' из '+items.length);
+    if(errors.length)btn(root,'Разобрать ошибки · '+errors.length,()=>quiz(errors,back,after),true);
+    if(after)btn(root,'К словам урока',after);
+    btn(root,'Все уроки',home);return;
+   }
+   const q=items[index];
+   el(root,'p','Задание '+(index+1)+' из '+items.length);
+   el(root,'h2',q.prompt);
+   const area=el(root,'div');area.className='en-options';
+   const feedback=el(root,'div');feedback.role='status';
+   const norm=x=>x.trim().toLowerCase().replace(/\s+/g,' ');
+   let done=false;
+   function answer(value){
+    if(done||!norm(value))return;
+    done=true;
+    const ok=norm(value)===norm(q.answer);
+    if(!ok)errors.push(q);
+    set(q.key,ok?1:-1);
+    area.querySelectorAll('button,input').forEach(b=>b.disabled=true);
+    el(feedback,'h3',ok?'Верно!':'Правильный ответ — '+q.answer);
+    el(feedback,'p',q.explain);
+    btn(feedback,index+1===items.length?'Результат':'Дальше →',()=>{index++;show()},true);
+    feedback.scrollIntoView({block:'nearest'});
+   }
+   if(q.options)for(const option of shuffle(q.options))btn(area,option,()=>answer(option));
+   else{
+    const field=el(area,'input');field.placeholder='Ответ по-английски';field.autocomplete='off';field.spellcheck=false;field.autocapitalize='none';
+    field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();answer(field.value)}};
+    btn(area,'Проверить',()=>answer(field.value));btn(area,'Не помню',()=>answer('—'));
+   }
+  }
+  show();
+ }
+ home();
+}
+window.KVWork={ready,init,soc,work,stop,english};
 })();
