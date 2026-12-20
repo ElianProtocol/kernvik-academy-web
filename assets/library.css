@@ -83,3 +83,6 @@ body.kv-show-local :is(#catalog,#sourcesPanel,.backup){display:none!important}
 .kv-offline .kv-remove,.kv-offline .kv-low{color:#ff896f;background:#e744291a;border-color:#e7442970}
 .kv-offline article details{padding:0 10px 6px}
 @media(max-width:540px){.kv-totals{grid-template-columns:repeat(2,minmax(0,1fr))}.kv-tools select:first-child{flex-basis:100%}}
+.kv-offline article details select{display:block;width:100%;min-height:44px;background:transparent;color:inherit;border:1px solid #7996aa77;border-radius:10px;padding:8px}
+.kv-offline article details option{background:white;color:#121d2c}
+.kv-offline .kv-storage details summary{font-variant-numeric:tabular-nums}

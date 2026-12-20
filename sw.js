@@ -1,5 +1,5 @@
 'use strict';
-const VERSION='a0e6abc83c4c2377', PREFIX='kernvik-private-shell-', CACHE=PREFIX+VERSION;
+const VERSION='2efc3137be993d8c', PREFIX='kernvik-private-shell-', CACHE=PREFIX+VERSION;
 const ROOT=new URL(self.registration.scope);
 const FILES=["index.html", "watchlist.html", "manifest.webmanifest", "assets/cloud-sync.js", "assets/gate.css", "assets/gate.js", "assets/icon-192.png", "assets/icon-512.png", "assets/integrated.css", "assets/integrated.js", "assets/library.css", "assets/library.js", "assets/notes.css", "assets/notes.js", "assets/private-cache.js", "assets/pwa.css", "assets/pwa.js", "assets/sync-core.js", "assets/sync.css", "assets/work.js"];
 const URLS=FILES.map(path=>new URL(path,ROOT).href);

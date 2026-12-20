@@ -148,6 +148,87 @@ function fileInfo(f){
 function isDone(id){
  try{return localStorage.getItem('kv-local-seen:'+id)==='1'}catch{return false}
 }
+// Device-only. Never migrate legacy seek positions or checklist flags into watched time.
+const statsKey='kernvik:playback:v2';
+function emptyStats(){return {clips:{},days:{}}}
+function readStats(){
+ try{
+  const data=JSON.parse(localStorage.getItem(statsKey));
+  if(data?.clips&&data.days)return data;
+ }catch{}
+ return emptyStats();
+}
+let playback=readStats();
+function coverage(id){
+ return (playback.clips[id]||[]).reduce((sum,[a,b])=>sum+b-a,0);
+}
+function union(old,ranges,duration){
+ const all=old.slice();
+ for(let i=0;i<ranges.length;i++)all.push([ranges.start(i),Math.min(ranges.end(i),duration)]);
+ const merged=[];
+ for(const [a,b] of all.sort((x,y)=>x[0]-y[0])){
+  if(!(b>a))continue;
+  const last=merged.at(-1);
+  if(last&&a<=last[1])last[1]=Math.max(last[1],b);
+  else merged.push([a,b]);
+ }
+ return merged;
+}
+function catalogCard(id){return rows.get(id)?.card}
+function checked(id){
+ const card=catalogCard(id);
+ return card?card.classList.contains('done'):isDone(id);
+}
+function setChecked(id,on){
+ if(checked(id)===on)return;
+ const card=catalogCard(id);
+ if(card)card.querySelector('[data-watch]').click();
+ else localStorage.setItem('kv-local-seen:'+id,on?'1':'0');
+}
+function markLabel(id){
+ if(checked(id))return 'Снять отметку просмотра';
+ return catalogCard(id)?'✓ В просмотренные':'✓ Просмотрено на устройстве';
+}
+function track(v,id,message,mark){
+ let playing=false,rate=v.playbackRate,previous=0,stamp=0,dirty=false;
+ const baseline=()=>{previous=v.currentTime;stamp=performance.now();rate=v.playbackRate};
+ function sample(){
+  if(!Number.isFinite(v.duration)||v.duration<=0)return;
+  const before=coverage(id);
+  // HTMLMediaElement.played contains actual media intervals, including after a seek.
+  const ranges=union(playback.clips[id]||[],v.played,v.duration);
+  if(ranges.length)playback.clips[id]=ranges;
+  const after=coverage(id);
+  if(after>before)dirty=true;
+  if(before<v.duration*.9&&after>=v.duration*.9){
+   try{setChecked(id,true);mark.textContent=markLabel(id)}
+   catch{message.textContent='Не удалось сохранить отметку.'}
+  }
+  if(playing&&!v.seeking&&rate>0){
+   const elapsed=(performance.now()-stamp)/1000;
+   const played=(v.currentTime-previous)/rate;
+   if(played>0&&played<=elapsed+.08){
+    const now=new Date(),day=now.toLocaleDateString('sv-SE');
+    playback.days[day]=(playback.days[day]||0)+played;
+    dirty=true;
+   }
+  }
+  baseline();
+ }
+ function flush(){
+  sample();
+  if(!dirty)return;
+  try{localStorage.setItem(statsKey,JSON.stringify(playback));dirty=false}
+  catch{message.textContent='Не удалось сохранить статистику на устройстве.'}
+ }
+ v.addEventListener('playing',()=>{baseline();playing=true});
+ v.addEventListener('seeking',()=>{playing=false;baseline()});
+ v.addEventListener('seeked',()=>{baseline();playing=!v.paused&&!v.ended});
+ v.addEventListener('ratechange',sample);
+ v.addEventListener('timeupdate',sample);
+ for(const name of ['waiting','pause','ended'])v.addEventListener(name,()=>{flush();playing=false});
+ return flush;
+}
 function openVideo(id,upcoming=[]){
  const file=files.get(id)||extraFiles.get(id),card=rows.get(id)?.card;
  if(!file)return choose(id);
@@ -159,13 +240,14 @@ function openVideo(id,upcoming=[]){
  const footer=el('footer',dialog),actions=el('div',footer);actions.className='kv-player-actions';
  const speed=select(actions,'Скорость',[0.5,0.75,1,1.25,1.5,1.75,2].map(x=>[x,x+'×']),'1');
  speed.onchange=()=>v.playbackRate=Number(speed.value);
- const mark=button(actions,(card?card.classList.contains('done'):isDone(id))?'Вернуть в список':'✓ Просмотрено');
- mark.onclick=()=>{
-  if(card)card.querySelector('[data-watch]').click();
-  else try{localStorage.setItem('kv-local-seen:'+id,isDone(id)?'0':'1')}catch{message.textContent='Не удалось сохранить отметку.';return}
-  dialog.close();
- };
  const message=el('p',footer);
+ const mark=button(actions,markLabel(id));
+ const flush=track(v,id,message,mark);
+ mark.onclick=()=>{
+  v.pause();
+  try{setChecked(id,!checked(id));dialog.close()}
+  catch{message.textContent='Не удалось сохранить отметку.'}
+ };
  const markKey='kv-timestamps:'+id;
  let marks=[];
  try{marks=JSON.parse(localStorage.getItem(markKey)||'[]')}catch{}
@@ -196,12 +278,13 @@ function openVideo(id,upcoming=[]){
  let ready=false,last=0;
  function save(){
   if(!ready)return;
+  flush();
   try{localStorage.setItem(position(id),String(v.ended?0:v.currentTime))}catch{message.textContent='Не удалось сохранить позицию.'}
  }
  v.onloadedmetadata=()=>{try{if(Number.isFinite(v.duration))localStorage.setItem('kv-duration:'+id+':'+file.size,String(v.duration))}catch{}const t=resume(id);if(t&&t<v.duration)v.currentTime=t;ready=true};
  v.ontimeupdate=()=>{if(Date.now()-last>4000){save();last=Date.now()}};
  v.onpause=save;
- v.onended=()=>{save();try{localStorage.setItem('kv-complete:'+id,'1')}catch{}
+ v.onended=()=>{save();
   if(upcoming.length){advance=true;dialog.close()}
  };
 
@@ -210,7 +293,7 @@ function openVideo(id,upcoming=[]){
  if(file.streamURL)v.crossOrigin="anonymous";
  const url=file.streamURL||URL.createObjectURL(file);
  dialog.onclose=()=>{
-  save();ready=false;parent.removeEventListener('pagehide',save);
+  v.pause();save();ready=false;parent.removeEventListener('pagehide',save);
   v.pause();v.removeAttribute('src');v.load();if(!file.streamURL)URL.revokeObjectURL(url);dialog.remove();refreshOffline();
   if(advance&&(files.has(upcoming[0])||extraFiles.has(upcoming[0])))openVideo(upcoming[0],upcoming.slice(1));
  };
@@ -222,6 +305,23 @@ list.before(dashboard);dashboard.className='kv-storage';
 const stats=el('div',dashboard);stats.className='kv-totals';
 const warning=el('p',dashboard);warning.setAttribute('role','status');
 const log=el('details',dashboard),caption=el('summary',log),errors=el('div',log);
+const historyBox=el('details',dashboard);
+const summaryStats=el('summary',historyBox);
+el('p',historyBox,'Учитываем воспроизведение в офлайн-плеере на этом устройстве. Повторы увеличивают время занятий. Каждый отрезок ролика учитывается в объёме материала один раз. При 90% ставим отметку просмотра.');
+const daysBox=el('div',historyBox);
+button(historyBox,'Обнулить статистику').onclick=()=>{
+ if(!parent.confirm('Обнулить время занятий, историю по дням и данные о просмотренных отрезках на этом устройстве? Файлы, закладки, позиции и отметки останутся.'))return;
+ try{localStorage.removeItem(statsKey)}catch{info.textContent='Не удалось сбросить статистику.';return}
+ playback=emptyStats();refreshOffline();
+ info.textContent='Статистика обнулена. Видео и отметки сохранены.';
+};
+function showHistory(){
+ const days=Object.entries(playback.days).sort(([a],[b])=>b.localeCompare(a));
+ summaryStats.textContent='Время занятий · '+clock(days.reduce((n,[,t])=>n+t,0))+' · История по дням';
+ daysBox.replaceChildren();
+ if(!days.length)el('p',daysBox,'Просмотров пока нет.');
+ for(const [day,t] of days)el('p',daysBox,day.split('-').reverse().join('.')+' · '+clock(t));
+}
 const playlist=el('div',dashboard);playlist.className='kv-tools';
 const lengthChoice=select(playlist,'Подборка по времени',[['15','15 мин'],['30','30 мин'],['60','60 мин'],['any','Случайный ролик']],'30');
 const suggest=button(playlist,'Подобрать'),playSet=button(playlist,'Смотреть подряд');
@@ -229,7 +329,7 @@ const description=el('p',dashboard);let pool=[],chosen=[];
 playSet.hidden=true;
 suggest.onclick=()=>{
  const remaining=x=>Math.max(0,x.seconds-x.t);
- const fresh=pool.filter(x=>!x.done&&!finished(x.id));
+ const fresh=pool.filter(x=>!x.done);
  const source=fresh.length?fresh:pool;
  chosen=[];
  if(lengthChoice.value==='any'){
@@ -260,7 +360,7 @@ function clock(n){n=Math.floor(n);return Math.floor(n/3600)+':'+String(Math.floo
 function metric(label,value){
  const box=el('div',stats);el('small',box,label);el('strong',box,value)
 }
-function finished(id){try{return localStorage.getItem('kv-complete:'+id)==='1'}catch{return false}}
+
 function duration(id,file){
  if(file?.seconds>0)return file.seconds;
  try{return Number(localStorage.getItem('kv-duration:'+id+':'+file?.size))||0}catch{return 0}
@@ -294,7 +394,7 @@ function refreshOffline(){
  for(const id of new Set([...saved,...extraFiles.keys()])){
   const card=rows.get(id)?.card,file=files.get(id)||extraFiles.get(id);
   if(!card&&!file)continue;
-  const done=card?card.classList.contains('done'):isDone(id);
+  const done=checked(id);
   const title=card?.querySelector('h3').textContent||file?.title;
   const seconds=duration(id,file);
   entries.push({id,file,title,done,seconds,t:resume(id),date:file?.modified||file?.lastModified||0,size:file?.size||0,
@@ -304,18 +404,19 @@ function refreshOffline(){
  pool=local;
  const known=local.filter(x=>x.seconds>0);
  const total=known.reduce((n,x)=>n+x.seconds,0);
- const watched=known.reduce((n,x)=>n+(x.done||finished(x.id)?x.seconds:Math.min(x.t,x.seconds)),0);
+ const watched=known.reduce((n,x)=>n+(Math.min(coverage(x.id),x.seconds)),0);
  stats.replaceChildren();
  metric('Файлов',local.length);metric('Объём',volume(local.reduce((n,x)=>n+x.size,0)));
  metric('Свободно',disk?volume(disk.free):'—');
  metric('Длительность',known.length?clock(total):'—');
- metric('Просмотрено ≈',known.length?clock(watched):'—');
- metric('Осталось ≈',known.length?clock(total-watched):'—');
+ showHistory();
+ metric('Просмотрено',known.length?clock(watched):'—');
+ metric('Осталось',known.length?clock(Math.max(0,total-watched)):'—');
  const low=disk&&disk.free<disk.warn;
  warning.classList.toggle('kv-low',!!low);
  warning.textContent=(low?'Мало места! Осталось меньше 10 ГиБ. ':'')+
  (known.length<local.length?'Длительность известна для '+known.length+' из '+local.length+'. ':'')+
- (disk?'Оценка по позиции и отметкам. Дата по изменению файла.':'Для полной статистики подключи обновлённый Termux.');
+ (disk?'Отметки и перемотка не добавляют времени.':'Для полной статистики подключи обновлённый Termux.');
  displayReport();
  const candidates=local.filter(x=>local.some(y=>x!==y&&((x.mediaId&&x.mediaId===y.mediaId)||(x.file.sample&&x.file.sample===y.file.sample)||(x.title===y.title&&x.size===y.size))));
  const shown=entries.filter(x=>subset.value==='resume'?x.t>0&&!x.done:subset.value==='done'?x.done:subset.value==='copies'?candidates.includes(x):true);
@@ -330,11 +431,27 @@ function refreshOffline(){
   if(file?.name){const detail=el('details',row);el('summary',detail,'Имя файла');el('small',detail,file.name)}
   const actions=el('div',row);
   button(actions,file?(t&&!done?'▶ Продолжить':'▶ Смотреть'):'Открыть файл').onclick=()=>openVideo(id);
+  if(file){
+   if(seconds)el('small',row,'Воспроизведено '+clock(coverage(id))+' · '+Math.min(100,Math.floor(coverage(id)*100/seconds))+'%');
+   button(actions,markLabel(id)).onclick=()=>{
+    try{setChecked(id,!checked(id));refreshOffline()}
+    catch{info.textContent='Не удалось сохранить отметку.'}
+   };
+   if(!catalogCard(id)){
+    const picker=el('details',row);
+    el('summary',picker,'Добавить в просмотренные на сайте');
+    const choices=select(picker,'Видео из каталога',[['','Выбери соответствующий ролик'],...[...rows].map(([key,r])=>[key,r.card.querySelector('h3').textContent])],'');
+    button(picker,'Подтвердить').onclick=()=>{
+     if(!choices.value)return;
+     setChecked(choices.value,true);setChecked(id,true);refreshOffline();
+    };
+   }
+  }
   if(file?.remove&&(done||subset.value==='copies')){
    const del=button(actions,'Удалить файл');del.className='kv-remove';del.onclick=()=>removeFile(x);
   }
   if(file&&!file.streamURL)button(actions,'Заменить файл').onclick=()=>choose(id);
-  if(!file?.streamURL)button(actions,'Снять отметку').onclick=()=>{saved.delete(id);commit('Файл остался на устройстве.')};
+  if(!file?.streamURL)button(actions,'Отвязать файл').onclick=()=>{saved.delete(id);commit('Файл остался на устройстве.')};
  }
  filter.textContent='Скачанные · '+entries.length;tab.textContent='Офлайн · '+entries.length;
  if(!shown.length)el('p',list,'В этой подборке пока нет видео.');
