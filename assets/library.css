@@ -47,3 +47,17 @@ html[data-theme=light] .actions .kv-play{background:#147963;color:#fff}
 .kv-local-bar button[aria-pressed=true],.actions .kv-local[aria-pressed=true]{background:#68dabc;color:#082721;font-weight:700}
 .entry[data-local-copy]{box-shadow:inset 3px 0 #53c8ac}
 .actions{flex-wrap:wrap}
+body.kv-show-local :is(#catalog,#sourcesPanel,.backup){display:none!important}
+.kv-transfer,.kv-offline article div{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.kv-transfer button,.kv-offline button,.kv-local-bar select{font:inherit;font-size:13px;border:1px solid #7996aa66;border-radius:10px;padding:8px 11px;color:inherit;background:transparent;min-height:44px;cursor:pointer}
+.kv-local-bar select option{background:#152331;color:white}
+.kv-transfer button:first-child,.kv-offline>button,.kv-local-bar button:not(:disabled):nth-of-type(3){background:#68dabc;color:#082721}
+.kv-transfer button[aria-pressed=true]{border-color:#48bfaa;background:#48bfaa30}
+.kv-local-bar input{width:100%;min-width:0}
+.kv-local-bar button:disabled{opacity:.55}
+.kv-offline{padding:16px 0}
+.kv-offline article{border:1px solid #7996aa55;border-radius:14px;padding:16px;margin-top:12px;overflow-wrap:anywhere}
+.kv-offline h3{margin:0 0 6px}
+.kv-offline small{color:inherit;opacity:.8}
+@media(max-width:820px){body .tabs{display:grid;grid-template-columns:1fr 1fr}}
+.kv-local-bar [hidden],.kv-offline[hidden]{display:none!important}
