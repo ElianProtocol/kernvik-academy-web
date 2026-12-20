@@ -31,7 +31,7 @@ const input=document.createElement('input');
 input.type='file';input.multiple=true;input.accept='video/*,.mkv,.webm,.mp4';input.hidden=true;
 const note=document.createElement('small');
 note.setAttribute('role','status');
-note.textContent='Отметки хранятся в этом браузере. После удаления файла сними отметку вручную.';
+note.textContent='Отметки хранятся в этом браузере. Автопривязка доступна во вкладке «Офлайн».';
 bar.append(input,note);
 const files=new Map(), queue=new Set();let saved=new Set();
 try{saved=new Set(JSON.parse(localStorage.getItem(key)||'[]'))}catch{}
@@ -42,7 +42,7 @@ function paint(){
   if(on)n++;if(!on)files.delete(id);
   card.toggleAttribute('data-local-copy',on);
   b.textContent=on?'✓ Скачано':'Отметить скачанным';
-  b.title=on?'Снять отметку без удаления файла':'Отметить локальную копию';
+  b.title=files.get(id)?.streamURL?'Смотреть с планшета':on?'Снять отметку без удаления файла':'Отметить локальную копию';
   b.setAttribute('aria-pressed',String(on));
  }
  refreshOffline();filter.textContent='Скачанные · '+n;
@@ -64,6 +64,7 @@ for(const card of document.querySelectorAll('.entry')){
  b.className='kv-local';
  rows.set(id,{card,b});
  b.onclick=()=>{
+  if(files.get(id)?.streamURL){openVideo(id);return}
   const remove=saved.delete(id);
   if(!remove)saved.add(id);
   commit(remove?'Отметка снята. Файл остался на устройстве.':'Отмечено в этом браузере. Нажми «Скачано», чтобы снять отметку.');
@@ -110,14 +111,14 @@ tab.className='tab';tab.setAttribute('role','tab');tab.setAttribute('aria-select
 const offline=el('div',document.querySelector('#catalog').parentElement);
 offline.className='kv-offline';offline.hidden=true;
 const offlinePick=button(offline,'Выбрать файлы');
-el('p',offline,'Выбери видео из Загрузки → KERNVIK. После перезапуска доступ к файлам нужно дать заново. Позиция сохраняется на устройстве.');
+el('p',offline,'Без Termux можно открыть файлы вручную. Для автоматической привязки оставь ID в квадратных скобках в имени файла.');
 const info=el('small',offline);info.setAttribute('role','status');
 const list=el('div',offline);
 const normal=[...document.querySelectorAll('[data-tab]')];
 function setOffline(on){
  offline.hidden=!on;tab.setAttribute('aria-selected',String(on));
  document.body.classList.toggle('kv-show-local',on);
- if(on){normal.forEach(t=>t.setAttribute('aria-selected','false'));refreshOffline()}
+ if(on){scanFolder();normal.forEach(t=>t.setAttribute('aria-selected','false'));refreshOffline()}
 }
 tab.onclick=()=>setOffline(true);
 normal.forEach(t=>t.addEventListener('click',()=>setOffline(false)));
@@ -147,10 +148,11 @@ function openVideo(id){
  v.onpause=v.onended=save;
  v.onerror=()=>message.textContent='Не удалось открыть файл. Выбери его заново или проверь формат в системном плеере.';
  parent.addEventListener('pagehide',save);
- const url=URL.createObjectURL(file);
+ if(file.streamURL)v.crossOrigin="anonymous";
+ const url=file.streamURL||URL.createObjectURL(file);
  dialog.onclose=()=>{
   save();ready=false;parent.removeEventListener('pagehide',save);
-  v.pause();v.removeAttribute('src');v.load();URL.revokeObjectURL(url);dialog.remove();refreshOffline();
+  v.pause();v.removeAttribute('src');v.load();if(!file.streamURL)URL.revokeObjectURL(url);dialog.remove();refreshOffline();
  };
  dialog.showModal();v.src=url;v.play().catch(()=>{});
 }
@@ -164,8 +166,8 @@ function refreshOffline(){
   el('small',row,(card.classList.contains('done')?'Просмотрено':'Скачано')+(t?' · '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):''));
   const actions=el('div',row);
   button(actions,files.has(id)?(t?'▶ Продолжить':'▶ Смотреть'):'Открыть файл').onclick=()=>openVideo(id);
-  if(files.has(id))button(actions,'Заменить файл').onclick=()=>choose(id);
-  button(actions,'Снять отметку').onclick=()=>{saved.delete(id);commit('Файл остался на устройстве.')};
+  if(files.has(id)&&!files.get(id)?.streamURL)button(actions,'Заменить файл').onclick=()=>choose(id);
+  if(!files.get(id)?.streamURL)button(actions,'Снять отметку').onclick=()=>{saved.delete(id);commit('Файл остался на устройстве.')};
  }
  tab.textContent='Офлайн · '+n;
  if(!n)el('p',list,'Для старых файлов без ID нажми «Привязать файл» на карточке ролика.');
@@ -193,5 +195,94 @@ for(const [id,r] of rows){
  r.add.onclick=()=>{if(!queue.delete(id))queue.add(id);updateQueue()};
  button(box,'Привязать файл').onclick=()=>choose(id);
 }
+const localBase='http://127.0.0.1:38671';
+const authKey='kv-tablet-key-v1',autoKey='kv-tablet-files-v1';
+let token='',autoIds=new Set(),busy=false;
+try{
+ token=localStorage.getItem(authKey)||'';
+ autoIds=new Set(JSON.parse(localStorage.getItem(autoKey)||'[]'));
+}catch{}
+const panel=el('details',offline);
+offline.prepend(panel);
+const summary=el('summary',panel,'Подключить Termux');
+el('p',panel,'В Termux запусти ~/bin/termux-url-opener --pair и вставь ключ ниже. Если Android остановил службу, повтори команду. Ключ остаётся в этом браузере.');
+const code=el('input',panel);
+code.type='password';code.autocomplete='off';code.placeholder='Ключ с планшета';code.setAttribute('aria-label',code.placeholder);
+const pair=button(panel,'Подключить'),unlink=button(panel,'Отключить');
+const retry=button(offline,'Проверить папку');
+const state=el('p',offline);
+state.setAttribute('role','status');
+panel.after(state,retry);
+function controlsState(){
+ summary.textContent=token?'Настройки Termux':'Подключить Termux';
+ retry.hidden=unlink.hidden=!token;
+}
+controlsState();
+function clearStreams(){
+ for(const [id,f] of files)if(f.streamURL)files.delete(id);
+}
+async function scanFolder(candidate=token,linking=false){
+ if(!candidate||busy)return;
+ busy=true;pair.disabled=retry.disabled=unlink.disabled=true;
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),linking?60000:5000);
+ try{
+  const response=await parent.fetch(localBase+'/videos',{
+   headers:{Authorization:'Bearer '+candidate},signal:controller.signal,
+   credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'
+  });
+  if(!response.ok)throw Error(String(response.status));
+  const result=await response.json();
+  if(!result||Array.isArray(result)||typeof result!=='object')throw Error();
+  const next=new Set();
+  let changed=false;
+  for(const [id,ticket] of Object.entries(result)){
+   if(!rows.has(id)||!/^[\w-]{32}$/.test(ticket))continue;
+   const streamURL=localBase+'/play/'+ticket;
+   if(!saved.has(id)||files.get(id)?.streamURL!==streamURL)changed=true;
+   files.set(id,{streamURL});saved.add(id);next.add(id);
+   if(queue.delete(id))changed=true;
+  }
+  for(const id of autoIds)if(!next.has(id)&&(!files.has(id)||files.get(id).streamURL)){
+   saved.delete(id);files.delete(id);changed=true;
+  }
+  autoIds=next;token=candidate;
+  state.textContent='Termux подключён · найдено роликов: '+next.size;
+  if(linking){code.value='';panel.open=false}
+  controlsState();
+  if(changed){updateQueue();paint()}
+  try{
+   localStorage.setItem(authKey,token);
+   localStorage.setItem(autoKey,JSON.stringify([...next]));
+   localStorage.setItem(key,JSON.stringify([...saved]));
+  }catch{state.textContent+=' · только на время сеанса'}
+ }catch(error){
+  if(!linking){clearStreams();refreshOffline()}
+  state.textContent=error.message==='403'?'Проверь ключ Termux.':'Нет связи с Termux. Запусти ~/bin/termux-url-opener --pair и разреши доступ к локальной сети. Можно выбрать файлы вручную.';
+ }finally{
+  clearTimeout(timeout);busy=false;pair.disabled=retry.disabled=unlink.disabled=false;
+ }
+}
+pair.onclick=()=>{
+ const value=code.value.trim();
+ if(!/^[a-zA-Z0-9_-]{24}$/.test(value)){state.textContent='Скопируй все 24 символа ключа.';return}
+ scanFolder(value,true);
+};
+unlink.onclick=()=>{
+ token='';clearStreams();autoIds.clear();code.value='';
+ try{localStorage.removeItem(authKey);localStorage.removeItem(autoKey)}catch{}
+ state.textContent='Автоподключение выключено. Отметки сохранены.';
+ controlsState();paint();
+};
+retry.onclick=()=>scanFolder();
+function checkActive(){
+ if(!document.hidden&&parent.location.hash==='#watchlist')scanFolder()
+}
+parent.addEventListener('focus',checkActive);
+parent.addEventListener('hashchange',checkActive);
+document.addEventListener('visibilitychange',checkActive);
+setInterval(checkActive,15000);
+scanFolder();
+
 updateQueue();paint();
 })();
