@@ -81,6 +81,24 @@ function select(host,label,values,initial){
  for(const [v,t] of values)el('option',box,t).value=v;
  box.value=initial;return box;
 }
+const platform=select(bar,'Источник',[['','Все площадки'],['rt','RUTUBE'],['yt','YouTube'],['vk','Есть VK Видео'],['other','Другие'],['fresh','Новые 40']],'');
+bar.prepend(platform);
+const mirrors=new Map();
+for(const card of document.querySelectorAll('.entry')){
+ const host=new URL(card.querySelector('.actions a').href).hostname;
+ const type=host==='rutube.ru'?'rt':host.includes('youtube')?'yt':'other';
+ const tag=el('span',card.querySelector('.meta'),type==='rt'?'RUTUBE · ↓ Termux':type==='yt'?'YouTube · возможен запрос входа':host+' · внешняя ссылка');
+ tag.className='kv-provider '+type;
+ const types=[type];
+ if(card.dataset.mirror)types.push('rt');
+ if(card.dataset.vk)types.push('vk');
+ if(card.dataset.id.startsWith('rt-'))types.push('fresh');
+ card.dataset.sources=types.join(' ');
+}
+platform.onchange=()=>{
+ for(const card of document.querySelectorAll('.entry'))card.toggleAttribute('data-excluded',!!platform.value&&!card.dataset.sources.split(' ').includes(platform.value));
+ paint();
+};
 const quality=select(bar,'Качество загрузки',[360,480,720,1080].map(h=>[h,'До '+h+'p']),'720');
 const send=button(bar,''),clear=button(bar,'Сбросить выбор');
 const fallback=el('input',bar);fallback.readOnly=true;fallback.hidden=true;
@@ -97,6 +115,7 @@ function updateQueue(){
 clear.onclick=()=>{queue.clear();updateQueue()};
 quality.onchange=updateQueue;
 async function share(ids){
+ ids=ids.map(id=>rows.get(id)?.card.dataset.mirror||id);
  const url='https://elianprotocol.github.io/kernvik-academy-web/#kv1='+quality.value+'.'+ids.join('.');
  fallback.value=url;fallback.hidden=false;
  note.textContent='Выбери Termux. Если его нет в списке, скопируй ссылку и вставь в ~/bin/termux-url-opener.';
@@ -201,7 +220,7 @@ input.onchange=()=>{
  let n=0;
  for(const f of input.files){
   const found=f.name.match(/\[([\w-]+)\]\.(?:mp4|webm|mkv|mov|m4v)$/i)?.[1];
-  const id=found||target;
+  const id=mirrors.get(found)||found||target;
   if(f.size&&rows.has(id)&&(!target||target===id)&&/\.(mp4|webm|mkv|mov|m4v)$/i.test(f.name)){
    if(!found&&target&&!parent.confirm('Привязать файл «'+f.name+'» к ролику «'+rows.get(id).card.querySelector('h3').textContent+'»?')){
     input.value='';return;
@@ -215,7 +234,8 @@ input.onchange=()=>{
 };
 for(const [id,r] of rows){
  const box=el('div',r.card);box.className='kv-transfer';
- button(box,'↓ Скачать').onclick=()=>share([id]);
+ if(r.card.dataset.mirror)mirrors.set(r.card.dataset.mirror,id);
+ button(box,r.card.dataset.mirror?'↓ Через RUTUBE':'↓ Скачать').onclick=()=>share([id]);
  r.add=button(box,'');
  r.add.onclick=()=>{if(!queue.delete(id))queue.add(id);updateQueue()};
  button(box,'Привязать файл').onclick=()=>choose(id);
@@ -274,8 +294,8 @@ async function scanFolder(candidate=token,linking=false){
    const title=name?.replace(/\.[^.]+$/,'').replace(/\s*\[[\w-]+\]$/,'').replace(/\s+\d{3,4}p$/i,'').trim();
    const streamURL=localBase+'/play/'+ticket;
    const entry={streamURL,name,size,title:title||name};
-   let id=raw;
-   if(!rows.has(raw)){
+   let id=mirrors.get(raw)||raw;
+   if(!rows.has(id)){
     if(!name)continue;
     const label=normalize(title||name);
     const match=raw.startsWith('file-')&&label.length>=10&&names.get(label);

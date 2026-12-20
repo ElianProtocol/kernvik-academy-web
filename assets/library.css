@@ -67,3 +67,8 @@ body.kv-show-local :is(#catalog,#sourcesPanel,.backup){display:none!important}
 .kv-offline button{margin:3px}
 .kv-offline button[hidden]{display:none!important}
 .kv-offline p{overflow-wrap:anywhere}
+.kv-alt{display:block;margin-top:12px;line-height:1.55;overflow-wrap:anywhere;color:inherit;text-decoration:underline;text-underline-offset:3px}
+.meta .kv-provider{border:1px solid #7996aa55;border-radius:8px;padding:3px 7px;white-space:normal}
+.meta .kv-provider.rt{background:#33be9822}
+.meta .kv-provider.yt{background:#ff985529}
+.kv-local-bar select{max-width:100%}

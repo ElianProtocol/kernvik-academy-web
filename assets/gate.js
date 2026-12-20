@@ -19,9 +19,10 @@ async function verified(raw){
  return data;
 }
 async function content(s){
+ const media=call('/rest/v1/academy_media?select=bundle&limit=1',{token:s.access_token}).then(v=>JSON.parse(v)[0]?.bundle).catch(()=>null);
  const notes=call('/rest/v1/academy_vault?select=bundle&limit=1',{token:s.access_token}).then(v=>JSON.parse(v)[0]?.bundle).catch(()=>null);
  const raw=await call(PATH,{token:s.access_token}),payload=await verified(raw);
- payload.vault=await notes;
+ payload.vault=await notes;payload.media=await media;
  if(session()?.user.id!==s.user.id)throw Error('Сессия изменена');
  return {raw:JSON.stringify(payload),payload};
 }
@@ -45,7 +46,7 @@ async function loadPage({payload}){if(location.pathname.endsWith('/watchlist.htm
  const scripts=Array.from(parsed.querySelectorAll('script')).map(x=>({src:x.getAttribute('src'),code:x.textContent}));for(const s of parsed.querySelectorAll('script'))s.remove();
  const allowed=new Set(['assets/pwa.js','assets/sync-core.js','assets/cloud-sync.js']);for(const s of scripts)if(s.src&&!allowed.has(s.src))throw Error('Неожиданный скрипт');
  const pwaStatus=document.querySelector('.kv-status');document.documentElement.lang='ru';document.documentElement.dataset.theme=parsed.documentElement.dataset.theme||'dark';document.title=parsed.title;for(const old of document.head.querySelectorAll('link[rel=stylesheet],style'))if(old.getAttribute('href')!=='assets/pwa.css')old.remove();for(const n of parsed.head.querySelectorAll('style,link[rel=stylesheet]')){if(n.getAttribute('href')==='assets/pwa.css')continue;document.head.append(document.importNode(n,true));}
- document.body.replaceWith(document.importNode(parsed.body,true));if(pwaStatus)document.body.append(pwaStatus);window.KVProtected=true;opened=true;guardSearch();window.KVIntegrated.setup(payload.pages.watchlist);window.KVNotes?.init(payload.vault);
+ document.body.replaceWith(document.importNode(parsed.body,true));if(pwaStatus)document.body.append(pwaStatus);window.KVProtected=true;opened=true;guardSearch();window.KVIntegrated.setup(payload.pages.watchlist,payload.media);window.KVNotes?.init(payload.vault);
  try{for(const s of scripts){if(s.src==='assets/pwa.js')continue;await new Promise((ok,no)=>{const node=document.createElement('script');let blob;if(s.src)node.src=s.src;else {const code=window.KVIntegrated.patchAcademy(s.code);blob=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));node.src=blob}node.onload=()=>{if(blob)URL.revokeObjectURL(blob);ok()};node.onerror=()=>{if(blob)URL.revokeObjectURL(blob);no(Error('Не удалось загрузить учебный интерфейс'))};document.body.append(node)})}}catch(e){document.body.textContent='Ошибка загрузки. Обнови страницу.';throw e;}
 }
 async function offline(s){if(!s){views(null);show('Войди с интернетом, чтобы создать офлайн-копию.',true);return;}const available=await CACHE.exists(s.user.id);views(s,available);show(available?'Доступна зашифрованная офлайн-копия.':'Офлайн-копия не создана. Подключись к интернету.',!available)}

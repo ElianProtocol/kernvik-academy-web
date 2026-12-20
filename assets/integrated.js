@@ -21,14 +21,56 @@ function closeMenu(){document.querySelector('#sidebar')?.classList.remove('open'
 function showMenu(){const sidebar=document.querySelector('#sidebar');if(sidebar.classList.contains('open'))return closeMenu();sidebar.classList.add('open');backdrop.hidden=false;bar.querySelector('[data-menu]').setAttribute('aria-expanded','true')}
 function makePlayer(){dialog=document.createElement('dialog');dialog.className='kv-player-dialog';dialog.setAttribute('aria-labelledby','kv-player-title');dialog.innerHTML='<header><div><p>Видеоплеер</p><h2 id="kv-player-title"></h2></div><button type="button" class="ghost" aria-label="Закрыть плеер">✕</button></header><div class="kv-player-slot"></div><footer><p>Если ролик недоступен во встроенном плеере, открой оригинал.</p><div class="kv-player-actions"><a class="btn" target="_blank" rel="noopener noreferrer">Открыть на платформе ↗</a><button type="button" class="primary kv-player-mark">✓ Просмотрено</button></div></footer>';document.body.append(dialog);dialog.querySelector('header button').onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});dialog.addEventListener('close',()=>{dialog.querySelector('.kv-player-slot').replaceChildren();dialog.querySelector('.kv-player-mark').onclick=null;try{lastFocus?.focus({preventScroll:true})}catch{}lastFocus=null});}
 function play(raw,title,mark,focus){const url=embedURL(raw);if(!url||!navigator.onLine)return false;if(!dialog)makePlayer();lastFocus=focus||document.activeElement;dialog.querySelector('h2').textContent=title;dialog.querySelector('footer a').href=raw;const btn=dialog.querySelector('.kv-player-mark');btn.hidden=typeof mark!=='function';btn.onclick=()=>{mark?.();dialog.close()};const player=document.createElement('iframe');player.title=title;player.referrerPolicy='strict-origin-when-cross-origin';player.allow='encrypted-media; picture-in-picture; fullscreen';player.allowFullscreen=true;player.src=url;dialog.querySelector('.kv-player-slot').replaceChildren(player);if(!dialog.open)dialog.showModal();return true;}
-function mount(){if(frame)return;const parsed=new DOMParser().parseFromString(source,'text/html');const allowed=new Set(['assets/pwa.js','assets/sync-core.js','assets/cloud-sync.js']);for(const old of parsed.querySelectorAll('script')){const src=old.getAttribute('src');if(src&&!allowed.has(src))throw Error('Неожиданный скрипт видеотеки');if(src==='assets/pwa.js'){old.remove();continue}const script=parsed.createElement('script');if(src)script.src=new URL(src,location.href).href;else{const url=URL.createObjectURL(new Blob([old.textContent.replace('const match=(view===', 'const match=(!window.kvDownloadedOnly||c.hasAttribute("data-local-copy"))&&(view===')],{type:'text/javascript'}));urls.push(url);script.src=url;}old.replaceWith(script);}
+function expandMedia(parsed,data){
+ if(!Array.isArray(data?.videos))return;
+ const sections=[...parsed.querySelectorAll('.section .items')];
+ const entries=()=>[...parsed.querySelectorAll('.entry')];
+ const original=entries();
+ if(!original.length)return;
+ const valid=id=>/^[a-f0-9]{32}$/.test(id);
+ const rutube=id=>'https://rutube.ru/video/'+id+'/';
+ const byId=new Map(original.map(c=>[Number(c.dataset.id),c]));
+ const added=new Map();
+ for(const [id,g,title,desc,channel,time] of data.videos){
+  if(!valid(id)||!sections[g]||added.has(id))continue;
+  const card=original[0].cloneNode(true);
+  Object.assign(card.dataset,{id:'rt-'+id,group:sections[g].querySelector('.entry').dataset.group,star:'0',new:'1'});
+  const meta=card.querySelector('.meta');meta.replaceChildren();
+  for(const label of [channel,time,'Новинка']){const tag=parsed.createElement('span');tag.textContent=label;meta.append(tag)}
+  card.querySelector('h3').textContent=title;
+  card.querySelector('p').textContent=desc;
+  const a=card.querySelector('.actions a');a.href=rutube(id);a.textContent='RUTUBE ↗';
+  card.querySelector('[data-watch]').dataset.watch=card.dataset.id;
+  sections[g].prepend(card);added.set(id,card);
+ }
+ for(const [index,id,relation] of data.alt||[]){
+  const card=byId.get(index);if(!card)continue;
+  const vk=/^-\d+_\d+$/.test(id);
+  if(!vk&&!valid(id))continue;
+  const a=parsed.createElement('a');a.target='_blank';a.rel='noopener noreferrer';
+  a.href=vk?'https://vkvideo.ru/video'+id:rutube(id);
+  const related=added.get(id);
+  a.textContent=relation==='similar'?'По теме на RUTUBE · '+related?.querySelector('h3').textContent:(vk?'Выпуск на VK Видео ↗':'Вероятная копия на RUTUBE ↗');
+  a.className='kv-alt';card.querySelector('.actions').after(a);
+  if(!vk&&relation==='mirror')card.dataset.mirror=id;
+  if(vk)card.dataset.vk='1';
+ }
+ const stats=parsed.querySelectorAll('.stats b');
+ if(stats.length>=2){
+  stats[0].textContent=entries().length;
+  stats[0].nextElementSibling.textContent='выпусков · '+(entries().length-9)+' видео и 9 аудио';
+  stats[1].textContent=entries().filter(c=>c.dataset.new==='1').length;
+ }
+}
+let supplement;
+function mount(){if(frame)return;const parsed=new DOMParser().parseFromString(source,'text/html');expandMedia(parsed,supplement);const allowed=new Set(['assets/pwa.js','assets/sync-core.js','assets/cloud-sync.js']);for(const old of parsed.querySelectorAll('script')){const src=old.getAttribute('src');if(src&&!allowed.has(src))throw Error('Неожиданный скрипт видеотеки');if(src==='assets/pwa.js'){old.remove();continue}const script=parsed.createElement('script');if(src)script.src=new URL(src,location.href).href;else{const url=URL.createObjectURL(new Blob([old.textContent.replace('const match=(view===', 'const match=!c.hasAttribute("data-excluded")&&(!window.kvDownloadedOnly||c.hasAttribute("data-local-copy"))&&(view===')],{type:'text/javascript'}));urls.push(url);script.src=url;}old.replaceWith(script);}
 const css=parsed.createElement('link');css.rel='stylesheet';css.href=asset('library.css');parsed.head.append(css);for(const node of parsed.querySelectorAll('link[rel="stylesheet"]')){if(!node.getAttribute('href').startsWith('https:'))node.href=new URL(node.getAttribute('href'),location.href).href;}
 const bridge=parsed.createElement('script');bridge.src=asset('library.js');parsed.body.append(bridge);
 frame=document.createElement('iframe');frame.title='Видеотека KERNVIK';frame.allow='fullscreen';frame.srcdoc='<!doctype html>'+parsed.documentElement.outerHTML;frame.addEventListener('load',()=>{urls.forEach(URL.revokeObjectURL);urls=[];try{window.KVIntegrated.theme();if(!frame.contentWindow.KVProgress)library.dataset.error='true'}catch{library.dataset.error='true'}});library.append(frame);}
 function route(r){currentRoute=r;const open=r==='watchlist';document.body.classList.toggle('kv-library-active',open);library.hidden=!open;closeMenu();const active=({lesson:'theory',lab:'theory',videos:'watchlist'})[r]||r;for(const link of bar.querySelectorAll('a')){const yes=link.hash==='#'+active;link.classList.toggle('active',yes);if(yes)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
  if(open){document.querySelector('#crumb').textContent='Видеотека';try{mount()}catch{library.dataset.error='true'}window.KVIntegrated.theme();}else {if(dialog?.open)dialog.close();document.querySelector('#kv-file-player[open]')?.close()}}
 function theme(){try{if(frame)frame.contentDocument.documentElement.dataset.theme=document.documentElement.dataset.theme||'dark'}catch{}}
-function setup(raw){source=raw;document.body.classList.add('kv-academy-shell');const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=asset('integrated.css');document.head.append(sheet);
+function setup(raw,media){source=raw;supplement=media;document.body.classList.add('kv-academy-shell');const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=asset('integrated.css');document.head.append(sheet);
 library=document.createElement('section');library.id='kv-integrated-library';library.hidden=true;library.innerHTML='<p class="kv-library-error">Не удалось загрузить видеотеку. <button type="button">Повторить</button></p>';library.querySelector('button').onclick=()=>{frame?.remove();frame=null;delete library.dataset.error;mount()};document.querySelector('.main').append(library);
 bar=document.createElement('nav');bar.className='kv-mobile-nav';bar.setAttribute('aria-label','Быстрая навигация');for(const [id,label] of [['home','Главная'],['map','Карта'],['theory','Теория'],['watchlist','Видео']]){const a=document.createElement('a');a.href='#'+id;a.innerHTML=icons[id]+'<span>'+label+'</span>';bar.append(a);}const menu=document.createElement('button');menu.type='button';menu.dataset.menu='';menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-controls','sidebar');menu.innerHTML=icons.menu+'<span>Меню</span>';menu.onclick=showMenu;bar.append(menu);document.body.append(bar);
 backdrop=document.createElement('button');backdrop.className='kv-menu-backdrop';backdrop.type='button';backdrop.setAttribute('aria-label','Закрыть меню');backdrop.hidden=true;backdrop.onclick=closeMenu;document.body.append(backdrop);
