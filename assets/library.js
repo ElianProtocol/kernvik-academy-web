@@ -148,7 +148,7 @@ function fileInfo(f){
 function isDone(id){
  try{return localStorage.getItem('kv-local-seen:'+id)==='1'}catch{return false}
 }
-function openVideo(id){
+function openVideo(id,upcoming=[]){
  const file=files.get(id)||extraFiles.get(id),card=rows.get(id)?.card;
  if(!file)return choose(id);
  const dialog=el('dialog',doc.body);dialog.id='kv-file-player';dialog.className='kv-player-dialog';
@@ -166,6 +166,33 @@ function openVideo(id){
   dialog.close();
  };
  const message=el('p',footer);
+ const markKey='kv-timestamps:'+id;
+ let marks=[];
+ try{marks=JSON.parse(localStorage.getItem(markKey)||'[]')}catch{}
+ const notes=el('details',footer),summary=el('summary',notes);
+ const field=el('input',notes);field.placeholder='Заметка к моменту';field.maxLength=180;field.autocomplete='off';
+ const add=button(notes,'Добавить закладку'),items=el('div',notes);
+ function paintMarks(){
+  summary.textContent='Закладки · '+marks.length;
+  items.replaceChildren();
+  marks.forEach(([t,text],i)=>{
+   const line=el('p',items);
+   button(line,clock(t)+' · '+text).onclick=()=>{v.currentTime=t};
+   button(line,'Удалить').onclick=()=>{marks.splice(i,1);commitMarks()};
+  });
+ }
+ function commitMarks(){
+  try{localStorage.setItem(markKey,JSON.stringify(marks))}catch{message.textContent='Закладки не сохранены.'}
+  paintMarks();
+ }
+ add.onclick=()=>{
+  if(!ready)return;
+  marks.push([Math.floor(v.currentTime),field.value.trim()||'Вернуться сюда']);
+  field.value='';marks.sort((a,b)=>a[0]-b[0]);commitMarks();
+ };
+ paintMarks();
+ let advance=false;
+ if(upcoming.length)button(actions,'Дальше · '+upcoming.length).onclick=()=>{advance=true;dialog.close()};
  let ready=false,last=0;
  function save(){
   if(!ready)return;
@@ -174,7 +201,9 @@ function openVideo(id){
  v.onloadedmetadata=()=>{try{if(Number.isFinite(v.duration))localStorage.setItem('kv-duration:'+id+':'+file.size,String(v.duration))}catch{}const t=resume(id);if(t&&t<v.duration)v.currentTime=t;ready=true};
  v.ontimeupdate=()=>{if(Date.now()-last>4000){save();last=Date.now()}};
  v.onpause=save;
- v.onended=()=>{save();try{localStorage.setItem('kv-complete:'+id,'1')}catch{}};
+ v.onended=()=>{save();try{localStorage.setItem('kv-complete:'+id,'1')}catch{}
+  if(upcoming.length){advance=true;dialog.close()}
+ };
 
  v.onerror=()=>message.textContent='Не удалось открыть файл. Выбери его заново или проверь формат в системном плеере.';
  parent.addEventListener('pagehide',save);
@@ -183,6 +212,7 @@ function openVideo(id){
  dialog.onclose=()=>{
   save();ready=false;parent.removeEventListener('pagehide',save);
   v.pause();v.removeAttribute('src');v.load();if(!file.streamURL)URL.revokeObjectURL(url);dialog.remove();refreshOffline();
+  if(advance&&(files.has(upcoming[0])||extraFiles.has(upcoming[0])))openVideo(upcoming[0],upcoming.slice(1));
  };
  dialog.showModal();v.src=url;v.play().catch(()=>{});
 }
@@ -192,6 +222,32 @@ list.before(dashboard);dashboard.className='kv-storage';
 const stats=el('div',dashboard);stats.className='kv-totals';
 const warning=el('p',dashboard);warning.setAttribute('role','status');
 const log=el('details',dashboard),caption=el('summary',log),errors=el('div',log);
+const playlist=el('div',dashboard);playlist.className='kv-tools';
+const lengthChoice=select(playlist,'Подборка по времени',[['15','15 мин'],['30','30 мин'],['60','60 мин'],['any','Случайный ролик']],'30');
+const suggest=button(playlist,'Подобрать'),playSet=button(playlist,'Смотреть подряд');
+const description=el('p',dashboard);let pool=[],chosen=[];
+playSet.hidden=true;
+suggest.onclick=()=>{
+ const remaining=x=>Math.max(0,x.seconds-x.t);
+ const fresh=pool.filter(x=>!x.done&&!finished(x.id));
+ const source=fresh.length?fresh:pool;
+ chosen=[];
+ if(lengthChoice.value==='any'){
+  if(source.length)chosen.push(source[Math.floor(Math.random()*source.length)]);
+ }else{
+  let budget=Number(lengthChoice.value)*60;
+  for(const entry of [...source].sort((a,b)=>Number(b.t>0)-Number(a.t>0)||remaining(b)-remaining(a))){
+   const time=remaining(entry);
+   if(time&&time<=budget){chosen.push(entry);budget-=time}
+  }
+ }
+ playSet.hidden=!chosen.length;
+ description.textContent=chosen.length?chosen.map(x=>x.title+(x.seconds?' · '+clock(remaining(x)):'')).join(' → '):'Подходящих файлов с известной длительностью нет. Попробуй случайный ролик.';
+};
+playSet.onclick=()=>{
+ const ids=chosen.map(x=>x.id).filter(id=>files.has(id)||extraFiles.has(id));
+ if(ids.length)openVideo(ids[0],ids.slice(1));else suggest.click();
+};
 const tools=el('div',dashboard);tools.className='kv-tools';
 const subset=select(tools,'Показать',[['all','Все файлы'],['resume','Продолжить просмотр'],['done','Просмотренные'],['copies','Возможные дубликаты']],'all');
 const order=select(tools,'Сортировка',[['date','Сначала новые'],['size','Сначала большие'],['duration','Сначала длинные'],['name','По названию']],'date');
@@ -245,6 +301,7 @@ function refreshOffline(){
    mediaId:file?.name?.match(/\[([a-f0-9]{32}|[\w-]{11})\]\.[^.]+$/i)?.[1]});
  }
  const local=entries.filter(x=>x.file);
+ pool=local;
  const known=local.filter(x=>x.seconds>0);
  const total=known.reduce((n,x)=>n+x.seconds,0);
  const watched=known.reduce((n,x)=>n+(x.done||finished(x.id)?x.seconds:Math.min(x.t,x.seconds)),0);

@@ -61,6 +61,7 @@ function ready(A){
    else{
     row('Уроки',true,'Копия открылась, целостность курса и видеотеки подтверждена.');
     row('Конспекты',!!data.notes,data.notes?data.notes+' шт.':'Обнови копию.',true);
+    row('Словарь',data.terms>=312,data.terms?data.terms+' терминов':'Обнови копию.',true);
     row('Виртуальный SOC',data.soc>=6,data.soc?data.soc+' заданий':'Обнови копию.',true);
     const complete=data.review?.length===38&&data.review.every(q=>q?.length===7);
     row('Дополнительные карточки',complete,complete?'266 шт.':'Обнови копию.',true);
@@ -76,8 +77,9 @@ function ready(A){
  form.onsubmit=e=>{e.preventDefault();const pw=field.value;field.value='';check(pw)};
  check('');
 }
-let cases=[],owner;
+let cases=[],terms=[],owner;
 function init(media){
+ terms=Array.isArray(media?.glossary)?media.glossary:[];
  cases=Array.isArray(media?.soc)?media.soc:[];
  owner=JSON.parse(localStorage.getItem('kv-cloud-session-v1')).user.id;
 }
@@ -146,5 +148,159 @@ function soc(A){
  }
  queue();
 }
-window.KVWork={ready,init,soc};
+let cleanup=()=>{};
+function stop(){cleanup();cleanup=()=>{}}
+window.addEventListener('pagehide',stop);
+function work({A,C,S,MEM_BANK:bank,memStats,memEnroll,labOf,nextLesson,lessonDone,labDone,examDone}){
+ const key='kv-shift-v1:'+owner;
+ const data=JSON.parse(localStorage.getItem(key)||'null')||{ratings:{},jobs:[],minutes:60,days:{}};
+ A.innerHTML='<section class="card kv-shift"><div class="eyebrow">Практика · SOC L1</div><h1>На работе</h1><nav></nav><p role="status">Записи о собеседованиях и откликах хранятся локально без шифрования. Не указывай конфиденциальные данные.</p><div id="shift-body"></div></section>';
+ const nav=A.querySelector('nav'),root=A.querySelector('#shift-body');
+ function save(){
+  try{localStorage.setItem(key,JSON.stringify(data))}catch{A.querySelector('[role=status]').textContent='Ошибка сохранения. Проверь свободное место.'}
+ }
+ function link(parent,label,hash){el(parent,'a',label).href='#'+hash}
+ function options(parent,label,values,selected){
+  const s=el(parent,'select');s.setAttribute('aria-label',label);
+  for(const [id,title] of values)el(s,'option',title).value=id;
+  s.value=selected;return s;
+ }
+ function interview(){
+  const topic=options(root,'Тема',[['all','Все темы'],['weak','Повторить сложные'],...C.modules.map(m=>[m.id,m.title])],'all');
+  const box=el(root,'div');
+  let previous;
+  function next(){
+   stop();box.replaceChildren();
+   const pool=bank.filter(q=>topic.value==='all'||q.module===+topic.value||topic.value==='weak'&&data.ratings[q.key]===0);
+   if(!pool.length){el(box,'p','Пока нет сложных вопросов.');return}
+   const choices=pool.length>1?pool.filter(q=>q!==previous):pool;
+   const q=previous=choices[Math.floor(Math.random()*choices.length)];
+   el(box,'h3',q.q);
+   const timer=el(box,'p','Ответь вслух за 90 с');
+   const end=Date.now()+90000;
+   const tick=setInterval(()=>{
+    const left=Math.ceil((end-Date.now())/1000);
+    timer.textContent=left>0?'Осталось '+left+' с':'Время вышло. Сверь ответ.';
+    if(left<=0){clearInterval(tick);finish()}
+   },500);
+   let recorder,stream,url,closed=false;
+   const record=el(box,'button','Записать голос',async()=>{
+    record.disabled=true;
+    try{
+     stream=await navigator.mediaDevices.getUserMedia({audio:true});
+     if(closed||Date.now()>=end){finish();return}
+     recorder=new MediaRecorder(stream);
+     recorder.ondataavailable=e=>{
+      if(closed||!e.data.size)return;
+      url=URL.createObjectURL(e.data);const audio=el(box,'audio');audio.controls=true;audio.src=url;
+     };
+     recorder.start();record.textContent='Остановить запись';record.disabled=false;record.onclick=finish;
+    }catch{finish();record.textContent='Микрофон недоступен. Ответь устно.'}
+   });
+   function finish(){
+    if(recorder?.state==='recording')recorder.stop();
+    stream?.getTracks().forEach(t=>t.stop());record.disabled=true;
+   }
+   cleanup=()=>{closed=true;clearInterval(tick);finish();if(url)URL.revokeObjectURL(url)};
+   el(box,'small','Запись исчезнет при переходе дальше.');
+   const reveal=el(box,'button','Сверить ответ',()=>{
+    clearInterval(tick);finish();reveal.remove();timer.remove();
+    el(box,'h3',q.options[q.correct]);el(box,'p',q.why);
+    link(el(box,'p'),q.lesson,'lesson/'+q.lid);
+    ['Повторить позже','Знаю'].forEach((label,i)=>el(box,'button',label,()=>{
+     data.ratings[q.key]=i;
+     const day=new Date().toLocaleDateString('sv-SE');
+     data.days[day]=(data.days[day]||0)+1;save();next();
+    }));
+   });
+  }
+  topic.onchange=next;next();
+ }
+ function dictionary(){
+  const input=el(root,'input');input.type='search';input.autocomplete='off';input.placeholder='Термин, вопрос или фраза';
+  const results=el(root,'div');
+  const articles=C.lessons.flatMap(l=>l.sections.map(s=>[s.title,s.text,l]));
+  const glossary=terms.map(([name,meaning,id])=>[name,meaning,C.lessons[id-1],true]).filter(x=>x[2]).sort((a,b)=>a[0].localeCompare(b[0],'ru'));
+  const all=glossary.concat(articles).concat(bank.map(q=>[q.q,q.options[q.correct]+' · '+q.why,C.lessons[q.lid-1]]));
+  function display(){
+   results.replaceChildren();
+   const needle=input.value.trim().toLowerCase();
+   const hits=all.filter(([t,v])=>(t+' '+v).toLowerCase().includes(needle)).sort((a,b)=>Number(b[0].toLowerCase()===needle)-Number(a[0].toLowerCase()===needle));
+   el(results,'p','Найдено '+hits.length+' · в справочнике '+glossary.length+' терминов, '+articles.length+' разделов и '+bank.length+' вопросов');
+   let start=0;
+   function more(){
+    for(const [title,body,l,term] of hits.slice(start,start+20)){
+     const item=el(results,'details');el(item,'summary',title);
+     el(item,'p',body);
+     if(term){
+      const word=title.toLowerCase(),sample=l.sections.flatMap(s=>s.text.split(/(?<=[.!?])\s+/)).find(t=>t.toLowerCase().split(/[^a-zа-яё0-9-]+/).includes(word)&&t.length<280);
+      if(sample)el(item,'p',sample);
+      for(const [name] of glossary.filter(x=>x[2]===l&&x[0]!==title).slice(0,3)){
+       el(item,'button',name,()=>{input.value=name;display();results.querySelector('details').open=true});
+      }
+     }
+     link(el(item,'p'),l.title,'lesson/'+l.id);
+     el(item,'button','На повторение',e=>{memEnroll(l.id);e.target.textContent='Карточки урока добавлены'});
+    }
+    start+=20;if(start<hits.length)el(results,'button','Ещё',e=>{e.target.remove();more()});
+   }
+   more();
+  }
+  input.oninput=display;display();
+ }
+ function plan(){
+  const lesson=nextLesson();
+  const pick=options(root,'Свободное время',[15,30,60,90,120,180,240,300].map(t=>[t,t+' мин']),data.minutes);
+  const items=el(root,'div');
+  function draw(){
+   items.replaceChildren();data.minutes=+pick.value;save();
+   const list=[['Карточки','cards',10],[lesson.title,'lesson/'+lesson.id,25],['Лабораторная','lab/'+labOf(lesson.module).id,20],['Перерыв',null,5],['Тикет SOC','soc',20],['Скачанные видео','watchlist',15],['Устное повторение','work/interview',5]];
+   const chosen=list.filter((_,i)=>data.minutes>=60||[0,1,6].includes(i));
+   let left=data.minutes,weight=chosen.reduce((s,x)=>s+x[2],0);
+   for(const [name,path,w] of chosen){
+    const t=Math.round(left*w/weight);left-=t;weight-=w;
+    const line=el(items,'p',t+' мин · ');if(path)link(line,name,path);else line.append(name);
+   }
+   link(items,'Проверить готовность','ready');
+  }
+  pick.onchange=draw;draw();
+ }
+ function skills(){
+  const now=new Date(),date=n=>new Date(now.getFullYear(),now.getMonth(),now.getDate()-n).toLocaleDateString('sv-SE');
+  const week=Array.from({length:7},(_,i)=>data.days[date(i)]||0).reduce((a,b)=>a+b,0);
+  const passed=Object.values(JSON.parse(localStorage.getItem('kv-soc-v1:'+owner)||'{}')).filter(x=>x.passed).length;
+  el(root,'h2',['Стажёр','Наблюдатель','Исследователь','Аналитик'][Math.min(3,Math.floor(passed/2))]+' · SOC '+passed+'/'+cases.length);
+  el(root,'p','Собеседование · сегодня '+(data.days[date(0)]||0)+'/5 ответов · за 7 дней '+week+'/25');
+  const awards=[passed>=1&&'Первый разбор',passed>=6&&'Смена закрыта',data.days[date(0)]>=5&&'Пять ответов за день',week>=25&&'25 ответов за неделю'].filter(Boolean);
+  if(awards.length)el(root,'p','Получены награды · '+awards.join(' · '));
+  for(const m of C.modules){
+   const qs=bank.filter(q=>q.module===m.id),st=memStats(qs);
+   const lessons=C.lessons.filter(l=>l.module===m.id);
+   const rate=Math.round(100*(lessons.filter(lessonDone).length/lessons.length+Number(labDone(labOf(m.id)))+Number(examDone(m))+st.strong/qs.length)/4);
+   el(root,'h3',m.title+' · '+rate+'%');const bar=el(root,'progress');bar.max=100;bar.value=rate;
+   el(root,'p','Уроки '+lessons.filter(lessonDone).length+'/'+lessons.length+' · практика '+(labDone(labOf(m.id))?'✓':'—')+' · экзамен '+(examDone(m)?'✓':'—')+' · закреплено '+st.strong+'/'+qs.length);
+  }
+  el(root,'small','Каждый из четырёх показателей даёт до 25%.');
+  link(el(root,'p'),'Все достижения','achievements');
+ }
+ function jobs(){
+  const title=el(root,'input');title.placeholder='Компания и вакансия';title.maxLength=120;
+  el(root,'button','Добавить',()=>{if(title.value.trim()){data.jobs.unshift({name:title.value.trim(),stage:0,note:''});save();root.replaceChildren();jobs()}});
+  data.jobs.forEach((job,i)=>{
+   el(root,'h3',job.name);
+   const stage=options(root,'Этап',['В планах','Отклик','Собеседование','Оффер','Отказ'].map((s,j)=>[j,s]),job.stage);
+   const note=el(root,'textarea');note.placeholder='Вопросы интервью и что подтянуть';note.value=job.note;
+   stage.onchange=note.oninput=()=>{job.stage=+stage.value;job.note=note.value;save()};
+   el(root,'button','Удалить',()=>{if(confirm('Удалить запись?')){data.jobs.splice(i,1);save();root.replaceChildren();jobs()}});
+  });
+ }
+ const pages={plan,interview,dictionary,skills,jobs};
+ const active=location.hash.split('/')[1]||'plan';
+ Object.keys(pages).forEach((key,i)=>{
+  const b=el(nav,'button',['План','Собеседование','Справочник','Навыки','Отклики'][i],()=>location.hash='work/'+key);
+  if(active===key)b.className='primary';
+ });
+ (Object.hasOwn(pages,active)?pages[active]:plan)();
+}
+window.KVWork={ready,init,soc,work,stop};
 })();
