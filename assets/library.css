@@ -40,3 +40,10 @@ html[data-theme=light] .actions .kv-play{background:#147963;color:#fff}
  .section h2{font-size:19px}
  .kv-sync-dialog{padding:15px}
 }
+
+.kv-local-bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.kv-local-bar small{flex:1 0 100%;opacity:.8;line-height:1.45}
+.kv-local-bar button,.actions .kv-local{font:inherit;font-size:13px;border:1px solid #7996aa66;border-radius:10px;padding:8px 12px;color:inherit;background:transparent;cursor:pointer;min-height:44px}
+.kv-local-bar button[aria-pressed=true],.actions .kv-local[aria-pressed=true]{background:#68dabc;color:#082721;font-weight:700}
+.entry[data-local-copy]{box-shadow:inset 3px 0 #53c8ac}
+.actions{flex-wrap:wrap}
