@@ -111,7 +111,7 @@ tab.className='tab';tab.setAttribute('role','tab');tab.setAttribute('aria-select
 const offline=el('div',document.querySelector('#catalog').parentElement);
 offline.className='kv-offline';offline.hidden=true;
 const offlinePick=button(offline,'Выбрать файлы по имени');
-el('p',offline,'Без Termux можно открыть файлы вручную. Для автоматической привязки оставь ID в квадратных скобках в имени файла.');
+el('p',offline,'Без Termux можно открыть файлы вручную. Termux показывает видео из Download/KERNVIK. Без совпадения с каталогом они появятся ниже отдельным списком.');
 const info=el('small',offline);info.setAttribute('role','status');
 const list=el('div',offline);
 const normal=[...document.querySelectorAll('[data-tab]')];
@@ -124,19 +124,30 @@ tab.onclick=()=>setOffline(true);
 normal.forEach(t=>t.addEventListener('click',()=>setOffline(false)));
 const position=id=>'kernvik:position:'+id;
 function resume(id){try{return Math.max(0,Number(localStorage.getItem(position(id)))||0)}catch{return 0}}
+let extraFiles=new Map();
+function fileInfo(f){
+ return f?.name?f.name.split('.').pop().toUpperCase()+' · '+(f.size/1048576).toFixed(1)+' МБ':'';
+}
+function isDone(id){
+ try{return localStorage.getItem('kv-local-seen:'+id)==='1'}catch{return false}
+}
 function openVideo(id){
- const file=files.get(id),{card}=rows.get(id);
+ const file=files.get(id)||extraFiles.get(id),card=rows.get(id)?.card;
  if(!file)return choose(id);
  const dialog=el('dialog',doc.body);dialog.id='kv-file-player';dialog.className='kv-player-dialog';
- const head=el('header',dialog);el('h2',head,card.querySelector('h3').textContent);
+ const head=el('header',dialog);el('h2',head,card?.querySelector('h3').textContent||file.title);
  button(head,'Закрыть').onclick=()=>dialog.close();
  const v=el('video',dialog);v.controls=true;v.playsInline=true;
  v.style.cssText='display:block;width:100%;max-height:62dvh;background:black';
  const footer=el('footer',dialog),actions=el('div',footer);actions.className='kv-player-actions';
  const speed=select(actions,'Скорость',[0.5,0.75,1,1.25,1.5,1.75,2].map(x=>[x,x+'×']),'1');
  speed.onchange=()=>v.playbackRate=Number(speed.value);
- const mark=button(actions,card.classList.contains('done')?'Вернуть в список':'✓ Просмотрено');
- mark.onclick=()=>{card.querySelector('[data-watch]').click();dialog.close()};
+ const mark=button(actions,(card?card.classList.contains('done'):isDone(id))?'Вернуть в список':'✓ Просмотрено');
+ mark.onclick=()=>{
+  if(card)card.querySelector('[data-watch]').click();
+  else try{localStorage.setItem('kv-local-seen:'+id,isDone(id)?'0':'1')}catch{message.textContent='Не удалось сохранить отметку.';return}
+  dialog.close();
+ };
  const message=el('p',footer);
  let ready=false,last=0;
  function save(){
@@ -164,13 +175,24 @@ function refreshOffline(){
   const row=el('article',list);el('h3',row,card.querySelector('h3').textContent);
   const t=Math.floor(resume(id));
   el('small',row,(card.classList.contains('done')?'Просмотрено':'Скачано')+(t?' · '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):''));
+  const meta=fileInfo(files.get(id));
+  if(meta)el('small',row,' · '+meta);
   const actions=el('div',row);
   button(actions,files.has(id)?(t?'▶ Продолжить':'▶ Смотреть'):'Открыть файл').onclick=()=>openVideo(id);
   if(files.has(id)&&!files.get(id)?.streamURL)button(actions,'Заменить файл').onclick=()=>choose(id);
   if(!files.get(id)?.streamURL)button(actions,'Снять отметку').onclick=()=>{saved.delete(id);commit('Файл остался на устройстве.')};
  }
+ if(extraFiles.size)el('h3',list,'Другие видео на планшете');
+ for(const [id,file] of extraFiles){
+  const row=el('article',list);
+  el('h3',row,file.title);
+  const t=Math.floor(resume(id));
+  el('small',row,(isDone(id)?'Просмотрено':'Скачано')+' · '+fileInfo(file)+(t?' · '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):''));
+  button(el('div',row),t?'▶ Продолжить':'▶ Смотреть').onclick=()=>openVideo(id);
+  n++;
+ }
  tab.textContent='Офлайн · '+n;
- if(!n)el('p',list,'Для старых файлов без ID нажми «Привязать файл» на карточке ролика.');
+ if(!n)el('p',list,'Здесь появятся скачанные видео.');
 }
 let target=null;
 function choose(id){target=id;input.multiple=!id;input.click()}
@@ -222,6 +244,7 @@ function controlsState(){
 }
 controlsState();
 function clearStreams(){
+ extraFiles.clear();
  for(const [id,f] of files)if(f.streamURL)files.delete(id);
 }
 async function scanFolder(candidate=token,linking=false){
@@ -237,20 +260,41 @@ async function scanFolder(candidate=token,linking=false){
   if(!response.ok)throw Error(String(response.status));
   const result=await response.json();
   if(!result||Array.isArray(result)||typeof result!=='object')throw Error();
-  const next=new Set();
+  const next=new Set(), extras=new Map();
   let changed=false;
-  for(const [id,ticket] of Object.entries(result)){
-   if(!rows.has(id)||!/^[\w-]{32}$/.test(ticket))continue;
+  const normalize=s=>s.toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/g,' ').replace(/\btelegram\b/g,'телеграм').replace(/ разбор /g,' ').trim().split(' ').map(w=>w.length>3?w.replace(/(ий|ия|ей|ы|и)$/,''):w).join(' ');
+  const names=new Map();
+  for(const [id,{card}] of rows){
+   const label=normalize(card.querySelector('h3').textContent);
+   names.set(label,names.has(label)?null:id);
+  }
+  for(const [raw,ticket] of Object.entries(result)){
+   if(!/^(?:file-[a-f0-9]{64}|[\w-]{11}|[a-f0-9]{32})$/i.test(raw)||!/^[\w-]{32}$/.test(ticket))continue;
+   const [name,size]=result._metadata?.[raw]||[];
+   const title=name?.replace(/\.[^.]+$/,'').replace(/\s*\[[\w-]+\]$/,'').replace(/\s+\d{3,4}p$/i,'').trim();
    const streamURL=localBase+'/play/'+ticket;
-   if(!saved.has(id)||files.get(id)?.streamURL!==streamURL)changed=true;
-   files.set(id,{streamURL});saved.add(id);next.add(id);
+   const entry={streamURL,name,size,title:title||name};
+   let id=raw;
+   if(!rows.has(raw)){
+    if(!name)continue;
+    const label=normalize(title||name);
+    const match=raw.startsWith('file-')&&label.length>=10&&names.get(label);
+    if(!match||result[match]||next.has(match)){
+     extras.set(raw,entry);continue;
+    }
+    id=match;
+   }
+   if(!saved.has(id)||files.get(id)?.streamURL!==streamURL||files.get(id)?.size!==size)changed=true;
+   files.set(id,entry);saved.add(id);next.add(id);
    if(queue.delete(id))changed=true;
   }
+  if(extraFiles.size!==extras.size||[...extras].some(([i,e])=>extraFiles.get(i)?.streamURL!==e.streamURL||extraFiles.get(i)?.size!==e.size))changed=true;
+  extraFiles=extras;
   for(const id of autoIds)if(!next.has(id)&&(!files.has(id)||files.get(id).streamURL)){
    saved.delete(id);files.delete(id);changed=true;
   }
   autoIds=next;token=candidate;
-  state.textContent='Termux подключён · найдено роликов: '+next.size;
+  state.textContent='Termux подключён · найдено роликов: '+(next.size+extras.size)+(result._metadata?'':' · обнови Termux для файлов без ID');
   if(linking){code.value='';panel.open=false}
   controlsState();
   if(changed){updateQueue();paint()}

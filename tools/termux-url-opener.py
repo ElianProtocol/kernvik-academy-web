@@ -41,6 +41,7 @@ import os
 import json
 import secrets
 import mimetypes
+import hashlib
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -64,14 +65,15 @@ def scan():
     media = {}
     for p in ROOT.iterdir():
         match = re.search(r'\[([a-fA-F0-9]{32}|[a-zA-Z0-9_-]{11})\]\.(mp4|webm|mkv|mov|m4v)$',p.name,re.I)
-        if not match or p.is_symlink() or not p.is_file():
+        if (p.name.startswith('.') or p.suffix.lower() not in ('.mp4','.mkv','.webm','.mov','.m4v')
+                or re.search(r'\.f[0-9][\w-]*\.[^.]+$',p.name) or p.is_symlink() or not p.is_file()):
             continue
         try:
             size = p.stat().st_size
         except FileNotFoundError:
             continue
         if size:
-            k = match[1]
+            k = match[1] if match else 'file-'+hashlib.sha256(os.fsencode(p.name)).hexdigest()
             if k not in media or size>media[k][0]:
                 media[k] = (size,p)
     return {k:p for k,(_,p) in media.items()}
@@ -106,7 +108,12 @@ class Video(BaseHTTPRequestHandler):
                 items=scan()
             except OSError:
                 return self.reply(503)
-            data=json.dumps({i:TICKETS.setdefault(i,secrets.token_urlsafe(24)) for i in items}).encode()
+            result={i:TICKETS.setdefault(i,secrets.token_urlsafe(24)) for i in items}
+            try:
+                result['_metadata']={i:[p.name,p.stat().st_size] for i,p in items.items()}
+            except OSError:
+                return self.reply(503)
+            data=json.dumps(result).encode()
             self.reply(200,len(data),'application/json')
             if self.command=='GET':
                 self.wfile.write(data)
