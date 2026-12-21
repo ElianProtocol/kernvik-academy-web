@@ -51,7 +51,7 @@ const initial=navigator.serviceWorker.controller;
 const watched=new WeakSet();
 function show(message,update=false,timeout=0){
  clearTimeout(timer);
- label.textContent=message;
+ status.dataset.mode=(!navigator.onLine&&!update&&message==='Без сети · сохранённая версия')?'offline':'info';label.textContent=message;
  button.hidden=!update;
  status.hidden=false;
  if(timeout)timer=setTimeout(()=>{if(!changed&&!reg?.waiting)status.hidden=true},timeout);

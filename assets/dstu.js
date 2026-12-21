@@ -20,9 +20,17 @@ function expanded(b){
   list(a.chapters,11,(v,i)=>Array.isArray(v)&&Number.isInteger(v[0])&&Number.isInteger(v[1])&&v[0]===(i?a.chapters[i-1][1]:0)&&v[1]>v[0]&&txt(v[2])&&txt(v[3])&&list(v[4],6,txt))&&a.chapters[10][1]===75&&
   list(l?.hints,7,txt)&&txt(l.schema)&&list(l.grid,5,r=>list(r,3,Number.isFinite))&&list(l.formulas,6,txt)&&list(l.js,6,x=>list(x,2,txt))&&list(l.sql,8,x=>list(x,2,txt))&&list(l.tables,2,x=>Array.isArray(x)&&list(x[0],3,txt)&&Array.isArray(x[1])&&x[1].every(r=>list(r,3,v=>txt(v)||Number.isFinite(v))));
 }
-let course,clock;
+// The encrypted bundle may still be from before the book was installed.
+function readable(b){
+ const ok=x=>typeof x==='string'&&x.trim().length>0;
+ return expanded(b)&&Array.isArray(b.textbook)&&b.textbook.length===75&&b.textbook.every((item,i)=>
+  item?.title===b.lessons[i][0]&&Number.isInteger(item.words)&&item.words>0&&
+  Array.isArray(item.sections)&&item.sections.length>=4&&item.sections.every(s=>
+   Array.isArray(s)&&ok(s[0])&&Array.isArray(s[1])&&s[1].length&&s[1].every(p=>ok(p)||(Array.isArray(p)&&p.length===1&&ok(p[0])))))
+}
+let course,clock,hasBook=false;
 function init(media){
- course=media?.dstu27;
+ course=media?.dstu27;hasBook=valid(course)&&readable(course);
  const link=document.createElement('link');link.rel='stylesheet';link.href='assets/dstu.css';document.head.append(link);
 }
 const stop=()=>{clearInterval(clock);KVLabs.stop()};
@@ -143,11 +151,76 @@ function render(A,S,save){
   on('end',()=>{const left=r.q.length-Object.keys(r.a).length;if(!left||confirm('Без ответа — '+left+'. Они будут засчитаны как ошибки. Завершить?'))finish()});
   if(r.end)clock=setInterval(tick,500);paint();return;
  }
+ const book=hasBook?course.textbook:null;
+ const lastPage=k=>{
+  const num=d.bookmarks?.[k];
+  return book&&Number.isInteger(num)&&num>=0&&num<book[k].sections.length?num:0
+ };
+ const estimate=k=>Math.ceil(book[k].words/130)+' мин';
+ const readerPath=(k,j=lastPage(k))=>'read/'+k+'/'+j;
+ const bookmark=k=>book&&d.bookmarks?.[k]!=null;
+ const chapterVisits=k=>book[k].sections.filter((_,i)=>d.pages?.[k]?.[i]===true).length;
+ function intro(k){
+  if(!book)return '<div class="dcall">В этой копии пока нет полного учебника. '+link('ready','Проверить офлайн-копию')+'</div>';
+  const total=book[k].sections.length,seen=chapterVisits(k),pos=lastPage(k);
+  return '<section class="bookintro"><div class="eyebrow">Теория с нуля · ≈ '+estimate(k)+'</div><h2>'+esc(book[k].sections[pos][0])+'</h2>'+
+   '<p>'+esc(book[k].sections[pos][1].find(v=>typeof v==='string')?.replaceAll(String.fromCharCode(96),'').split(/(?<=[.!?])\s+/).slice(0,2).join(' ')||'')+'</p>'+
+   '<small>Разделов открыто · '+seen+' из '+total+'</small>'+bar(seen,total)+
+   row(link(readerPath(k),bookmark(k)?'Продолжить · '+(pos+1)+' / '+total:'Читать теорию →','primary')+(pos?link(readerPath(k,0),'С начала'):'')+link('read/'+k+'/all','Весь текст'))+'</section>'
+ }
+ const bookContinue=book&&Number.isInteger(d.lastBook)&&d.lastBook>=0&&d.lastBook<75&&bookmark(d.lastBook)?
+  card('<div class="eyebrow">Последняя закладка · '+fmt(d.lastBook+1)+'</div><h2>'+esc(L[d.lastBook][0])+'</h2>'+row(link(readerPath(d.lastBook),'Продолжить чтение →','primary')+link('lesson/'+d.lastBook,'К практике'))):'';
+ if(page==='read'&&inTopic){
+  if(!book){
+   show(head+card('<h2>'+esc(L[t][0])+'</h2>'+intro(t)+link('lesson/'+t,'Открыть доступный конспект')));return
+  }
+  const {sections,words,title}=book[t],size=sections.length,fragment=location.hash.split('/')[3],all=fragment==='all';
+  const j=Number.isInteger(+fragment)&&+fragment>=0&&+fragment<size?+fragment:lastPage(t);
+  const inline=s=>esc(s).replace(/\x60([^\x60\n]+)\x60/g,'<code>$1</code>');
+  function mark(i,saveNow=true){
+   (d.bookmarks??={})[t]=i;
+   d.lastBook=t;
+   ((d.pages??={})[t]??={})[i]=true;
+   if(saveNow)persist()
+  }
+  if(!all&&(d.lastBook!==t||!bookmark(t)||j!==lastPage(t)))mark(j);
+  const font=[16,18,20,22].includes(d.readFont)?d.readFont:18;
+  const section=i=>'<section class="bookpart" data-section="'+i+'"><div class="eyebrow">'+fmt(i+1)+' / '+fmt(size)+'</div><h2>'+esc(sections[i][0])+'</h2>'+
+   sections[i][1].map(p=>Array.isArray(p)?'<pre><code>'+esc(p[0])+'</code></pre>':'<p>'+inline(p)+'</p>').join('')+
+   (all?btn('mark'+i,'Поставить закладку здесь'):'')+'</section>';
+  const contents='<details id="booktoc"><summary>Оглавление · '+size+'</summary>'+sections.map(([h],i)=>
+    '<a class="dtopic" href="#dstu/'+readerPath(t,i)+'" '+(!all&&i===j?'aria-current="page"':'')+'>'+fmt(i+1)+' · '+esc(h)+'</a>').join('')+'</details>';
+  const settings='<div class="btools">'+btn('smaller','А−')+btn('larger','А+')+link(all?readerPath(t,j):'read/'+t+'/all',all?'По разделам':'Весь текст')+'</div>';
+  const footer=row((!all&&j>0?link(readerPath(t,j-1),'← Назад'):'')+
+   (all||j===size-1?btn('complete','Завершить чтение и перейти к практике','primary'):link(readerPath(t,j+1),'Дальше · '+sections[j+1][0]+' →','primary')))+
+   (all?'':'<small>Закладка сохраняется при переходе между разделами.</small>');
+  show('<div class="reader">'+row(link('lesson/'+t,'← К уроку')+link('topics/'+mod(t),'Все темы'))+
+   card('<div class="eyebrow">Тема '+fmt(t+1)+' / 75 · '+words.toLocaleString('ru-RU')+' слов · ≈ '+estimate(t)+'<span class="bookoffline"> · Без сети</span></div><h1>'+esc(title)+'</h1>'+
+    '<small>Ориентир для вдумчивого чтения · 130 слов в минуту. Примеры кода и тренировка займут дополнительное время.</small>'+
+    settings+contents+(all?'':bar(j+1,size))+
+    '<article id="booktext" style="--booksize:'+font+'px">'+(all?sections.map((_,i)=>section(i)).join(''):section(j))+'</article>'+footer)+'</div>');
+  const adjust=delta=>{
+   const value=Math.max(16,Math.min(22,(d.readFont||font)+delta));
+   d.readFont=value;root.querySelector('#booktext').style.setProperty('--booksize',value+'px');save()
+  };
+  on('smaller',()=>adjust(-2));on('larger',()=>adjust(2));
+  root.querySelector('[data-act=smaller]').setAttribute('aria-label','Уменьшить шрифт');
+  root.querySelector('[data-act=larger]').setAttribute('aria-label','Увеличить шрифт');
+  sections.forEach((_,i)=>on('mark'+i,()=>{
+   mark(i);root.querySelectorAll('.bookpart button').forEach((el,k)=>el.textContent=k===i?'✓ Закладка сохранена':'Поставить закладку здесь');
+  }));
+  on('complete',()=>{
+   d.read[t]=true;
+   if(all)sections.forEach((_,i)=>mark(i,false));
+   if(d.lastBook===t)delete d.lastBook;
+   persist();go('lesson/'+t+'/practice')
+  });return
+ }
  const ext=rich?course.study:null;
  const chapterOf=i=>ext.chapters.find(([a,b])=>i>=a&&i<b);
  const guide=i=>{
   const [a,b,name,intro,[story,task,step1,step2,question,answer]]=chapterOf(i);
-  return '<details class="dguide"><summary>Изучить с нуля · '+esc(name)+'</summary><p>'+esc(intro)+'</p><div class="dcall"><div class="eyebrow">Задача главы</div><h3>'+esc(story)+'</h3><p>'+esc(task)+'</p><p>'+esc(step1)+'</p><p>'+esc(step2)+'</p><details><summary>'+esc(question)+'</summary><p>'+esc(answer)+'</p></details></div><small>Связанные темы '+(a+1)+'–'+b+'. В конце каждой темы можно перейти к упражнениям.</small>'+
+  return '<details class="dguide"><summary>Общая глава · '+esc(name)+'</summary><p>'+esc(intro)+'</p><div class="dcall"><div class="eyebrow">Задача главы</div><h3>'+esc(story)+'</h3><p>'+esc(task)+'</p><p>'+esc(step1)+'</p><p>'+esc(step2)+'</p><details><summary>'+esc(question)+'</summary><p>'+esc(answer)+'</p></details></div><small>Связанные темы '+(a+1)+'–'+b+'. В конце каждой темы можно перейти к упражнениям.</small>'+
    L.slice(a,b).map(([title,tip,deck],j)=>{
     const u=a+j,[theory,examples,qs]=ext.notes[u];
     return '<article class="dreading '+(u===i?'dcurrent':'')+'"><div class="eyebrow">'+fmt(u+1)+(i===u?' · Текущая тема':'')+'</div><h3>'+esc(title)+'</h3><p>'+esc(theory)+'</p><p>'+esc(tip)+'</p>'+
@@ -186,7 +259,7 @@ function render(A,S,save){
     return '<section class="dex" data-ex="'+j+'"><div class="eyebrow">Задача '+(j+1)+'</div><h3>'+esc(prompt)+'</h3>'+
      row(mix([0,1]).map(v=>btn('try'+j+v,v?wrong:right)).join(''))+'<div role="status">'+(completed[5*t+j]?'<small>✓ Уже решено. Можно повторить.</small>':'')+'</div></section>'
    };
-   content=guide(t)+'<h2>Как это работает</h2><p class="dintro">'+esc(explain)+'</p><div class="dcall">'+esc(body)+'</div>'+
+   content=intro(t)+guide(t)+'<h2>Краткий конспект</h2><p class="dintro">'+esc(explain)+'</p><div class="dcall">'+esc(body)+'</div>'+
     '<h2>Три примера по шагам</h2>'+KVLabs.table(['Условие','Что делаем','Что получаем'],worked)+
     '<details><summary>Справочник · 10 карточек</summary>'+KVLabs.table(['Понятие','Значение'],deck)+'</details>';
    practice=card('<div class="eyebrow">Самостоятельная работа</div><h2>Решено <span id="dn">'+num()+'</span> из 5</h2><p>Сначала сформулируй ответ, затем выбери вариант. Практика не влияет на оценку за тест.</p>'+
@@ -207,6 +280,9 @@ function render(A,S,save){
    card('<h2>Закрепление</h2>'+row(btn('read',d.read[t]?'✓ Прочитано':'Отметить прочитанным')+link('cards/'+t,'Карточки · '+known(t)+'/10')+btn('quiz',d.run?'Продолжить попытку':'Тест · '+questions.length,'primary'))+
    '<p class="muted">Лучший тест по теме — '+(d.best[t]==null?'ещё нет':d.best[t]+'%')+'. Для зачёта отметь чтение и набери от 80%.</p>')+
    row((t?link('lesson/'+(t-1),'← Назад'):'')+(t<74?link('lesson/'+(t+1),'Следующая тема →'):link('tests','К экзамену →'))));
+  if(location.hash.split('/')[3]==='practice')requestAnimationFrame(()=>{
+    const target=root.querySelector('.dex');if(target)target.closest('.card').scrollIntoView({block:'start'})
+  });
   on('read',()=>{d.read[t]=!d.read[t];persist();root.querySelector('[data-act=read]').textContent=d.read[t]?'✓ Прочитано':'Отметить прочитанным'});
   on('quiz',()=>start('topic',mix(questions)));return;
  }
@@ -262,7 +338,7 @@ const stats=names.map((name,m)=>{
    stats.map(({m,name,n,len})=>'<details '+(m===(Number.isInteger(t)?t:mod(next<0?0:next))?'open':'')+'><summary>'+name+' · '+n+'/'+len+'</summary>'+
     L.slice(starts[m],starts[m+1]).map(([title],j)=>{
      const k=starts[m]+j;
-     return '<a class="dtopic" href="#dstu/lesson/'+k+'"><strong>'+(done(k)?'✓ ':fmt(k+1)+' · ')+esc(title)+'</strong><small>Карточки '+known(k)+'/10 · Тест '+(d.best[k]==null?'—':d.best[k]+'%')+'</small></a>'
+     return '<a class="dtopic" href="#dstu/lesson/'+k+'"><strong>'+(done(k)?'✓ ':fmt(k+1)+' · ')+esc(title)+'</strong><small>'+(book?'Теория ≈ '+estimate(k)+(bookmark(k)?' · Закладка '+(lastPage(k)+1)+'/'+book[k].sections.length:'')+' · ':'')+'Карточки '+known(k)+'/10 · Тест '+(d.best[k]==null?'—':d.best[k]+'%')+'</small></a>'
     }).join('')+'</details>').join('')));return;
  }
  if(page==='plan'){
@@ -279,13 +355,13 @@ const stats=names.map((name,m)=>{
    }).join('')+'</div>');return;
  }
  const diag=d.history.find(h=>h.kind==='diag');
- show(head+resume+(rich?'':card('<p>Доступна базовая версия. Для тренажёров и новых заданий обнови офлайн-копию.</p>'))+card('<div class="eyebrow">Январь — июнь · 2027</div><h2>'+(next<0?'Все темы зачтены':diag?'Дальше · '+esc(L[next][0]):'Узнай, с чего начать')+'</h2>'+
+ show(head+resume+bookContinue+(book?'':rich?card('<p>В этой копии нет полного учебника. Обнови офлайн-копию через облако при подключении к сети.</p>'):card('<p>Доступна базовая версия. Для тренажёров и новых заданий обнови офлайн-копию.</p>'))+card('<div class="eyebrow">Январь — июнь · 2027</div><h2>'+(next<0?'Все темы зачтены':diag?'Дальше · '+esc(L[next][0]):'Узнай, с чего начать')+'</h2>'+
  '<p>'+(diag?'Диагностика · '+diag.score+'%. Слабые темы собраны в разделе «Ошибки».':'Пройди диагностику без таймера. Результат покажет, какие темы стоит повторить.')+'</p>'+
  row((!diag&&!d.run?btn('diag','Начать диагностику','primary'):'')+link(next<0?'tests':'lesson/'+next,next<0?'К пробникам':'К теме '+(next+1),diag?'primary':'')+link('plan','План занятий')))+
- '<div class="dgrid">'+card('<div class="eyebrow">Курс</div><h2>'+count+' / 75 тем</h2>'+bar(count,75)+'<p>Знаю карточек · '+Object.values(d.known).filter(Boolean).length+' / 750</p><p>Банк · 750 карточек, 250 расчётных задач'+(rich?' и 375 вопросов по ситуациям. Практика · '+Object.keys(d.solved||{}).length+' / 375':'')+'</p>')+card(series)+'</div>'+
+ '<div class="dgrid">'+card('<div class="eyebrow">Курс</div><h2>'+count+' / 75 тем</h2>'+bar(count,75)+'<p>'+(book?'Теория с нуля · 75 уроков</p><p>':'')+'Знаю карточек · '+Object.values(d.known).filter(Boolean).length+' / 750</p><p>Банк · 750 карточек, 250 расчётных задач'+(rich?' и 375 вопросов по ситуациям. Практика · '+Object.keys(d.solved||{}).length+' / 375':'')+'</p>')+card(series)+'</div>'+
  card('<h2>Пять модулей</h2>'+stats.map(({name,m,n,len})=>'<a class="dtopic" href="#dstu/topics/'+m+'"><strong>'+fmt(m+1)+' · '+name+'</strong><small>'+n+' / '+len+'</small>'+bar(n,len)+'</a>').join(''))+
  card('<h3>Об экзамене</h3><p>Авторская подготовка по опубликованной программе ДГТУ. Вопросы, таймер и критерий готовности тренировочные. Условия приёма 2027 года нужно сверить отдельно.</p><p>Для первого запуска без сети обнови офлайн-копию в меню облака и проверь её с паролем.</p>'+row(link('ready','Проверить копию')+'<a href="https://donstu.ru/abiturient/master/entrance-programs/" target="_blank" rel="noopener noreferrer">Программы ДГТУ ↗</a>')));
  on('diag',()=>start('diag',sample()));
 }
-window.KVDstu={render,init,stop,valid,expanded};
+window.KVDstu={render,init,stop,valid,expanded,readable};
 })();
