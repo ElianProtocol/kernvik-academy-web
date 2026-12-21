@@ -13,12 +13,20 @@ const valid=b=>{
  &&list(b.tasks,250,q=>Array.isArray(q)&&Number.isInteger(q[0])&&q[0]>=0&&q[0]<75&&text(q[1])&&list(q[2],4,text)&&new Set(q[2]).size===4&&text(q[3]))
  &&names.every((_,i)=>b.tasks.filter(q=>mod(q[0])===i).length===50);
 };
+function expanded(b){
+ const a=b?.study,l=a?.labs;
+ const list=(v,n,p)=>Array.isArray(v)&&v.length===n&&v.every(p),txt=v=>typeof v==='string'&&v.trim().length>0;
+ return a?.revision===1&&list(a.notes,75,r=>Array.isArray(r)&&txt(r[0])&&list(r[1],3,e=>list(e,3,txt))&&list(r[2],5,q=>list(q,4,txt)&&q[1]!==q[2]))&&
+  list(a.chapters,11,(v,i)=>Array.isArray(v)&&Number.isInteger(v[0])&&Number.isInteger(v[1])&&v[0]===(i?a.chapters[i-1][1]:0)&&v[1]>v[0]&&txt(v[2])&&txt(v[3])&&list(v[4],6,txt))&&a.chapters[10][1]===75&&
+  list(l?.hints,7,txt)&&txt(l.schema)&&list(l.grid,5,r=>list(r,3,Number.isFinite))&&list(l.formulas,6,txt)&&list(l.js,6,x=>list(x,2,txt))&&list(l.sql,8,x=>list(x,2,txt))&&list(l.tables,2,x=>Array.isArray(x)&&list(x[0],3,txt)&&Array.isArray(x[1])&&x[1].every(r=>list(r,3,v=>txt(v)||Number.isFinite(v))));
+}
 let course,clock;
 function init(media){
  course=media?.dstu27;
  const link=document.createElement('link');link.rel='stylesheet';link.href='assets/dstu.css';document.head.append(link);
 }
-const stop=()=>clearInterval(clock);
+const stop=()=>{clearInterval(clock);KVLabs.stop()};
+window.addEventListener('hashchange',()=>{if(!location.hash.startsWith('#dstu'))stop()});
 function render(A,S,save){
  stop();
  const base='Магистратура ДГТУ 2027';
@@ -36,13 +44,22 @@ function render(A,S,save){
  if(!safe(state)){
   root.textContent='Не удалось прочитать прогресс ДГТУ. Восстанови проверенную копию прогресса.';return;
  }
- const d=state, ids=Array.from({length:1000},(_,i)=>i);
- const topic=id=>id<750?Math.floor(id/10):T[id-750][0];
+ const rich=expanded(course);
+ const d=state, ids=Array.from({length:rich?1375:1000},(_,i)=>i);
+ const topic=id=>id<750?Math.floor(id/10):id>=1000?Math.floor((id-1000)/5):T[id-750][0];
  const cards=t=>ids.slice(t*10,t*10+10);
  const data=id=>{
-  if(id>=750)return T[id-750].slice(1);
+  if(id>=1000){
+   const q=course.study?.notes?.[topic(id)]?.[2]?.[id%5];
+   if(!q)return ['Нужна новая офлайн-копия',['—','—'],'Обнови материалы.'];
+   return [q[0],q.slice(1,3),q[3]];
+  }
+  if(id>=750){
+   const [q,a,why]=T[id-750].slice(1);
+   return [q.replace(/OFFSET (\d+) LIMIT 2/,'LIMIT 2 OFFSET $1'),a,why];
+  }
   const t=topic(id), deck=L[t][2], [word,meaning]=deck[id%10];
-  return [meaning,deck.map(c=>c[0]),word+' — '+meaning+'. '+L[t][1]];
+  return [meaning,deck.map(c=>c[0]),word+' — '+meaning+'. '+(rich?course.study.notes[t][0]:L[t][1])];
  };
  const correct=id=>id<750?id%10:0;
  const known=t=>cards(t).filter(id=>d.known[id]).length;
@@ -65,6 +82,7 @@ function render(A,S,save){
  const [,page,raw]=location.hash.split('/'),t=Number(raw);
  const inTopic=Number.isInteger(t)&&t>=0&&t<75;
  const tabs=[['','Обзор'],['topics','Темы'],['plan','Календарь'],['tests','Экзамены'],['errors','Ошибки · '+bad.length]];
+ if(rich)tabs.splice(2,0,['labs','Тренажёры']);
  const head='<div class="eyebrow">09.04.02 · Подготовка к поступлению</div><h1>'+base+'</h1>'+
  '<nav>'+tabs.map(([p,s])=>link(p,s,(page||'')===p?'primary':'')).join('')+'</nav>';
  const count=L.filter((_,i)=>done(i)).length;
@@ -79,7 +97,7 @@ function render(A,S,save){
   d.run={kind,q:questions.map(id=>[id,mix([correct(id),...mix(data(id)[1].map((_,i)=>i).filter(x=>x!==correct(id))).slice(0,3)])]),a:{},pos:0,end:min?Date.now()+min*60000:0};
   persist();go('run');
  }
- function sample(){return mix(names.flatMap((_,m)=>[...mix(ids.filter(id=>id<750&&mod(topic(id))===m)).slice(0,8),...mix(ids.filter(id=>id>=750&&mod(topic(id))===m)).slice(0,2)]))}
+ function sample(){return mix(names.flatMap((_,m)=>[...mix(ids.filter(id=>(id<750||id>=1000)&&mod(topic(id))===m)).slice(0,8),...mix(ids.filter(id=>id>=750&&id<1000&&mod(topic(id))===m)).slice(0,2)]))}
  function finish(){
   const r=d.run;if(!r)return;
   const misses=[],per=names.map(()=>[0,0]);
@@ -93,8 +111,11 @@ function render(A,S,save){
   if(r.kind==='topic'){const k=topic(r.q[0][0]);d.best[k]=Math.max(d.best[k]||0,score)}
   if(r.kind==='exam')d.series=score>=90?Math.min(streak+1,5):0;
   d.history.unshift({kind:r.kind,score,when:Date.now(),per,n:r.q.length,errors:misses.length});
-  d.history.length=Math.min(100,d.history.length);d.last=misses;
+  d.history.length=Math.min(100,d.history.length);d.last=misses;d.review=r.q.map(([id])=>[id,r.a[id]??-1]);
   delete d.run;stop();persist();go('result');
+ }
+ if(!rich&&d.run?.q?.some(([id])=>id>=1000)){
+  show(head+card('<h2>Сохранена попытка из новой версии</h2><p>Обнови офлайн-копию с интернетом, чтобы продолжить без потери ответов.</p>'));return
  }
  if(d.run?.end&&Date.now()>=d.run.end){finish();return}
  if(page==='run'&&d.run){
@@ -122,15 +143,71 @@ function render(A,S,save){
   on('end',()=>{const left=r.q.length-Object.keys(r.a).length;if(!left||confirm('Без ответа — '+left+'. Они будут засчитаны как ошибки. Завершить?'))finish()});
   if(r.end)clock=setInterval(tick,500);paint();return;
  }
+ const ext=rich?course.study:null;
+ const chapterOf=i=>ext.chapters.find(([a,b])=>i>=a&&i<b);
+ const guide=i=>{
+  const [a,b,name,intro,[story,task,step1,step2,question,answer]]=chapterOf(i);
+  return '<details class="dguide"><summary>Изучить с нуля · '+esc(name)+'</summary><p>'+esc(intro)+'</p><div class="dcall"><div class="eyebrow">Задача главы</div><h3>'+esc(story)+'</h3><p>'+esc(task)+'</p><p>'+esc(step1)+'</p><p>'+esc(step2)+'</p><details><summary>'+esc(question)+'</summary><p>'+esc(answer)+'</p></details></div><small>Связанные темы '+(a+1)+'–'+b+'. В конце каждой темы можно перейти к упражнениям.</small>'+
+   L.slice(a,b).map(([title,tip,deck],j)=>{
+    const u=a+j,[theory,examples,qs]=ext.notes[u];
+    return '<article class="dreading '+(u===i?'dcurrent':'')+'"><div class="eyebrow">'+fmt(u+1)+(i===u?' · Текущая тема':'')+'</div><h3>'+esc(title)+'</h3><p>'+esc(theory)+'</p><p>'+esc(tip)+'</p>'+
+      KVLabs.table(['Условие','Разбор','Результат'],examples)+
+      '<details><summary>Понятия этой темы</summary>'+KVLabs.table(['Понятие','Значение'],deck)+'</details>'+
+      '<p><strong>Проверка понимания</strong> · '+esc(qs[0][0])+'</p><details><summary>Сверить рассуждение</summary><p>'+esc(qs[0][3])+'</p></details>'+
+      (u===i?'':link('lesson/'+u,'К упражнениям · '+title))+'</article>'
+   }).join('')+'<button data-act="closeguide">Вернуться к уроку ↑</button></details>'
+ };
+ if(page==='labs'&&rich){
+  const k=Number(raw),lab=Number.isInteger(k)&&k>=0&&k<7;
+  const visited=d.lab??={};
+  if(!lab){
+   show(head+card('<div class="eyebrow">Практикум</div><h2>Семь тренажёров</h2><p>Работают на устройстве. После ухода из тренажёра введённые данные сбросятся.</p>')+
+    '<div class="dgrid">'+KVLabs.names.map((name,i)=>card('<div class="eyebrow">'+fmt(i+1)+(visited[i]?' · Есть практика':'')+'</div><h2>'+esc(name)+'</h2><p>'+esc(ext.labs.hints[i])+'</p>'+link('labs/'+i,'Открыть →','primary'))).join('')+'</div>');
+  }else{
+   const back=Number(location.hash.split('/')[3]);
+   show(row(link('labs','← Все тренажёры')+(Number.isInteger(back)&&back>=0&&back<75?link('lesson/'+back,'К уроку · '+L[back][0]):link('topics','Темы')))+
+    '<div class="card" id="dlab"></div>'+row(KVLabs.names.map((v,j)=>j===k?'':link('labs/'+j,v)).join('')));
+   KVLabs.render(root.querySelector('#dlab'),k,ext.labs,visited,persist)
+  }
+  return
+ }
  if(page==='lesson'&&inTopic){
   const [title,body,deck]=L[t];
-  const questions=ids.filter(id=>topic(id)===t);
-  show(link('topics/'+mod(t),'← '+names[mod(t)])+card('<div class="eyebrow">Тема '+(t+1)+' / 75</div><h1>'+esc(title)+'</h1><p>'+esc(body)+'</p>'+
-   '<dl>'+deck.map(([a,b])=>'<dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd>').join('')+'</dl>'+
-   row(btn('read',d.read[t]?'✓ Прочитано':'Отметить прочитанным')+link('cards/'+t,'Карточки · '+known(t)+'/10')+btn('quiz',d.run?'Продолжить попытку':'Тест · '+questions.length,'primary'))+
+  const questions=ids.filter(id=>(id<750||id>=1000)&&topic(id)===t);
+  const related=mix(ids.filter(id=>id>=750&&id<1000&&topic(id)===t));
+  questions.push(...related.slice(0,rich?5:related.length));
+  let content='',practice='';
+  if(rich){
+   const [explain,worked,qs]=ext.notes[t],lab=KVLabs.relevant(t);
+   const completed=d.solved??={};
+   const num=()=>qs.filter((_,i)=>completed[5*t+i]).length;
+   const exercise=(q,j)=>{
+    let [prompt,right,wrong,why]=q;
+    return '<section class="dex" data-ex="'+j+'"><div class="eyebrow">Задача '+(j+1)+'</div><h3>'+esc(prompt)+'</h3>'+
+     row(mix([0,1]).map(v=>btn('try'+j+v,v?wrong:right)).join(''))+'<div role="status">'+(completed[5*t+j]?'<small>✓ Уже решено. Можно повторить.</small>':'')+'</div></section>'
+   };
+   content=guide(t)+'<h2>Как это работает</h2><p class="dintro">'+esc(explain)+'</p><div class="dcall">'+esc(body)+'</div>'+
+    '<h2>Три примера по шагам</h2>'+KVLabs.table(['Условие','Что делаем','Что получаем'],worked)+
+    '<details><summary>Справочник · 10 карточек</summary>'+KVLabs.table(['Понятие','Значение'],deck)+'</details>';
+   practice=card('<div class="eyebrow">Самостоятельная работа</div><h2>Решено <span id="dn">'+num()+'</span> из 5</h2><p>Сначала сформулируй ответ, затем выбери вариант. Практика не влияет на оценку за тест.</p>'+
+    qs.map(exercise).join('')+'<details><summary>Пять типичных ошибок</summary>'+KVLabs.table(['Задание','Ошибочный ответ','Как проверить'],qs.map(([p,r,w,y])=>[p,w,y]))+'</details>'+
+    (lab>=0?row(link('labs/'+lab+'/'+t,'Попробовать · '+KVLabs.names[lab],'primary')):''));
+   qs.forEach(([prompt,right,wrong,why],j)=>[0,1].forEach(v=>on('try'+j+v,()=>{
+    const el=root.querySelector('[data-ex="'+j+'"]');
+    el.querySelectorAll('button').forEach(b=>b.classList.toggle('picked',b.dataset.act==='try'+j+v));
+    el.querySelector('[role=status]').innerHTML='<p class="'+(v?'derr':'dok')+'">'+(v?'Пока неверно. ':'Верно. ')+esc(why)+'</p>';
+    if(!v){completed[5*t+j]=true;root.querySelector('#dn').textContent=num();persist()}
+   })));
+   on('closeguide',()=>{const el=root.querySelector('.dguide');el.open=false;el.scrollIntoView({block:'center'})});
+  }else{
+   content='<p>'+esc(body)+'</p><p class="dcall">Открыта базовая копия. Для подробных уроков и тренажёров обнови офлайн-копию с интернетом.</p>'+KVLabs.table(['Понятие','Значение'],deck)
+  }
+  show(row(link('topics/'+mod(t),'← '+names[mod(t)])+(rich?link('labs','Тренажёры'):''))+
+   card('<div class="eyebrow">Тема '+(t+1)+' / 75</div><h1>'+esc(title)+'</h1>'+content)+practice+
+   card('<h2>Закрепление</h2>'+row(btn('read',d.read[t]?'✓ Прочитано':'Отметить прочитанным')+link('cards/'+t,'Карточки · '+known(t)+'/10')+btn('quiz',d.run?'Продолжить попытку':'Тест · '+questions.length,'primary'))+
    '<p class="muted">Лучший тест по теме — '+(d.best[t]==null?'ещё нет':d.best[t]+'%')+'. Для зачёта отметь чтение и набери от 80%.</p>')+
    row((t?link('lesson/'+(t-1),'← Назад'):'')+(t<74?link('lesson/'+(t+1),'Следующая тема →'):link('tests','К экзамену →'))));
-  on('read',()=>{d.read[t]=!d.read[t];persist();render(A,S,save)});
+  on('read',()=>{d.read[t]=!d.read[t];persist();root.querySelector('[data-act=read]').textContent=d.read[t]?'✓ Прочитано':'Отметить прочитанным'});
   on('quiz',()=>start('topic',mix(questions)));return;
  }
  if(page==='cards'&&inTopic){
@@ -154,7 +231,7 @@ const stats=names.map((name,m)=>{
  function mistakes(entries){
   return entries.map(([id,v])=>{
    const [q,a,why]=data(id);
-   return '<details><summary>'+esc(q)+'</summary>'+(v==null?'':'<p>Твой ответ — '+esc(a[v]??'пропуск')+'</p>')+
+   return '<details><summary>'+(v==null?'':v===correct(id)?'✓ ':'✕ ')+esc(q)+'</summary>'+(v==null?'':'<p>Твой ответ — '+esc(a[v]??'пропуск')+'</p>')+
     '<strong>Верно — '+esc(a[correct(id)])+'</strong><p>'+esc(why)+'</p>'+link('lesson/'+topic(id),'Разобрать тему')+'</details>'
   }).join('');
  }
@@ -163,7 +240,8 @@ const stats=names.map((name,m)=>{
   const h=d.history[0];
   show(head+card('<div class="eyebrow">'+labels[h.kind]+'</div><h1>'+h.score+'%</h1><p>Верно '+(h.n-h.errors)+' из '+h.n+'</p>'+
    h.per.map(([x,n],j)=>n?'<p>'+names[j]+' · '+x+'/'+n+'</p>'+bar(x,n):'').join('')+series+row(link('errors','Повторить ошибки')+link('tests','Экзамены','primary')))+
-   (d.last?.length?card('<h2>Разбор последней попытки</h2>'+mistakes(d.last)):''));
+   (d.last?.length?card('<h2>Разбор ошибок</h2>'+mistakes(d.last)):'')+
+   (d.review?.length?card('<details id="dreview"><summary>Все ответы с объяснениями · '+d.review.length+'</summary>'+mistakes(d.review)+'</details>'):''));
   return;
  }
  if(page==='errors'){
@@ -201,13 +279,13 @@ const stats=names.map((name,m)=>{
    }).join('')+'</div>');return;
  }
  const diag=d.history.find(h=>h.kind==='diag');
- show(head+resume+card('<div class="eyebrow">Январь — июнь · 2027</div><h2>'+(next<0?'Все темы зачтены':diag?'Дальше · '+esc(L[next][0]):'Узнай, с чего начать')+'</h2>'+
+ show(head+resume+(rich?'':card('<p>Доступна базовая версия. Для тренажёров и новых заданий обнови офлайн-копию.</p>'))+card('<div class="eyebrow">Январь — июнь · 2027</div><h2>'+(next<0?'Все темы зачтены':diag?'Дальше · '+esc(L[next][0]):'Узнай, с чего начать')+'</h2>'+
  '<p>'+(diag?'Диагностика · '+diag.score+'%. Слабые темы собраны в разделе «Ошибки».':'Пройди диагностику без таймера. Результат покажет, какие темы стоит повторить.')+'</p>'+
  row((!diag&&!d.run?btn('diag','Начать диагностику','primary'):'')+link(next<0?'tests':'lesson/'+next,next<0?'К пробникам':'К теме '+(next+1),diag?'primary':'')+link('plan','План занятий')))+
- '<div class="dgrid">'+card('<div class="eyebrow">Курс</div><h2>'+count+' / 75 тем</h2>'+bar(count,75)+'<p>Знаю карточек · '+Object.values(d.known).filter(Boolean).length+' / 750</p><p>Банк · 750 вопросов по карточкам и 250 задач</p>')+card(series)+'</div>'+
+ '<div class="dgrid">'+card('<div class="eyebrow">Курс</div><h2>'+count+' / 75 тем</h2>'+bar(count,75)+'<p>Знаю карточек · '+Object.values(d.known).filter(Boolean).length+' / 750</p><p>Банк · 750 карточек, 250 расчётных задач'+(rich?' и 375 вопросов по ситуациям. Практика · '+Object.keys(d.solved||{}).length+' / 375':'')+'</p>')+card(series)+'</div>'+
  card('<h2>Пять модулей</h2>'+stats.map(({name,m,n,len})=>'<a class="dtopic" href="#dstu/topics/'+m+'"><strong>'+fmt(m+1)+' · '+name+'</strong><small>'+n+' / '+len+'</small>'+bar(n,len)+'</a>').join(''))+
  card('<h3>Об экзамене</h3><p>Авторская подготовка по опубликованной программе ДГТУ. Вопросы, таймер и критерий готовности тренировочные. Условия приёма 2027 года нужно сверить отдельно.</p><p>Для первого запуска без сети обнови офлайн-копию в меню облака и проверь её с паролем.</p>'+row(link('ready','Проверить копию')+'<a href="https://donstu.ru/abiturient/master/entrance-programs/" target="_blank" rel="noopener noreferrer">Программы ДГТУ ↗</a>')));
  on('diag',()=>start('diag',sample()));
 }
-window.KVDstu={render,init,stop,valid};
+window.KVDstu={render,init,stop,valid,expanded};
 })();

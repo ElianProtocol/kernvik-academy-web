@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xudFqxt0i3PkOWzL0S5UKBk/LdykDE5rQT/pCnPmi2k='; connect-src 'none'; worker-src blob:; base-uri 'none'; form-action 'none'"><title>JavaScript</title><script>'use strict';
+window.addEventListener('message',e=>{
+ if(e.source!==parent||parent===window||typeof e.data!=='string'||e.data.length>12000)return;
+ const setup=`"use strict";
+ const send=self.postMessage.bind(self), stringify=v=>{try{return typeof v==='string'?v:JSON.stringify(v,(_,x)=>typeof x==='bigint'?x+'n':x)??String(v)}catch{return String(v)}};
+ let size=0;
+ const out=(...v)=>{if(size>=8000)return;const s=v.map(stringify).join(" ").slice(0,8000-size);size+=s.length+1;send(s)};
+ self.console={log:out,warn:out,error:out,info:out,table:out};
+ (async()=>{\n`;
+ const end='\n})().then(v=>{if(v!==undefined)out(v);send(null)},e=>{out(String(e));send(null)})';
+ const url=URL.createObjectURL(new Blob([setup,e.data,end],{type:'text/javascript'}));
+ const w=new Worker(url); URL.revokeObjectURL(url);
+ let log='',finished=false;
+ function done(t){if(finished)return;finished=true;w.terminate();parent.postMessage((log+t).slice(0,8500),'*')}
+ w.onmessage=({data})=>{if(data===null)done('');else if(typeof data==='string')log+=(data+'\n').slice(0,Math.max(0,8000-log.length))};
+ w.onerror=ev=>{ev.preventDefault();done(ev.message)};
+ setTimeout(()=>done('Остановка по лимиту времени (2 с).'),2000);
+},{once:true});
+</script>

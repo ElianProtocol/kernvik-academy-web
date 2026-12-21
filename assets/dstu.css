@@ -26,3 +26,26 @@
 #dstu .today{outline:2px solid var(--accent2)}
 #dstu #dtime{margin-left:auto;font:700 1.15rem var(--mono)}
 @media(max-width:540px){#dstu nav .db{flex:auto;font-size:14px;padding:8px}#dstu .drow>*{flex-grow:1}}
+#dstu .dintro,#dstu .dreading p,#dstu .dguide>p,#dstu .dcall{max-width:76ch;line-height:1.75;font-size:1.04rem}
+#dstu .dcall,#dstu .dcurrent{border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--panel));border-radius:0 12px 12px 0;padding:16px;margin:18px 0}
+#dstu .dguide>summary{color:var(--accent);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+#dstu .dreading,#dstu .dex{padding-block:18px;border-top:1px solid var(--border)}
+#dstu .dex h3,#dstu .dreading h3{line-height:1.45;font-size:1.08rem;margin:10px 0}
+#dstu .dsheet{overflow:auto;max-width:100%;margin:16px 0;border:1px solid var(--border);border-radius:12px}
+#dstu table{border-collapse:collapse;width:100%;font-size:.96rem;line-height:1.55}
+#dstu th,#dstu td{padding:12px;text-align:left;vertical-align:top;min-width:7em;overflow-wrap:break-word;border-bottom:1px solid var(--border)}
+#dstu th{color:var(--accent);background:var(--panel2)}
+#dstu tr:last-child td{border-bottom:0}
+#dstu #dlab label{display:grid;min-width:0;gap:6px;margin-block:10px;font-weight:600;line-height:1.4}
+#dstu #dlab input,#dstu #dlab select,#dstu #dlab textarea{min-width:0;max-width:100%;width:100%;padding:12px;border:1px solid var(--border);font:16px/1.5 var(--mono,monospace);background:var(--bg);color:var(--text);border-radius:10px}
+#dstu #dlab textarea{resize:vertical;min-height:160px}
+#dstu #dlab input:focus,#dstu #dlab textarea:focus,#dstu #dlab select:focus{outline:2px solid var(--accent)}
+#dstu #dlab td:has(input){min-width:4em;padding:3px}
+#dstu #dlab th:first-child{min-width:2em}
+#dstu #dlab .drow label{flex:1 1 125px}
+#dstu .dtruth{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px}
+#dstu .dok{color:var(--accent)}
+#dstu .derr{color:var(--text);border-left:3px solid #ee806a;background:color-mix(in srgb,#ff5633 9%,transparent);padding:10px;border-radius:10px}
+#dstu .dout pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:24em;overflow:auto;background:var(--bg);color:var(--text);padding:15px;border-radius:12px}
+#dstu #dlab iframe[hidden]{display:none}
+@media(max-width:540px){#dstu .dsheet th,#dstu .dsheet td{padding:9px;min-width:5.7em;font-size:.86rem}#dstu .dex button{min-width:42%}}
