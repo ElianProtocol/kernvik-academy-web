@@ -134,3 +134,16 @@
 @container(max-width:460px){.tasks20{grid-template-columns:1fr}.dash20 :is(.strip20,.tasks20) a{padding:13px}.dash20 .strip20 small{font-size:14px}.dash20 .dial20{display:block;position:absolute;right:15px;top:15px;background:none}.dash20 .dial20 span{display:flex;gap:4px;width:auto;background:none;font-size:12px}.dash20 .dial20 b{font-size:14px}.lead20{position:relative}.lead20 .eyebrow{padding-right:85px}}
 .dash20 strong::after{content:"";display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:1.5px 1.5px 0 0;margin:0 0 2px 9px;opacity:.8}
 @container(min-width:461px) and (max-width:720px){.dash20 .dial20{display:grid;flex-basis:110px}.dial20 b{font-size:25px}}
+.smart21{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);container-type:inline-size}
+.smart21 .card{min-width:0;overflow-wrap:anywhere}
+.smart21 small,.numbers21{color:var(--muted);font-size:14px}
+.numbers21,.bars21{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr));margin:22px 0}
+.numbers21 div{background:var(--panel2);padding:14px;border-radius:14px}
+.numbers21 b{display:block;color:var(--accent);font-size:24px}
+.bars21{grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+.bars21 meter{display:block;width:100%;height:19px;margin:6px 0}
+.bars21 meter::-webkit-meter-optimum-value{background:var(--accent)}
+.line21{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(150px,auto);align-items:center;gap:16px;padding:13px 0;border-top:1px solid var(--border)}
+.line21 b{color:var(--accent)}
+.smart21 button,.smart21 .btn{min-height:44px}
+@container(max-width:580px){.numbers21{grid-template-columns:1fr 1fr}.line21{grid-template-columns:1fr auto;gap:6px}.line21>:last-child{grid-column:1/-1}.bars21{gap:4px}.bars21 small{font-size:11px}.bars21 div:first-child small{font-size:0}.bars21 div:first-child small:after{content:"Сег.";font-size:11px}}

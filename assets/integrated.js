@@ -127,6 +127,76 @@ function expandPractice(code){
  .replace("$('#quiz').before(memoryCard);",`$('#quiz').before(memoryCard);
  $('#studyLessonNow').onclick=()=>{memEnroll(l.id);memPendingCards={keys:MEM_BANK.filter(q=>q.lid===l.id).map(q=>q.key),label:l.title};location.hash='cards/review'};`);
 }
+function rank21(q){
+ const c=memCard(q),r=S.memory.checks[q.key],late=Math.max(0,dayDelta(todayKey(),c.due));
+ return late*8+(r?.lastOK===false?70:0)+(c.lastRating==='again'?45:c.lastRating==='hard'?25:0)+Math.min(15,c.lapses*3)+(c.reviews?10:0);
+}
+function spread21(list){
+ const sorted=[...list].sort((a,b)=>rank21(b)-rank21(a)),out=[];
+ while(sorted.length){
+  const k=sorted.findIndex(q=>q.lid!==out.at(-1)?.lid&&rank21(q)>=rank21(sorted[0])-12);
+  out.push(sorted.splice(Math.max(k,0),1)[0]);
+ }
+ return out;
+}
+function insights21(period){
+ const today=todayKey(),days=period==='30'?30:7,deck=memPool(),due=memDue(),mode=MEM_MODES[memMode()];
+ const reviewed=deck.filter(q=>memCard(q).last===today).length;
+ const batch=due.slice(0,Math.max(0,mode.limit-reviewed));
+ const overdue=due.filter(q=>memCard(q).due<today).length;
+ const stats=memStats(deck);
+ const runs=S.memory.runs;
+ function report(offset){
+  let total=0,right=0,minutes=0,active=0;
+  for(let i=offset;i<offset+days;i++){
+   const k=dayAdd(today,-i),min=Number(S.calendar.entries[k]?.minutes)||0;
+   minutes+=min;if(min)active++;
+   for(const r of runs)if(r.day===k){total+=r.total;right+=r.score}
+  }
+  return {total,right,minutes,active,pct:total?Math.round(right*100/total):null};
+ }
+ const a=report(0),b=report(days),pct21=x=>x.pct==null?'Нет тестов':x.pct+'%';
+ const weekStart=dayAdd(today,-((new Date(today+'T12:00:00').getDay()+6)%7));
+ const weekly=runs.filter(r=>r.kind==='weekly'&&r.day>=weekStart&&r.day<=today).at(-1);
+ const selected=spread21(memShuffle(deck)).slice(0,12);
+ const groups=C.lessons.map(l=>{
+  const qs=deck.filter(q=>q.lid===l.id),checks=qs.map(q=>S.memory.checks[q.key]).filter(Boolean);
+  return {l,qs,weak:memStats(qs).weak,total:checks.reduce((n,r)=>n+r.total,0),right:checks.reduce((n,r)=>n+r.correct,0)};
+ }).filter(g=>g.qs.length).sort((x,y)=>y.weak-x.weak||(x.right/(x.total||1))-(y.right/(y.total||1)));
+ const forecast=Array.from({length:7},(_,i)=>{
+  const k=dayAdd(today,i),n=i?deck.filter(q=>memCard(q).due===k).length:due.length;
+  return {k,n};
+ });
+ const max=Math.max(1,...forecast.map(x=>x.n));
+ const first=batch[0];
+ A.innerHTML=pageTitle('Академия 2.1 · Курс ИБ','Повторение и аналитика','Карточки, результаты проверок и время из учебного календаря.')+memNav()+
+ `<div class="smart21"><section class="card">
+ <div class="eyebrow">${esc(mode.name)} · до ${mode.limit} карточек в день</div>
+ <h2>${batch.length?'Повторить сегодня · '+batch.length:due.length?'Лимит на сегодня выполнен':deck.length?'На сегодня всё':'Собери первую подборку'}</h2>
+ <p>${first?'Начни с темы «'+esc(first.lesson)+'». Приоритет получают ошибки, трудные ответы и просроченные карточки.':deck.length?'Следующая проверка доступна ниже.':'Пройди тест урока или добавь тему в разделе карточек.'}</p>
+ <div class="actions">${batch.length?link('cards/today','Начать повторение',true):link('cards',deck.length?'Все карточки':'Выбрать тему',true)}${link('memory','Изменить нагрузку')}${link('mistakes','Ошибки')}</div>
+ <div class="numbers21">${[['В очереди',due.length],['Просрочено',overdue],['Сегодня пройдено',reviewed],['Закреплено',stats.strong+' / '+deck.length]].map(([k,v])=>'<div><b>'+v+'</b>'+k+'</div>').join('')}</div>
+ <h3>Расписание на неделю</h3>
+ <div class="bars21">${forecast.map(({k,n},i)=>'<div><b>'+n+'</b><meter min="0" max="'+max+'" value="'+n+'" aria-label="'+k+'"></meter><small>'+(i?k.slice(8)+'.'+k.slice(5,7):'Сегодня')+'</small></div>').join('')}</div>
+ <small>Сегодня учтены все долги. Будущие даты изменятся после твоих ответов. Уверенный ответ увеличивает интервал до 30 дней, трудные карточки вернутся завтра.</small></section>
+ <section class="card"><div class="eyebrow">С понедельника · ${fmtDay(weekStart)}</div><h2>Проверка недели</h2>
+ <p>${weekly?'Последний результат за неделю — '+weekly.score+' из '+weekly.total+'. ':''}${selected.length?'Вопросов из твоей колоды — '+selected.length+'. Сначала разберём сложные темы. Ответы откроются после сдачи.':'Здесь появится проверка по добавленным темам.'}</p>
+ ${selected.length?'<button id="week21" class="primary">'+(weekly?'Пройти ещё раз':'Начать проверку')+'</button>':''}</section>
+ <section class="card"><h2>Динамика за ${days} дней</h2>
+ <div class="actions">${link('insights/7','7 дней',days===7)}${link('insights/30','30 дней',days===30)}</div>
+ <p class="muted">Сравнение с предыдущими ${days} днями. Время берётся из календаря, точность — из последних 200 проверок памяти.</p>
+ ${[['Точность',pct21(a),pct21(b)],['Верно',a.right+' / '+a.total,b.right+' / '+b.total],['Занятия',timeLabel(a.minutes),timeLabel(b.minutes)],['Дней с записями',a.active,b.active]].map(([k,x,y])=>'<div class="line21"><span>'+k+'</span><b>'+x+'</b><small>Ранее · '+y+'</small></div>').join('')}
+ <div class="actions">${link('calendar','Записать время')}${link('adaptive','Адаптивный тест')}</div></section>
+ <section class="card"><h2>Темы за всё время</h2><p>Сначала темы с ошибками и забытыми карточками. Доля правильных ответов учитывает все записанные попытки по вопросам урока.</p>
+ ${groups.map(g=>'<div class="line21"><a href="#lesson/'+g.l.id+'">'+esc(g.l.title)+'</a><b>'+(g.total?g.right+' / '+g.total:'Нет ответов')+'</b><button data-focus21="'+g.l.id+'">'+(g.weak?'Слабые · '+g.weak:'Повторить')+'</button></div>').join('')||link('theory','Выбрать урок')}</section></div>`;
+ const button=A.querySelector('#week21');
+ if(button)button.onclick=()=>{memTest={kind:'weekly',qs:selected.map(q=>({q,order:memShuffle(q.options.map((_,i)=>i))})),answers:{},index:0};memDrawTest();window.scrollTo(0,0)};
+ A.querySelectorAll('[data-focus21]').forEach(btn=>btn.onclick=()=>{
+  const g=groups.find(g=>g.l.id===+btn.dataset.focus21);
+  memPendingCards={keys:spread21(g.qs.filter(q=>!g.weak||memStatus(q)==='weak')).map(q=>q.key),label:g.l.title};
+  location.hash='cards/review';
+ });
+}
 function overview20(){
  renderHome();
  const today=todayKey(),last=C.lessons.find(l=>l.id===S.last),n=last&&!lessonDone(last)?last:nextLesson();
@@ -134,15 +204,15 @@ function overview20(){
  const d=document.createElement('div');d.className='dash20';
  const count=C.lessons.filter(lessonDone).length,weak=memStats().weak;
  const tile=(id,title,sub)=>'<a href="#'+id+'"><strong>'+title+'</strong><small>'+sub+'</small></a>';
- d.innerHTML=`<section class="lead20"><div><div class="eyebrow">KERNVIK 2.0 · ${new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</div>
+ d.innerHTML=`<section class="lead20"><div><div class="eyebrow">KERNVIK 2.1 · ${new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</div>
  <h1>${esc(n.title)}</h1><p>${esc(n.goal)}</p><div class="actions">${link('lesson/'+n.id,count===C.lessons.length?'Повторить урок':n===last?'Продолжить урок':'Начать урок',true)}${link('map','Карта курса')}</div></div>
  <a href="#map" class="dial20" aria-label="Прогресс курса ИБ ${pct()}%"><span><b>${pct()}%</b>Курс ИБ</span></a></section>
  <div class="strip20">${tile('theory','Уроки ИБ',count+' из '+C.lessons.length)}${tile('calendar','За 7 дней',timeLabel(sum(7)))}${tile('calendar','За 30 дней',timeLabel(sum(30)))}${tile('ready','Офлайн','Проверить копию')}</div>
  <h2>План на сегодня</h2><div class="tasks20">
  ${tile('lesson/'+n.id,'01 · Теория',esc(n.title))}
  ${tile('lab/'+labOf(n.module).id,'02 · Практика',esc(labOf(n.module).title))}
- ${tile('memory','03 · Повторение',weak?'Слабых мест — '+weak:'Открыть задания дня')}</div>
- <div class="actions">${link('calendar','Записать время')}<small>Сегодня в журнале · ${timeLabel(sum(1))}</small></div>
+ ${tile('insights','03 · Повторение','В очереди · '+memDue().length+' / Слабые · '+weak)}</div>
+ <div class="actions">${link('insights','Аналитика ИБ')}${link('calendar','Записать время')}<small>Сегодня в журнале · ${timeLabel(sum(1))}</small></div>
  <h2>Быстрый доступ</h2><div class="tasks20">
  ${tile('dstu','Магистратура','ДГТУ · 2027')}${tile('english','Английский','С нуля и для ИБ')}${tile('soc','Виртуальный SOC','Разобрать события')}
  ${tile('work','На работе','Короткие занятия')}${tile('notes','Конспекты','Личные записи')}${tile('watchlist','Видеотека','Видео и загрузки')}</div>
@@ -159,10 +229,15 @@ function overview20(){
  A.prepend(d);
 }
 function patchAcademy(code){code=expandPractice(code)
- .replace('function renderHome()',()=>overview20.toString()+'\nfunction renderHome()')
+ .replace('function renderHome()',()=>[rank21,spread21,insights21,overview20].join('\n')+'\nfunction renderHome()')
  .replace("['calendar','Календарь','notes'],['profile'", "['calendar','Календарь','notes']]],['Мой прогресс',[['profile'")
  .replace("['inventory','Инвентарь','tool'],['theory'", "['inventory','Инвентарь','tool']]],['Курс ИБ',[['theory'")
  .replace("['home','Обзор']", "['home','Обзор'],['dstu','Магистратура ДГТУ 2027','book'],['ready','Без интернета','exam'],['soc','Виртуальный SOC','lab'],['english','Английский','book'],['work','На работе','book']")
- .replace('home:renderHome,','home:overview20,dstu:()=>KVDstu.render(A,S,save),ready:()=>KVWork.ready(A),soc:()=>KVWork.soc(A),english:()=>KVWork.english(A,S,save),work:()=>KVWork.work({A,C,S,MEM_BANK,memStats,memEnroll,labOf,nextLesson,lessonDone,labDone,examDone}),');if(code.includes('function render(){const [r,id]=location.hash')){code=code.replace('function noteTitle(k){','function noteTitle(k){if(k.startsWith("vault:"))return window.KVNotes?.title(+k.slice(6))||k;').replace('notes:renderNotes,', 'notes:window.KVNotes?()=>window.KVNotes.render({A,C,S,save,lessonDone,moduleDone,labDone,examDone,lessonsOf,labOf,renderNotes,download,exportProgress,bindCommon,esc,noteTitle}):renderNotes,').replaceAll('href="watchlist.html"','href="#watchlist"').replace('class="navlink" href="#watchlist"', "class=\"navlink ${active==='watchlist'?'active':''}\" href=\"#watchlist\"").replace('fn(id);bindCommon();updateSide();window.scrollTo(0,0)',"KVDstu.stop();KVWork.stop();if(route!=='watchlist'){fn(id);bindCommon();}updateSide();window.KVIntegrated.route(route);window.scrollTo(0,0)").replace('if(!enabled||document.hidden||time-last<33)return','if(!enabled||document.hidden||document.body.classList.contains("kv-library-active")||document.querySelector(".kv-player-dialog[open]")||time-last<(innerWidth<821?65:33))return');}if(code.includes('function bindLessonVideos(){'))code=code.replace("const opening=player.hidden;", "if(window.KVIntegrated.embedURL(video.url)&&navigator.onLine){window.KVIntegrated.play(video.url,video.title,()=>{const check=[...section.querySelectorAll('[data-lv-check]')].find(x=>x.dataset.lvCheck===video.id);if(check&&!check.checked){check.checked=true;check.dispatchEvent(new Event('change',{bubbles:true}));}},button);return;}const opening=player.hidden;");return code;}
+ .replace(/function memDue\(\)\{[^\n]*?\}/, 'function memDue(){return spread21(memPool().filter(q=>memCard(q).due<=todayKey()))}')
+ .replace("['memory','План на сегодня','home']", "['insights','Аналитика ИБ','map'],['memory','План на сегодня','home']")
+ .replace("['memory','Сегодня']", "['insights','Аналитика'],['memory','Сегодня']")
+ .replace("['adaptive','exam','errors']", "['adaptive','exam','errors','weekly']")
+ .replace("errors:'Ошибки'", "errors:'Ошибки',weekly:'Проверка недели'")
+ .replace('home:renderHome,','home:overview20,insights:insights21,dstu:()=>KVDstu.render(A,S,save),ready:()=>KVWork.ready(A),soc:()=>KVWork.soc(A),english:()=>KVWork.english(A,S,save),work:()=>KVWork.work({A,C,S,MEM_BANK,memStats,memEnroll,labOf,nextLesson,lessonDone,labDone,examDone}),');if(code.includes('function render(){const [r,id]=location.hash')){code=code.replace('function noteTitle(k){','function noteTitle(k){if(k.startsWith("vault:"))return window.KVNotes?.title(+k.slice(6))||k;').replace('notes:renderNotes,', 'notes:window.KVNotes?()=>window.KVNotes.render({A,C,S,save,lessonDone,moduleDone,labDone,examDone,lessonsOf,labOf,renderNotes,download,exportProgress,bindCommon,esc,noteTitle}):renderNotes,').replaceAll('href="watchlist.html"','href="#watchlist"').replace('class="navlink" href="#watchlist"', "class=\"navlink ${active==='watchlist'?'active':''}\" href=\"#watchlist\"").replace('fn(id);bindCommon();updateSide();window.scrollTo(0,0)',"KVDstu.stop();KVWork.stop();if(route!=='watchlist'){fn(id);bindCommon();}updateSide();window.KVIntegrated.route(route);window.scrollTo(0,0)").replace('if(!enabled||document.hidden||time-last<33)return','if(!enabled||document.hidden||document.body.classList.contains("kv-library-active")||document.querySelector(".kv-player-dialog[open]")||time-last<(innerWidth<821?65:33))return');}if(code.includes('function bindLessonVideos(){'))code=code.replace("const opening=player.hidden;", "if(window.KVIntegrated.embedURL(video.url)&&navigator.onLine){window.KVIntegrated.play(video.url,video.title,()=>{const check=[...section.querySelectorAll('[data-lv-check]')].find(x=>x.dataset.lvCheck===video.id);if(check&&!check.checked){check.checked=true;check.dispatchEvent(new Event('change',{bubbles:true}));}},button);return;}const opening=player.hidden;");return code;}
 window.KVIntegrated={reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
 })();
