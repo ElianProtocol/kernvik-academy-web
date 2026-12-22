@@ -105,6 +105,8 @@
 .kv-english #en-body p{line-height:1.65}
 .kv-english progress{width:100%}
 
+#kv-write-warning{position:fixed;top:0;left:0;right:0;background:#ffe4b2;color:#271705;font-weight:bold;padding:12px 18px;z-index:99999}
+#kv-write-warning a{color:inherit;text-decoration:underline}
 /* Academy 2.0 */
 .dash20{container-type:inline-size;margin-bottom:26px}
 .dash20 .lead20{display:flex;align-items:center;justify-content:space-between;gap:22px;border:1px solid var(--border);background:radial-gradient(ellipse at 93% 5%,color-mix(in srgb,var(--accent) 18%,transparent),transparent 60%),linear-gradient(125deg,var(--panel),var(--panel2));border-radius:24px;padding:clamp(20px,4cqw,42px)}

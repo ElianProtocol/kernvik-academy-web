@@ -86,7 +86,7 @@ function mount(){if(frame)return;const parsed=new DOMParser().parseFromString(so
 const css=parsed.createElement('link');css.rel='stylesheet';css.href=asset('library.css');parsed.head.append(css);for(const node of parsed.querySelectorAll('link[rel="stylesheet"]')){if(!node.getAttribute('href').startsWith('https:'))node.href=new URL(node.getAttribute('href'),location.href).href;}
 const bridge=parsed.createElement('script');bridge.src=asset('library.js');parsed.body.append(bridge);
 frame=document.createElement('iframe');frame.title='Видеотека KERNVIK';frame.allow='fullscreen';frame.srcdoc='<!doctype html>'+parsed.documentElement.outerHTML;frame.addEventListener('load',()=>{urls.forEach(URL.revokeObjectURL);urls=[];try{window.KVIntegrated.theme();if(!frame.contentWindow.KVProgress)library.dataset.error='true'}catch{library.dataset.error='true'}});library.append(frame);}
-function route(r){currentRoute=r;
+function route(r){currentRoute=r;if(window.KVProgress?.writable?.()===false)storageNotice(false);
  document.body.classList.toggle('reading20',r==='lesson');
  const toggle=document.getElementById('fold20');
  if(toggle)toggle.setAttribute('aria-expanded',String(!document.body.classList.contains('fold20')));const open=r==='watchlist';document.body.classList.toggle('kv-library-active',open);library.hidden=!open;closeMenu();const active=({lesson:'theory',lab:'theory',videos:'watchlist'})[r]||r;for(const link of bar.querySelectorAll('a')){const yes=link.hash==='#'+active;link.classList.toggle('active',yes);if(yes)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
@@ -243,7 +243,7 @@ function skills24(raw){
  const task=picked.tasks.find(t=>!t[1]);
  const card=n=>`<a href="#skills/${n.id}" class="node24 ${n.done?'won24':''}" ${n===picked?'aria-current="true"':''}><small>${n.done?'Освоено':n===next?'Следующий шаг':'Этап '+(order.indexOf(n.id)+1)}</small><b>${short[n.id-1]}</b><progress value="${n.count}" max="${n.tasks.length}"></progress><small>${n.count} из ${n.tasks.length}</small></a>`;
  const extra=nodes.filter(n=>!order.includes(n.id));
- A.innerHTML=`<section class="tree24"><div class="eyebrow">KERNVIK 2.5 · Курс ИБ</div><h1>Дерево навыков</h1>
+ A.innerHTML=`<section class="tree24"><div class="eyebrow">KERNVIK 2.5.1 · Курс ИБ</div><h1>Дерево навыков</h1>
  <section class="card rank24"><div><small>Игровой ранг</small><h2>${esc(r.cur.name)} · ${r.xp} XP</h2>${bar(r.progress)}<p>${r.next?'До ранга «'+esc(r.next.name)+'» ещё '+(r.next.min-r.xp)+' XP':'Высший ранг достигнут'}</p></div>
  <div><small>Серия · дней</small><b>${streakCount()}</b><small>Рекорд · ${longestStreak()}</small></div>
  <a href="#inventory"><small>Знаки 2.4</small><b>${earned} / 7</b><small>Инвентарь →</small></a></section>
@@ -274,7 +274,7 @@ function overview20(){
  const d=document.createElement('div');d.className='dash20';
  const count=C.lessons.filter(lessonDone).length,weak=memStats().weak;
  const tile=(id,title,sub)=>'<a href="#'+id+'"><strong>'+title+'</strong><small>'+sub+'</small></a>';
- d.innerHTML=`<section class="lead20"><div><div class="eyebrow">KERNVIK 2.5 · ${new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</div>
+ d.innerHTML=`<section class="lead20"><div><div class="eyebrow">KERNVIK 2.5.1 · ${new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</div>
  <h1>${esc(n.title)}</h1><p>${esc(n.goal)}</p><div class="actions">${link('lesson/'+n.id,count===C.lessons.length?'Повторить урок':n===last?'Продолжить урок':'Начать урок',true)}${link('map','Карта курса')}</div></div>
  <a href="#map" class="dial20" aria-label="Прогресс курса ИБ ${pct()}%"><span><b>${pct()}%</b>Курс ИБ</span></a></section>
  <div class="strip20">${tile('theory','Уроки ИБ',count+' из '+C.lessons.length)}${tile('calendar','За 7 дней',timeLabel(sum(7)))}${tile('calendar','За 30 дней',timeLabel(sum(30)))}${tile('ready','Офлайн','Копия и загрузки')}</div>
@@ -413,7 +413,7 @@ function library25({A,C,S,save,noteTitle,exportProgress,storage},page){
  }
  const search=page==='search';
  A.replaceChildren();const root=make(A,'section');root.className='hub25';
- make(root,'div','KERNVIK 2.5').className='eyebrow';
+ make(root,'div','KERNVIK 2.5.1').className='eyebrow';
  make(root,'h1',search?'Поиск по академии':'Личная база знаний');
  const controls=make(root,'div');controls.className='actions';
  link25(controls,search?'Моя база':'По всей академии',search?'knowledge':'search');
@@ -440,7 +440,7 @@ function library25({A,C,S,save,noteTitle,exportProgress,storage},page){
   select.value=Array.from(select.options).some(o=>o.value===prior)?prior:'Все';
   const words=normal(input.value).trim().split(/\s+/).filter(Boolean);
   if(search){query25=input.value;filter25=select.value}
-  const found=all.filter(x=>(select.value==='Все'||x.kind===select.value)&&words.every(w=>(x.norm||normal(x.title+' '+x.text)).includes(w)));
+  const sourceFilter=select.value;const found=all.filter(x=>(sourceFilter==='Все'||x.kind===sourceFilter)&&words.every(w=>(x.norm||normal(x.title+' '+x.text)).includes(w)));
   if(words.length)found.sort((a,b)=>Number(normal(b.title).includes(words[0]))-Number(normal(a.title).includes(words[0])));
   status.textContent='Найдено · '+found.length+(found.length?'':' · Попробуй другое слово или источник');
   results.replaceChildren();
@@ -463,7 +463,10 @@ function library25({A,C,S,save,noteTitle,exportProgress,storage},page){
   }
   if(found.length>limit)btn(results,'Показать ещё',()=>{limit+=20;draw()})
  }
- input.oninput=select.onchange=()=>{limit=20;draw()};
+ let pending25;
+ function redraw(){cancelAnimationFrame(pending25);limit=20;if(root.isConnected)draw()}
+ input.oninput=()=>{cancelAnimationFrame(pending25);pending25=requestAnimationFrame(redraw)};
+ select.onchange=redraw;
  if(search){
   input.value=query25;
   status.textContent='Собираю поиск по офлайн-копии…';
@@ -499,6 +502,9 @@ function library25({A,C,S,save,noteTitle,exportProgress,storage},page){
 }
 
 function patchAcademy(code){code=expandPractice(code)
+ .replace('window.KVProgress={section:', 'window.KVProgress={writable:()=>storageOK,section:')
+ .replace('catch(e){storageOK=false}updateSide();','catch(e){storageOK=false}window.KVIntegrated.storageNotice(storageOK);updateSide();')
+
  .replace("if(location.hash==='#search')renderSearch()", "if(location.hash==='#search')render()")
  .replace('search:renderSearch,','search:()=>{},knowledge:()=>{},')
 
@@ -514,5 +520,14 @@ function patchAcademy(code){code=expandPractice(code)
  .replace("['adaptive','exam','errors']", "['adaptive','exam','errors','weekly']")
  .replace("errors:'Ошибки'", "errors:'Ошибки',weekly:'Проверка недели'")
  .replace('home:renderHome,','home:overview20,skills:skills24,studio:id=>KVWork.studio(A,S,save,id),insights:insights21,dstu:()=>KVDstu.render(A,S,save),ready:()=>KVWork.ready(A,exportProgress),soc:()=>KVWork.soc(A),english:()=>KVWork.english(A,S,save),work:()=>KVWork.work({A,C,S,MEM_BANK,memStats,memEnroll,labOf,nextLesson,lessonDone,labDone,examDone}),');if(code.includes('function render(){const [r,id]=location.hash')){code=code.replace('function noteTitle(k){','function noteTitle(k){if(k.startsWith("vault:"))return window.KVNotes?.title(+k.slice(6))||k;').replace('notes:renderNotes,', 'notes:window.KVNotes?()=>window.KVNotes.render({A,C,S,save,lessonDone,moduleDone,labDone,examDone,lessonsOf,labOf,renderNotes,download,exportProgress,bindCommon,esc,noteTitle}):renderNotes,').replaceAll('href="watchlist.html"','href="#watchlist"').replace('class="navlink" href="#watchlist"', "class=\"navlink ${active==='watchlist'?'active':''}\" href=\"#watchlist\"").replace('fn(id);bindCommon();updateSide();window.scrollTo(0,0)',"KVDstu.stop();KVWork.stop();if(route!=='watchlist'){fn(id);bindCommon();}updateSide();window.KVIntegrated.route(route);window.KVIntegrated.library25({A,C,S,save,noteTitle,exportProgress,storage:()=>storageOK},route);window.scrollTo(0,0)").replace('if(!enabled||document.hidden||time-last<33)return','if(!enabled||document.hidden||document.body.classList.contains("kv-library-active")||document.querySelector(".kv-player-dialog[open]")||time-last<(innerWidth<821?65:33))return');}if(code.includes('function bindLessonVideos(){'))code=code.replace("const opening=player.hidden;", "if(window.KVIntegrated.embedURL(video.url)&&navigator.onLine){window.KVIntegrated.play(video.url,video.title,()=>{const check=[...section.querySelectorAll('[data-lv-check]')].find(x=>x.dataset.lvCheck===video.id);if(check&&!check.checked){check.checked=true;check.dispatchEvent(new Event('change',{bubbles:true}));}},button);return;}const opening=player.hidden;");return code;}
-window.KVIntegrated={library25,reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
+function storageNotice(ok){
+ let n=document.getElementById('kv-write-warning');
+ if(ok){n?.remove();return}
+ if(n)return;
+ n=document.createElement('div');n.id='kv-write-warning';n.setAttribute('role','alert');
+ n.textContent='Не удалось сохранить изменения. Не закрывай вкладку. Освободи место и повтори сохранение. ';
+ const a=document.createElement('a');a.textContent='Экспорт прогресса';a.href='#settings';n.append(a);
+ document.body.prepend(n)
+}
+window.KVIntegrated={storageNotice,library25,reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
 })();

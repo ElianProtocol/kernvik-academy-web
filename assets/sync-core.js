@@ -1,9 +1,27 @@
-/* Pure, deterministic three-way merge; arrays are treated as atomic values. */
+/* Pure, deterministic three-way merge; only personal library arrays merge by stable record ID. */
 (function(root){'use strict';
 const M=Symbol('missing'), plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
-const canonical=x=>x===M?'missing':Array.isArray(x)?'['+x.map(canonical).join(',')+']':plain(x)?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}':JSON.stringify(x);
-const equal=(a,b)=>canonical(a)===canonical(b);
+function equal(a,b){
+ if(a===b)return true;
+ if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+ if(Array.isArray(a))return a.length===b.length&&a.every((v,i)=>equal(v,b[i]));
+ const keys=Object.keys(a);
+ return keys.length===Object.keys(b).length&&keys.every(k=>Object.prototype.hasOwnProperty.call(b,k)&&equal(a[k],b[k]));
+}
+function records(v){
+ if(v===M)return Object.create(null);
+ if(!Array.isArray(v)||!v.every(x=>plain(x)&&typeof x.id==='string'&&x.id))return null;
+ const map=Object.fromEntries(v.map(x=>[x.id,x]));
+ return Object.keys(map).length===v.length?map:null;
+}
 function merge(base,local,remote){const conflicts=[];function visit(b,l,r,path){if(equal(l,r))return l;if(equal(l,b))return r;if(equal(r,b))return l;
+if(path.length===2&&path[0]==='meta'&&path[1]==='library25'&&Array.isArray(l)&&Array.isArray(r)){
+ const maps=[b,l,r].map(records);
+ if(maps.every(Boolean)){
+  const merged=visit(...maps,path.concat('records'));
+  return Object.values(merged);
+ }
+}
 if((b===M||plain(b))&&plain(l)&&plain(r)){const out=Object.create(null);for(const k of new Set([...Object.keys(b===M?{}:b),...Object.keys(l),...Object.keys(r)])){const has=(x)=>x!==M&&Object.prototype.hasOwnProperty.call(x,k)?x[k]:M;const val=visit(has(b),has(l),has(r),path.concat(k));if(val!==M)out[k]=val;}return out}
 conflicts.push(path.join('.')||'progress');return l;}
 return {value:visit(base,local,remote,[]),conflicts};}
