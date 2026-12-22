@@ -39,7 +39,7 @@ async function video(progress){
  return tickets.length;
 }
 function ready(A,backup){
- A.innerHTML=`<section class="card"><div class="eyebrow">Академия 2.2 · Хранилище</div>
+ A.innerHTML=`<section class="card"><div class="eyebrow">Академия 2.3 · Хранилище</div>
  <h1>Без интернета</h1><h2 role="status">Проверяем…</h2>
  <div id="kv-results"></div>
  <p>Для полной проверки введи пароль от офлайн-копии. Он используется только на этом устройстве.</p>
@@ -121,6 +121,7 @@ function ready(A,backup){
    else if(!password)row('Уроки',false,'Копия найдена. Проверь пароль ниже.');
    else{
     row('Уроки',true,'Копия открылась, целостность курса и видеотеки подтверждена.');
+    row('Лаборатории',data.studio,data.studio?'5 сценариев · 21 шаг':'Обнови копию в меню облака.');
     row('Конспекты',!!data.notes,data.notes?data.notes+' шт.':'Обнови копию.',true);
     row('Магистратура ДГТУ 2027',data.dstu,data.dstu?'75 полных уроков · 1375 вопросов и задач · 7 тренажёров':'Обнови копию в меню облака.');
     row('Термины и разборы',data.words===500&&data.parts===8,data.words===500&&data.parts===8?'500 терминов · 8 разборов':'Обнови копию.',true);
@@ -146,6 +147,7 @@ function basicOK(b){
  return Array.isArray(b?.lessons)&&b.lessons.length===30&&b.lessons.every(d=>d?.words?.length===4&&d.phrases?.length===3&&d.quiz?.length===5&&d.rule?.length===2&&!!d.title&&!!d.say)&&Array.isArray(b.audio)&&b.audio.length===236&&b.audio.every(a=>typeof a==='string'&&a.length>2000&&a.startsWith('SUQz'));
 }
 function init(media){
+ scenarios=valid23(media?.labs23)?media.labs23:null;
  beginner=basicOK(media?.beginner)?media.beginner:null;englishData=media?.english;englishLab=media?.englishLab;
  terms=Array.isArray(media?.glossary)?media.glossary:[];
  cases=Array.isArray(media?.soc)?media.soc:[];
@@ -722,5 +724,152 @@ function english(A,S,save){
  }
  if(beginner)start();else home();
 }
-window.KVWork={basicOK,ready,init,soc,work,stop,english};
+let scenarios;
+function valid23(s){
+ return Array.isArray(s)&&s.length===5&&s.every((x,i)=>Array.isArray(x)&&x.length===4&&x.slice(0,2).every(t=>typeof t==='string')&&x.slice(2).every(a=>Array.isArray(a)&&a.length===(i<2?6:3)&&a.every(t=>typeof t==='string'&&t)));
+}
+function studio(A,S,save,route){
+ A.innerHTML='<section class="studio23 card"><div class="eyebrow">KERNVIK 2.3 · Практикум</div></section>';
+ const box=A.firstChild,id=Number(route),scores=S.meta.studio23||{};
+ const add=(t,s,where=box)=>el(where,t,s);
+ function link(h,t,where=box){const a=add('a',t,where);a.href='#'+h;a.className='btn';return a}
+ function grid(){const d=add('div');d.className='grid23';return d}
+ if(!scenarios||!Number.isInteger(id)||!scenarios[id]){
+  add('h1','Интерактивные лаборатории');
+  add('p','Работай в своём темпе. После каждого выполненного шага результат сохраняется. Все расчёты выполняются на устройстве.');
+  if(!scenarios){add('p','Для пяти новых лабораторий обнови офлайн-копию с интернетом и заново открой академию.');link('ready','Обновить копию')}
+  else{
+   const total=scenarios.reduce((n,x,i)=>n+(scores[i]||0),0);
+   add('h2','Практические задания · '+total+' / 21');
+   const m=add('progress');m.max=21;m.value=total;
+   const g=grid();
+   scenarios.forEach(([name,desc,steps],i)=>{
+    const a=link('studio/'+i,null,g);add('strong',name,a);add('span',desc,a);add('small',(scores[i]||0)+' / '+steps.length+' шагов',a)
+   });
+  }
+  add('h2','Тренажёры ДГТУ');
+  const more=grid();
+  KVLabs.names.forEach((name,i)=>link('dstu/labs/'+i,name,more));
+  link('soc','Виртуальный SOC',more);link('practice','Лабораторные курса ИБ',more);
+  return;
+ }
+ const [name,desc,steps,hints]=scenarios[id];
+ let step=Math.min(scores[id]||0,steps.length);
+ function draw(){
+  box.replaceChildren();link('studio','← Все лаборатории');add('h1',name);
+  if(step>=steps.length){
+   add('h2','Готово · '+steps.length+' / '+steps.length);
+   add('p','Прогресс сохранён. При повторном прохождении результат останется.');
+   el(box,'button','Пройти заново',()=>{step=0;draw()});
+   if(id<4)link('studio/'+(id+1),'Следующая лаборатория');
+   return;
+  }
+  const task=add('div');task.className='task23';
+  add('small','Шаг '+(step+1)+' из '+steps.length,task);add('h2',steps[step],task);
+  const hint=add('details',null,task);add('summary','Подсказка',hint);add('p',hints[step],hint);
+  const space=add('div'),result=add('div');result.setAttribute('role','status');
+  function report(ok,text){
+   result.replaceChildren();result.className=ok?'pass23':'warn23';add('p',text,result);
+   if(ok){
+    scores[id]=Math.max(scores[id]||0,step+1);S.meta.studio23=scores;save();
+    space.querySelectorAll('input,button,select').forEach(e=>e.disabled=true);
+    const next=el(result,'button',step+1===steps.length?'Завершить':'Следующий шаг',()=>{step++;draw();box.scrollIntoView()});next.className='primary';next.focus({preventScroll:true});
+   }
+  }
+  function field(text,options,value){
+   const label=add('label',text,space),e=add(options?'select':'input',null,label);
+   if(options)options.forEach((o,i)=>add('option',o,e).value=i);
+   e.value=value;e.autocomplete='off';e.spellcheck=false;e.autocapitalize='none';return e
+  }
+  function run(title,fn){const b=el(space,'button',title,fn);b.className='primary';return b}
+  if(id<2){
+   const win=id===1,home=win?'C:\\Users\\Student':'/home/student',folder=win?'\\Logs':'/logs';
+   const lines=win?['08:00 INFO start','08:02 ERROR Spooler stopped','08:04 INFO retry']:['08:00 INFO start','08:02 WARN backup delayed','08:05 INFO retry'];
+   const outputs=[home,win?'Logs   Documents   notes.txt':'logs   docs   notes.txt',home+folder,lines.join('\n'),lines[1],win?'Status   Name\nStopped  Spooler':'backup.service\nActive: active (running)'];
+   add('p','Симулятор без доступа к устройству. Введи help для списка команд. Пример команды есть в подсказке.',space);
+   const screen=add('pre',(win?'PS ':'')+home+(step>=3?folder:'')+(win?'>':' $'),space);
+   if(step)screen.textContent=outputs[step-1]+'\n'+screen.textContent;
+   const input=field('Команда',null,'');input.maxLength=180;
+   const norm=x=>{x=x.trim().replace(/\s+/g,' ');return win?x.toLowerCase():x};
+   function execute(){
+    const x=norm(input.value);
+    if(!x)return;
+    const aliases=win?{pwd:0,ls:1,dir:1,'cd logs':2,'cat print.log':3,'type print.log':3,'select-string -pattern error -path print.log':4,'get-service -name spooler':5}:{'ls -l':1,'ls -la':1,'cd logs/':2,'cd ./logs':2,'grep "WARN" shift.log':4,'systemctl status backup.service':5};
+    const index=Object.hasOwn(aliases,x)?aliases[x]:hints.findIndex(h=>norm(h)===x);
+    const help=[...new Set(hints.map(h=>h.split(' ')[0]))].join(' · ');
+    screen.textContent+=' '+input.value+'\n'+(x==='help'?help:index<0?'Команда вне сценария':index>=3&&index<=4&&step<3?'Сначала открой папку журнала':outputs[index]);
+    if(index===step)report(true,['Текущий путь помогает понять, откуда будут открываться файлы.','Папка с журналами есть в списке.','Теперь файл журнала можно открыть по имени.','Сопоставь время и уровень сообщений.','В строке указано имя службы.',win?'Служба печати остановлена. Причину нужно проверить отдельно.':'Служба работает. Предупреждение о задержке не означает остановку.'][step]);
+    else{screen.textContent+='\n'+(win?'> ':'$ ');input.value='';input.focus();report(false,x==='help'?'Добавь аргументы команды по заданию.':'Шаг пока не выполнен. Проверь имя команды, аргументы и текущий каталог.')}
+    screen.scrollTop=screen.scrollHeight
+   }
+   input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();execute()}};
+   run('Выполнить',execute);return
+  }
+  if(id===2){
+   const diagram=add('div',null,space);diagram.className='net23';
+   const links=['ПК','Сервер','Маршрутизатор'].map((s,i)=>{
+    const b=el(diagram,'button',s,()=>{b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'))});
+    b.setAttribute('aria-pressed',String(step>0&&(i<2||step>1)));return b
+   });
+   add('strong','Коммутатор',diagram);
+   add('p','Нажми на узел, чтобы подключить или отключить кабель. Подсветка означает соединение.',space);
+   const ip=field('IPv4 компьютера',null,step?'192.168.10.10':''),mask=field('Длина префикса',null,'24'),gw=field('Шлюз',null,step===2?'192.168.10.1':'');
+   run('Проверить связь',()=>{
+    const oct=ip.value.trim().split('.'),n=Number(oct[3]),max=step===2?30:254;
+    const fail=links.slice(0,step?3:2).find(b=>b.getAttribute('aria-pressed')!=='true');
+    if(fail)return report(false,'Нет соединения с коммутатором · '+fail.textContent);
+    if(mask.value.trim()!==(step===2?'27':'24'))return report(false,'Проверь длину префикса по условию.');
+    if(oct.length!==4||oct.slice(0,3).join('.')!=='192.168.10'||!/^\d{1,3}$/.test(oct[3])||String(n)!==oct[3]||n<2||n>max||n===20)return report(false,'Нужен свободный адрес в диапазоне 192.168.10.2–'+max+', кроме адреса сервера .20.');
+    if((step||gw.value.trim())&&gw.value.trim()!=='192.168.10.1')return report(false,'Сервер доступен, но для другой сети нужен адрес локального маршрутизатора.');
+    report(true,step?'ПК → коммутатор → шлюз → удалённый узел. Сервер доступен напрямую через коммутатор.':'ПК → коммутатор → сервер. Внутри одной подсети шлюз не требуется.');
+   });return
+  }
+  if(id===3){
+   const parts=[
+    ['Процессор',['AM4 · без графики',8000,65],['AM4 · с графикой',11000,65],['AM5 · с графикой',18000,90]],
+    ['Материнская плата',['AM4 · DDR4',7000,40],['AM5 · DDR5',14000,50]],
+    ['Память',['16 ГБ DDR4',4000,5],['32 ГБ DDR4',7000,10],['32 ГБ DDR5',10000,10]],
+    ['Накопитель',['Нет',0,0],['SSD 512 ГБ',4000,10],['SSD 1 ТБ',6500,10]],
+    ['Видеокарта',['Нет',0,0],['Дискретная',22000,180]],
+    ['Блок питания',['300 Вт',3000,0],['500 Вт',5000,0],['700 Вт',8500,0]]];
+   add('p','Условные цены и нагрузки. Заложи запас 25% от суммарной мощности.',space);
+   const selects=parts.map(([title,...opts])=>field(title,opts.map(o=>o[0]+' · '+o[1]+' ₽ · '+o[2]+' Вт'),0));
+   const summary=add('p',null,space);
+   function calc(test){
+    const idx=selects.map(e=>+e.value),[cpu,board,ram,ssd,gpu,psu]=idx;
+    const sum=k=>idx.reduce((a,j,i)=>a+parts[i][1+j][k],0),price=sum(1),power=sum(2),need=Math.ceil(power*1.25);
+    summary.textContent=price+' ₽ · нагрузка '+power+' Вт · нужно от '+need+' Вт';
+    if(!test)return;
+    const problems=[];
+    if((cpu===2)!==(board===1))problems.push('Сокет процессора и платы не совпадает');
+    if((ram===2)!==(board===1))problems.push('Проверь поколение DDR');
+    if(step&&ram===0)problems.push('Нужно 32 ГБ');
+    if(!ssd)problems.push('Добавь SSD');
+    if(!gpu&&!cpu)problems.push('Нет источника видеосигнала');
+    if(gpu!==Number(step>0))problems.push('Проверь требование к дискретной графике');
+    if(step&&board!==Number(step===1))problems.push('Проверь требуемую платформу');
+    if([300,500,700][psu]<need)problems.push('Недостаточно запаса питания');
+    if(price>[35000,85000,60000][step])problems.push('Бюджет превышен');
+    report(!problems.length,problems.join('. ')||'Комплект совместим по условиям задачи. Цена и запас мощности в пределах требований.');
+   }
+   selects.forEach(e=>e.onchange=()=>calc(false));calc(false);run('Проверить сборку',()=>calc(true));return
+  }
+  const rows=[['09:00','anna','10.0.0.7','FAIL'],['09:01','max','10.0.0.8','OK'],['09:02','anna','10.0.0.7','FAIL'],['09:03','anna','10.0.0.7','OK'],['09:05','anna','10.0.0.9','OK'],['09:06','max','10.0.0.7','FAIL']];
+  const filters=['Пользователь','Источник','Результат'].map((t,i)=>field(t,['Все',...new Set(rows.map(r=>r[i+1]))],0));
+  const table=add('div',null,space);
+  function show(){
+   const visible=rows.filter(r=>filters.every((e,i)=>e.value==='0'||e.selectedOptions[0].textContent===r[i+1]));
+   table.replaceChildren();visible.forEach(r=>add('code',r.join('  '),table));add('p','Найдено · '+visible.length,table);return visible.map(r=>rows.indexOf(r)).join(',')
+  }
+  filters.forEach(e=>e.onchange=show);show();
+  const conclusion=step===2?field('Вывод',['Выбери вывод','Взлом подтверждён','Уточнить у пользователя и сверить устройство','Можно игнорировать'],0):null;
+  run('Проверить выбор',()=>{
+   const ok=show()===['0,2','0,2,3,5','3'][step]&&(!conclusion||conclusion.value==='2');
+   report(ok,ok?['Два отказа с одного адреса за две минуты.','На том же адресе есть событие другого пользователя.','Верно. Нужны дополнительные данные об устройстве и владельце.'][step]:'Проверь фильтры и условия задания. FAIL — отказ, OK — успешный вход.')
+  })
+ }
+ draw()
+}
+
+window.KVWork={studio,valid23,basicOK,ready,init,soc,work,stop,english};
 })();

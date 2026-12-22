@@ -154,3 +154,23 @@
 .offline22 small{color:var(--muted)}
 .offline22 button,.offline22 a{min-height:44px;white-space:normal}
 .offline22 [hidden]{display:none}
+.studio23{container-type:inline-size;overflow-wrap:anywhere}
+.studio23 .grid23{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:12px;margin:18px 0}
+.studio23 .grid23 a{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:8px;white-space:normal;padding:20px;background:var(--panel2);border:1px solid var(--border);border-radius:16px}
+.studio23 .grid23 a:hover{border-color:var(--accent)}
+.studio23 strong,.studio23 small{color:var(--accent)}
+.studio23 span{color:var(--muted);font-weight:400}
+.studio23 :is(button,input,select,.btn){min-height:46px;max-width:100%;white-space:normal}
+.studio23 label{display:block;margin:12px 0}
+.studio23 :is(input,select,progress){width:100%;display:block;font-size:16px;accent-color:var(--accent)}
+.studio23 pre,.studio23 code{display:block;background:#0b1521;color:#9cf4db;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;font-size:15px;max-height:270px;overflow:auto}
+.studio23 .task23{border-left:3px solid var(--accent);padding:16px 20px;background:var(--panel2);margin:18px 0}
+.studio23 h2{font-size:clamp(18px,3cqw,23px)}
+.studio23 summary{cursor:pointer;padding:10px 0}
+.pass23,.warn23{padding:10px 0;color:var(--accent)}
+.warn23{color:var(--warn)}
+.net23{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
+.net23 button{padding:6px;overflow-wrap:anywhere;position:relative}
+.net23 button[aria-pressed=true]{background:var(--accent);color:#082721}
+.net23 button[aria-pressed=true]:after{content:"";position:absolute;top:100%;height:25px;border-left:3px solid var(--accent);left:50%}
+.net23 strong{grid-column:1/-1;padding:13px;border:2px solid var(--accent);border-radius:12px;margin-top:16px}
