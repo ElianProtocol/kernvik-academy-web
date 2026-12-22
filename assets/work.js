@@ -39,7 +39,7 @@ async function video(progress){
  return tickets.length;
 }
 function ready(A,backup){
- A.innerHTML=`<section class="card"><div class="eyebrow">Академия 2.4 · Хранилище</div>
+ A.innerHTML=`<section class="card"><div class="eyebrow">Академия 2.5 · Хранилище</div>
  <h1>Без интернета</h1><h2 role="status">Проверяем…</h2>
  <div id="kv-results"></div>
  <p>Для полной проверки введи пароль от офлайн-копии. Он используется только на этом устройстве.</p>
@@ -216,7 +216,8 @@ function soc(A){
   }
   if(!d.sent)desk.scrollIntoView({block:'start'});
  }
- queue();
+ const id25=Number(location.hash.split('/')[1]);
+ if(Number.isInteger(id25)&&cases[id25])open(id25);else queue();
 }
 let cleanup=()=>{};
 function stop(){cleanup();cleanup=()=>{}}
@@ -402,7 +403,7 @@ function english(A,S,save){
  function btn(where,label,fn,primary=false){
   const b=el(where,'button',label,fn);if(primary)b.className='primary';return b;
  }
- function reset(back){silence();
+ function reset(back){silence();delete root.dataset.unit;
   root.replaceChildren();
   if(back)btn(root,'← Назад',back);
   window.scrollTo(0,0);
@@ -431,7 +432,7 @@ function english(A,S,save){
   });
  }
  function lesson(i){
-  reset(home);
+  reset(home);root.dataset.unit='it'+i;
   const l=englishData[i], [title,rule,text,...samples]=l.intro;
   el(root,'h2',title);el(root,'h3',rule);el(root,'p',text);
   for(const sample of samples)el(root,'p',sample).className='en-example';
@@ -617,7 +618,7 @@ function english(A,S,save){
   });
  }
  function day(i){
-  reset(start);
+  reset(start);root.dataset.unit='day'+i;
   const d=days[i],base=26+i*7;
   el(root,'small','Урок '+(i+1)+' / 30 · '+units[Math.floor(i/5)]);
   el(root,'h2',d.title);
@@ -722,14 +723,18 @@ function english(A,S,save){
   }
   show();
  }
- if(beginner)start();else home();
+ const sub25=location.hash.split('/')[1]||'',idx25=Number(sub25.match(/\d+$/)?.[0]);
+ if(/^day\d+$/.test(sub25)&&days[idx25])day(idx25);
+ else if(/^it\d+$/.test(sub25)&&englishData[idx25])lesson(idx25);
+ else if(/^terms\d+$/.test(sub25)&&englishLab?.topics?.[idx25])vocab(all.filter(x=>x.i===englishData.length+idx25),home);
+ else if(beginner)start();else home();
 }
 let scenarios;
 function valid23(s){
  return Array.isArray(s)&&s.length===5&&s.every((x,i)=>Array.isArray(x)&&x.length===4&&x.slice(0,2).every(t=>typeof t==='string')&&x.slice(2).every(a=>Array.isArray(a)&&a.length===(i<2?6:3)&&a.every(t=>typeof t==='string'&&t)));
 }
 function studio(A,S,save,route){
- A.innerHTML='<section class="studio23 card"><div class="eyebrow">KERNVIK 2.4 · Практикум</div></section>';
+ A.innerHTML='<section class="studio23 card"><div class="eyebrow">KERNVIK 2.5 · Практикум</div></section>';
  const box=A.firstChild,id=Number(route),scores=S.meta.studio23||{};
  const add=(t,s,where=box)=>el(where,t,s);
  function link(h,t,where=box){const a=add('a',t,where);a.href='#'+h;a.className='btn';return a}

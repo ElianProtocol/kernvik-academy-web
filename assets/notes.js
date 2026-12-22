@@ -106,5 +106,5 @@ async function render(ctx){
   host.querySelectorAll('[data-file]').forEach(x=>x.onclick=()=>download(x.dataset.file,C.datasets[x.dataset.file]))
  }
 }
-window.KVNotes={check:data=>unpack(data,true).catch(()=>0),init,render,title:id=>records?.[id-1]?.title};
+window.KVNotes={catalog25:async()=>{try{await (loading??=ready());return records||[]}catch{return []}},check:data=>unpack(data,true).catch(()=>0),init,render,title:id=>records?.[id-1]?.title};
 })();

@@ -690,6 +690,15 @@ unlink.onclick=()=>{
 };
 retry.onclick=()=>scanFolder();
 function focusQueue22(){
+ if(parent.KVVideo25&&parent.location.hash==='#watchlist'){
+  const title=parent.KVVideo25;parent.KVVideo25='';
+  const card=Array.from(document.querySelectorAll('.entry')).find(x=>x.querySelector('h3')?.textContent===title);
+  normal.find(t=>t.dataset.tab===(card?.classList.contains('done')?'archive':'queue'))?.click();
+  setOffline(false);platform.value='';platform.onchange();
+  const q=document.querySelector('#q');q.value=title;q.dispatchEvent(new Event('input'));
+  requestAnimationFrame(()=>{if(card?.getClientRects().length)card.scrollIntoView({block:'center'});else q.scrollIntoView({block:'center'})});
+ }
+
  if(parent.KVOpenQueue22&&parent.location.hash==='#watchlist'){
   parent.KVOpenQueue22=false;
   normal.find(t=>t.dataset.tab==='queue')?.click();setOffline(false);

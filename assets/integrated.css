@@ -210,3 +210,28 @@ a.step24:hover{color:var(--accent)}
 .tree24 .paths24+p{margin-top:12px}
 .tree24 .detail24:focus{outline:none}
 .tree24 .detail24>.btn{margin:8px 0}
+.hub25,.tools25,.edit25{overflow-wrap:anywhere}
+.hub25 .find25{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.find25 input{flex:3 1 235px}
+.find25 select{flex:1 1 165px}
+.hub25 article{margin:12px 0;padding:20px}
+.hub25 article p,.edit25 blockquote{white-space:pre-wrap;max-height:18rem;overflow:auto;line-height:1.75}
+.hub25 h2{font-size:20px;margin-top:8px}
+.hub25 small{color:var(--accent)}
+.tools25,.float25{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:12px;border:1px solid var(--border);background:var(--panel);border-radius:16px;margin-bottom:16px}
+.tools25 small{flex:1 1 200px;color:var(--muted)}
+.float25{position:fixed;bottom:calc(76px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:5000;width:max-content;max-width:95vw;justify-content:center;box-shadow:0 12px 40px #0006}
+.float25[hidden]{display:none}
+:is(.float25,.tools25,.hub25,.edit25) :is(button,input,select,.btn){min-height:44px;min-width:0;max-width:100%;white-space:normal}
+.hub25 article :is(button,a),.edit25 button{margin:4px 5px 0 0}
+[data-ink25]{color:#10202a!important;border-radius:4px;cursor:pointer}
+[data-ink25=gold]{background:#ffe193!important}
+[data-ink25=sky]{background:#acd8ff!important}
+[data-ink25=mint]{background:#86e9c2!important}
+.edit25{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:18px;width:min(560px,94vw);padding:22px;max-height:87dvh}
+.edit25::backdrop{background:#071021af}
+.edit25 label{display:block;margin-bottom:12px}
+.edit25 :is(input,textarea){width:100%;font-size:16px;display:block;margin-top:4px}
+.edit25 textarea{min-height:150px}
+.edit25 blockquote{margin:10px 0;padding-left:14px;border-left:3px solid var(--accent)}
+@media(max-width:520px){.float25{display:grid;grid-template-columns:1fr 1fr}.float25[hidden]{display:none}}
