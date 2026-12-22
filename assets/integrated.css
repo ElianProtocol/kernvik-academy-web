@@ -94,3 +94,13 @@
 .kv-english .en-case summary{color:var(--accent)}
 .kv-english .en-case p{margin:6px 0 12px}
 .kv-english select{max-width:100%;min-height:44px;font-size:16px}
+
+.kv-english .basic-day{display:block;width:100%;margin:8px 0;text-align:left;white-space:normal}
+.kv-english .basic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(98px,1fr));gap:5px}
+.kv-english .basic-grid button{margin:0;padding:6px}
+.kv-english #en-body>small{display:block;margin:14px 0}
+.kv-english .en-example{margin:12px 0}
+.kv-english summary{cursor:pointer;line-height:1.55;padding:10px 0}
+.kv-english #en-body button{max-width:100%;white-space:normal}
+.kv-english #en-body p{line-height:1.65}
+.kv-english progress{width:100%}

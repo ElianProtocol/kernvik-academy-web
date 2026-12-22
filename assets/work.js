@@ -63,7 +63,7 @@ function ready(A){
     row('Конспекты',!!data.notes,data.notes?data.notes+' шт.':'Обнови копию.',true);
     row('Магистратура ДГТУ 2027',data.dstu,data.dstu?'75 полных уроков · 1375 вопросов и задач · 7 тренажёров':'Обнови копию в меню облака.');
     row('Термины и разборы',data.words===500&&data.parts===8,data.words===500&&data.parts===8?'500 терминов · 8 разборов':'Обнови копию.',true);
-    row('Английский',data.english===6,data.english?data.english+' уроков':'Обнови копию.',true);
+    row('Английский с нуля',data.beginner&&data.english===6,data.beginner?'30 уроков с озвучкой · 6 уроков по ИБ':'Обнови копию в меню облака.');
     row('Словарь',data.terms>=312,data.terms?data.terms+' терминов':'Обнови копию.',true);
     row('Виртуальный SOC',data.soc>=6,data.soc?data.soc+' заданий':'Обнови копию.',true);
     const complete=data.review?.length===38&&data.review.every(q=>q?.length===7);
@@ -80,9 +80,12 @@ function ready(A){
  form.onsubmit=e=>{e.preventDefault();const pw=field.value;field.value='';check(pw)};
  check('');
 }
-let cases=[],terms=[],owner,englishData,englishLab;
+let cases=[],terms=[],owner,englishData,englishLab,beginner;
+function basicOK(b){
+ return Array.isArray(b?.lessons)&&b.lessons.length===30&&b.lessons.every(d=>d?.words?.length===4&&d.phrases?.length===3&&d.quiz?.length===5&&d.rule?.length===2&&!!d.title&&!!d.say)&&Array.isArray(b.audio)&&b.audio.length===236&&b.audio.every(a=>typeof a==='string'&&a.length>2000&&a.startsWith('SUQz'));
+}
 function init(media){
- englishData=media?.english;englishLab=media?.englishLab;
+ beginner=basicOK(media?.beginner)?media.beginner:null;englishData=media?.english;englishLab=media?.englishLab;
  terms=Array.isArray(media?.glossary)?media.glossary:[];
  cases=Array.isArray(media?.soc)?media.soc:[];
  owner=JSON.parse(localStorage.getItem('kv-cloud-session-v1')).user.id;
@@ -307,7 +310,7 @@ function work({A,C,S,MEM_BANK:bank,memStats,memEnroll,labOf,nextLesson,lessonDon
  (Object.hasOwn(pages,active)?pages[active]:plan)();
 }
 function english(A,S,save){
- A.innerHTML='<section class="card kv-shift kv-english"><div class="eyebrow">English · A1 / SOC</div><h1>Английский для ИБ</h1><div id="en-body"></div></section>';
+ A.innerHTML='<section class="card kv-shift kv-english"><div class="eyebrow">English · A0 → A1 → SOC</div><h1>Английский</h1><div id="en-body"></div></section>';
  const root=A.querySelector('#en-body');
  if(!englishData?.length){
   el(root,'p','Подключись к интернету, открой академию заново и обнови офлайн-копию через облако.');
@@ -336,14 +339,16 @@ function english(A,S,save){
  function btn(where,label,fn,primary=false){
   const b=el(where,'button',label,fn);if(primary)b.className='primary';return b;
  }
- function reset(back){
+ function reset(back){silence();
   root.replaceChildren();
   if(back)btn(root,'← Назад',back);
   window.scrollTo(0,0);
  }
  function grade(i){return englishData[i].quiz.filter((_,j)=>status['g'+i+'-'+j]===1).length}
  function home(){
-  reset();
+  reset(beginner?start:null);
+  if(!beginner)el(root,'p','Для курса с нуля обнови офлайн-копию в меню облака при подключении к сети.');
+  el(root,'h2','Английский для ИБ');
   const total=score(all),weak=missed();
   el(root,'h2','Слова · '+total+' из '+all.length);
   const meter=el(root,'progress');meter.max=all.length;meter.value=total;
@@ -503,7 +508,158 @@ function english(A,S,save){
   }
   show();
  }
- home();
+ const units=['Первые фразы','Люди и вещи','Каждый день','В городе','Вчера и завтра','На работе'];
+ const days=beginner?.lessons||[];
+ const keys=i=>Array.from({length:8},(_,n)=>({i,n,key:'basic'+i+'_'+n}));
+ const tasks=days.flatMap((_,i)=>keys(i));
+ const done=i=>score(keys(i))===8;
+ const errors=()=>tasks.filter(t=>status[t.key]===-1);
+ let player,url;
+ function silence(){
+  if(player)player.pause();
+  if(url)URL.revokeObjectURL(url);
+  player=url=null;
+  window.removeEventListener('hashchange',silence);
+ }
+ function sound(box,label,id,speed=1){
+  return btn(box,label,()=>{
+   silence();
+   const bytes=Uint8Array.from(atob(beginner.audio[id]),c=>c.charCodeAt(0));
+   url=URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}));
+   const a=player=new Audio(url);
+   window.addEventListener('hashchange',silence);
+   a.playbackRate=speed;
+   a.onended=()=>{if(player===a)silence()};
+   a.play().catch(()=>{if(player===a){silence();el(box,'p','Не удалось воспроизвести. Проверь звук и обнови офлайн-копию.')}});
+  });
+ }
+ function start(){
+  reset();
+  const next=days.findIndex((_,i)=>!done(i));
+  el(root,'h2','С нуля · '+days.filter((_,i)=>done(i)).length+' из 30');
+  const bar=el(root,'progress');bar.max=tasks.length;bar.value=score(tasks);
+  el(root,'p','Один урок в день. Прочитай правило, повтори за диктором и реши 8 заданий. Урок зачтётся, когда исправишь все ошибки.');
+  btn(root,next<0?'Перейти к английскому для ИБ':(score(tasks)||errors().length?'Продолжить':'Начать')+' · '+days[next].title,next<0?home:()=>day(next),true);
+  if(errors().length)btn(root,'Разобрать ошибки · '+errors().length,()=>run(errors(),start));
+  btn(root,'Английский для ИБ · 500 терминов и разборы',home);
+  units.forEach((unit,u)=>{
+   const block=el(root,'details');block.className='en-case';block.open=u===Math.floor(next/5);
+   const from=u*5,group=days.slice(from,from+5);
+   el(block,'summary',(u+1)+'. '+unit+' · '+group.filter((_,j)=>done(from+j)).length+'/5');
+   group.forEach((d,j)=>{
+    const i=from+j;
+    btn(block,(i+1)+'. '+d.title+'   '+(done(i)?'✓':score(keys(i))+'/8'),()=>day(i)).className='basic-day';
+   });
+   btn(block,'Повторить блок · 10 заданий',()=>run(shuffle(group.flatMap((_,j)=>[keys(from+j)[4],shuffle(keys(from+j).filter(t=>t.n!==4))[0]])),start));
+  });
+ }
+ function day(i){
+  reset(start);
+  const d=days[i],base=26+i*7;
+  el(root,'small','Урок '+(i+1)+' / 30 · '+units[Math.floor(i/5)]);
+  el(root,'h2',d.title);
+  if(score(keys(i))||keys(i).some(t=>status[t.key]))btn(root,'К заданиям · '+score(keys(i))+'/8',()=>exercise(i));
+  el(root,'p',d.rule[0]);
+  if(i<2||i===27){
+   const ab=el(root,'details');ab.className='en-case';ab.open=i===0;
+   el(ab,'summary','Алфавит · нажми на букву');
+   el(ab,'p','Американские названия букв. Русские подсказки приблизительные.');
+   const grid=el(ab,'div');grid.className='basic-grid';
+   'эй би си ди и эф джи эйч ай джей кей эл эм эн оу пи кью ар эс ти ю ви дабл-ю экс уай зи'.split(' ').forEach((ru,k)=>{
+    const c=String.fromCharCode(65+k);
+    sound(grid,c+c.toLowerCase()+' · '+ru,k);
+   });
+  }
+  el(root,'p',d.rule[1]);
+  el(root,'h3','Четыре слова');
+  d.words.forEach(([en,ru],n)=>{
+   const line=el(root,'div');line.className='en-line';
+   sound(line,'▶ '+en,base+n);el(line,'span',ru);
+  });
+  el(root,'h3','Послушай и повтори');
+  d.phrases.forEach(([en,ru],n)=>{
+   const line=el(root,'div');line.className='en-example';
+   el(line,'strong',en);el(line,'p',ru);
+   sound(line,'▶ Слушать',base+4+n);sound(line,'Медленно',base+4+n,0.78);
+  });
+  el(root,'h3','Скажи вслух');el(root,'p',d.say);
+  btn(root,done(i)?'Повторить задания':'К практике',()=>exercise(i),true);
+  btn(root,'Все уроки',start);
+ }
+ function exercise(i){
+  const list=keys(i);
+  run(done(i)?list:list.filter(t=>status[t.key]!==1),()=>day(i),i);
+ }
+ function run(list,back,lessonIndex){
+  let pos=0,correct=0;
+  function show(){
+   reset(back);
+   if(pos===list.length){
+    el(root,'h2','Верно за этот подход · '+correct+' из '+list.length);
+    const retry=list.filter(t=>status[t.key]===-1);
+    if(retry.length)btn(root,'Исправить ошибки · '+retry.length,()=>run(retry,back,lessonIndex),true);
+    else if(lessonIndex!=null){
+     el(root,'p','Урок пройден. Попробуй ещё раз сказать вслух фразу из урока по памяти.');
+     btn(root,lessonIndex<29?'Дальше · '+days[lessonIndex+1].title:'Английский для ИБ',lessonIndex<29?()=>day(lessonIndex+1):home,true);
+    }
+    btn(root,'Все уроки',start);return;
+   }
+   const {i,n,key}=list[pos],d=days[i],base=26+i*7;
+   el(root,'small','Урок '+(i+1)+' · Задание '+(pos+1)+' / '+list.length);
+   const prompt=el(root,'h2'),area=el(root,'div'),feedback=el(root,'div');
+   feedback.setAttribute('aria-live','polite');
+   let answer,reason,options;
+   function check(value){
+    const norm=s=>s.trim().toLowerCase().replace(/[.!?]+$/,'').replace(/’/g,"'").replace(/\s+/g,' ');
+    const ok=norm(value)===norm(answer);
+    if(ok)correct++;
+    set(key,ok?1:-1);
+    area.replaceChildren();
+    el(feedback,'h3',ok?'Верно!':'Правильный ответ — '+answer);
+    if(!ok&&value)el(feedback,'p','Твой ответ — '+value);
+    el(feedback,'p',reason);
+    if(n===5)sound(feedback,'▶ Ещё раз',base+4+i%3);
+    btn(feedback,pos===list.length-1?'Итоги':'Дальше',()=>{pos++;show()},true);
+   }
+   if(n<4){
+    const [en,ru]=d.words[n];
+    prompt.textContent=n%2?'Как по-английски «'+ru+'»?':'Что значит '+en+'?';
+    answer=n%2?en:ru;reason=en+' — '+ru;options=d.words.map(w=>w[n%2?0:1]);
+   }else if(n===4){
+    const [q,a,b,c,r]=d.quiz;prompt.textContent=q;answer=a;options=[a,b,c];reason=r;
+   }else if(n===5){
+    const [en,ru]=d.phrases[i%3];
+    prompt.textContent='Послушай и выбери перевод';
+    sound(area,'▶ Слушать',base+4+i%3);sound(area,'Медленно',base+4+i%3,0.78);
+    const hint=el(area,'details');el(hint,'summary','Без звука · показать текст');el(hint,'p',en);
+    options=d.phrases.map(p=>p[1]);answer=ru;reason=en+' — '+ru;
+   }else if(n===6){
+    const [en,ru]=[...d.phrases].sort((a,b)=>b[0].split(' ').length-a[0].split(' ').length)[0];
+    prompt.textContent='Собери фразу «'+ru+'»';
+    answer=en;reason=en+' — '+ru;
+    const line=el(area,'p','…'),pool=el(area,'div'),chosen=[];
+    const render=()=>line.textContent=chosen.map(b=>b.textContent).join(' ')||'…';
+    shuffle(en.replace(/[.!?]$/,'').split(' ')).forEach(w=>{
+     const b=btn(pool,w,()=>{chosen.push(b);b.disabled=true;render()});
+    });
+    btn(area,'Отменить слово',()=>{if(chosen.length)chosen.pop().disabled=false;render()});
+    btn(area,'Проверить',()=>check(chosen.length?line.textContent:''),true);
+   }else{
+    const [en,ru]=d.words[i%4];answer=en;reason=en+' — '+ru;
+    prompt.textContent='Напиши по-английски «'+ru+'»';
+    sound(area,'▶ Подсказка',base+i%4);
+    const f=el(area,'input');f.autocomplete='off';f.spellcheck=false;f.autocapitalize='none';f.placeholder='Введи слово';
+    f.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();check(f.value)}};
+    btn(area,'Проверить',()=>check(f.value),true);btn(area,'Не помню',()=>check(''));
+   }
+   if(options){
+    const box=el(area,'div');box.className='en-options';
+    shuffle(options).forEach(o=>btn(box,o,()=>check(o)));
+   }
+  }
+  show();
+ }
+ if(beginner)start();else home();
 }
-window.KVWork={ready,init,soc,work,stop,english};
+window.KVWork={basicOK,ready,init,soc,work,stop,english};
 })();
