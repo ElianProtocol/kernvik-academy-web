@@ -174,3 +174,39 @@
 .net23 button[aria-pressed=true]{background:var(--accent);color:#082721}
 .net23 button[aria-pressed=true]:after{content:"";position:absolute;top:100%;height:25px;border-left:3px solid var(--accent);left:50%}
 .net23 strong{grid-column:1/-1;padding:13px;border:2px solid var(--accent);border-radius:12px;margin-top:16px}
+.tree24{container-type:inline-size;overflow-wrap:anywhere}
+.tree24 .card{margin:18px 0}
+.tree24 .rank24{display:grid;grid-template-columns:2fr 1fr 1fr;gap:22px;align-items:center;background:linear-gradient(120deg,var(--panel2),var(--panel))}
+.tree24 .rank24 h2{margin:5px 0 10px}
+.tree24 .rank24 p{margin:6px 0;color:var(--muted)}
+.tree24 .rank24 b{display:block;font-size:26px;color:var(--accent)}
+.tree24 small{font-size:14px;color:var(--muted)}
+.tree24 a{text-decoration:none}
+.paths24,.branches24>div{display:flex;justify-content:center;gap:12px}
+.paths24>*{flex:1;min-width:0}
+.paths24 button,.tree24 .btn{min-height:46px;white-space:normal;max-width:100%}
+.paths24 button[aria-pressed=true]{background:var(--accent);color:#082721}
+.branches24{margin:18px 0}
+.branches24>div{position:relative}
+.branches24>div+div{margin-top:32px}
+.branches24>div+div:before,.branches24>div:not(:last-child):after{content:"";position:absolute;left:50%;height:16px;border-left:2px solid var(--accent)}
+.branches24>div+div:before{bottom:100%}
+.branches24>div:not(:last-child):after{top:100%}
+.node24{display:grid;align-content:center;flex:1;max-width:290px;gap:5px;position:relative;color:var(--text);border-radius:16px;border:1px solid var(--border);background:var(--panel2);padding:14px 18px;min-width:0}
+.node24[aria-current],.node24:hover{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.node24[aria-current] small:first-child,.won24 b{color:var(--accent)}
+.node24 progress{width:100%;height:10px;accent-color:var(--accent)}
+.branches24 .node24:not(:only-child):before,.branches24 .node24:not(:only-child):after{content:"";position:absolute;width:calc(100% + 14px);height:15px;left:-7px;border-color:var(--accent);border-style:solid;border-width:2px 0 0;bottom:100%}
+.branches24 .node24:not(:only-child):after{top:100%;border-width:0 0 2px}
+.branches24 .node24:not(:only-child):first-child:before,.branches24 .node24:not(:only-child):first-child:after{left:50%;width:calc(50% + 7px);border-left-width:2px}
+.branches24 .node24:not(:only-child):last-child:before,.branches24 .node24:not(:only-child):last-child:after{width:calc(50% + 7px);border-right-width:2px}
+.tree24 summary{cursor:pointer;padding:12px 0}
+.detail24{scroll-margin-top:94px}
+.step24{padding:15px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--border);color:var(--text)}
+.step24 b{flex:none;color:var(--accent);font-size:14px}
+a.step24:hover{color:var(--accent)}
+@container(max-width:640px){.tree24 .rank24{grid-template-columns:1fr 1fr;gap:14px}.rank24>div:first-child{grid-column:1/-1}.paths24{flex-direction:column;gap:7px}.tree24 .node24{padding:12px 8px;max-width:none}.tree24 .card{padding:14px}.node24 small{font-size:12px}.tree24 .node24 b{font-size:14px}}
+.branches24>div:has(.node24:not(:only-child))::after,.branches24>div:has(.node24:not(:only-child))::before{display:none}
+.tree24 .paths24+p{margin-top:12px}
+.tree24 .detail24:focus{outline:none}
+.tree24 .detail24>.btn{margin:8px 0}

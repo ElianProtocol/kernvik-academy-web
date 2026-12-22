@@ -39,7 +39,7 @@ async function video(progress){
  return tickets.length;
 }
 function ready(A,backup){
- A.innerHTML=`<section class="card"><div class="eyebrow">Академия 2.3 · Хранилище</div>
+ A.innerHTML=`<section class="card"><div class="eyebrow">Академия 2.4 · Хранилище</div>
  <h1>Без интернета</h1><h2 role="status">Проверяем…</h2>
  <div id="kv-results"></div>
  <p>Для полной проверки введи пароль от офлайн-копии. Он используется только на этом устройстве.</p>
@@ -729,7 +729,7 @@ function valid23(s){
  return Array.isArray(s)&&s.length===5&&s.every((x,i)=>Array.isArray(x)&&x.length===4&&x.slice(0,2).every(t=>typeof t==='string')&&x.slice(2).every(a=>Array.isArray(a)&&a.length===(i<2?6:3)&&a.every(t=>typeof t==='string'&&t)));
 }
 function studio(A,S,save,route){
- A.innerHTML='<section class="studio23 card"><div class="eyebrow">KERNVIK 2.3 · Практикум</div></section>';
+ A.innerHTML='<section class="studio23 card"><div class="eyebrow">KERNVIK 2.4 · Практикум</div></section>';
  const box=A.firstChild,id=Number(route),scores=S.meta.studio23||{};
  const add=(t,s,where=box)=>el(where,t,s);
  function link(h,t,where=box){const a=add('a',t,where);a.href='#'+h;a.className='btn';return a}
@@ -756,7 +756,7 @@ function studio(A,S,save,route){
  const [name,desc,steps,hints]=scenarios[id];
  let step=Math.min(scores[id]||0,steps.length);
  function draw(){
-  box.replaceChildren();link('studio','← Все лаборатории');add('h1',name);
+  box.replaceChildren();link('studio','← Все лаборатории');link('skills','Дерево навыков');add('h1',name);
   if(step>=steps.length){
    add('h2','Готово · '+steps.length+' / '+steps.length);
    add('p','Прогресс сохранён. При повторном прохождении результат останется.');
@@ -771,8 +771,9 @@ function studio(A,S,save,route){
   function report(ok,text){
    result.replaceChildren();result.className=ok?'pass23':'warn23';add('p',text,result);
    if(ok){
-    scores[id]=Math.max(scores[id]||0,step+1);S.meta.studio23=scores;save();
+    const previous24=scores[id];scores[id]=Math.max(scores[id]||0,step+1);S.meta.studio23=scores;save();
     space.querySelectorAll('input,button,select').forEach(e=>e.disabled=true);
+    if(step+1>(previous24||0))add('strong','+10 XP · ',result);
     const next=el(result,'button',step+1===steps.length?'Завершить':'Следующий шаг',()=>{step++;draw();box.scrollIntoView()});next.className='primary';next.focus({preventScroll:true});
    }
   }

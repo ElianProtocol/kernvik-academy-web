@@ -169,7 +169,7 @@ function insights21(period){
  });
  const max=Math.max(1,...forecast.map(x=>x.n));
  const first=batch[0];
- A.innerHTML=pageTitle('Академия 2.3 · Курс ИБ','Повторение и аналитика','Карточки, результаты проверок и время из учебного календаря.')+memNav()+
+ A.innerHTML=pageTitle('Академия 2.4 · Курс ИБ','Повторение и аналитика','Карточки, результаты проверок и время из учебного календаря.')+memNav()+
  `<div class="smart21"><section class="card">
  <div class="eyebrow">${esc(mode.name)} · до ${mode.limit} карточек в день</div>
  <h2>${batch.length?'Повторить сегодня · '+batch.length:due.length?'Лимит на сегодня выполнен':deck.length?'На сегодня всё':'Собери первую подборку'}</h2>
@@ -197,6 +197,76 @@ function insights21(period){
   location.hash='cards/review';
  });
 }
+function steps24(){
+ return [6,6,3,3,3].map((limit,i)=>{
+  const v=S.meta?.studio23?.[i];
+  return Number.isInteger(v)?Math.max(0,Math.min(limit,v)):0
+ });
+}
+function bonus24(){return steps24().reduce((a,b)=>a+b,0)*10}
+function badges24(){
+ const s=steps24();
+ return [
+ ['kit24','◆','Практик','Выполнить первый шаг практикума',bonus24()/10,1],
+ ['shell24','>_','Две консоли','Завершить Linux и PowerShell',s[0]+s[1],12],
+ ['infra24','◇','Инфраструктура','Собрать ПК и настроить сеть',s[2]+s[3],6],
+ ['events24','◎','По следам событий','Завершить разбор журнала SOC',s[4],3],
+ ['master24','★','Мастер практикума','Выполнить все шаги лабораторий',bonus24()/10,21],
+ ['base24','◈','Системная база','Закрыть сети, Linux и Windows',C.modules.slice(0,3).filter(moduleDone).length,3],
+ ['blue24','✦','Синяя команда','Закрыть SIEM и расследование инцидентов',C.modules.filter(m=>[6,7].includes(m.id)&&moduleDone(m)).length,2]
+ ];
+}
+function skills24(raw){
+ const r=rankState(),st=steps24(),earned=badges24().filter(b=>b[4]>=b[5]).length;
+ const routes=[
+  ['Аналитик SOC',[1,2,3,4,6,7,9]],
+  ['Безопасность веб-приложений',[1,2,4,5,8,9]],
+  ['Автоматизация ИБ',[1,2,3,4,8,6,9]]
+ ];
+ const focus=Number.isInteger(S.meta.track24)&&routes[S.meta.track24]?S.meta.track24:0;
+ const [track,order]=routes[focus];
+ const short=['Сети','Linux','Windows и AD','Основы ИБ','Веб','SIEM и SOC','Расследования','Python','Портфолио'];
+ const goals=['Определить путь пакета и адрес своей подсети','Читать журналы и проверять состояние служб','Разобраться в учётных записях и правах доступа','Подобрать меры защиты для конкретного риска','Объяснить, как защитить данные веб-приложения','Отличить событие от инцидента и проверить сигнал','Восстановить последовательность событий','Обработать журнал с помощью скрипта','Подготовить проект и объяснить свои решения'];
+ const labs={1:[2,3,'Конструктор сети'],2:[0,6,'Терминал Linux'],3:[1,6,'PowerShell'],4:[3,3,'Сборка ПК'],6:[4,3,'Журнал SOC']};
+ const nodes=C.modules.map(m=>{
+  const id=m.id,p=labOf(id),lab=labs[id];
+  const tasks=lessonsOf(id).map(l=>[l.title,lessonDone(l),'lesson/'+l.id,XP_VALUES.lesson]);
+  tasks.push(['Практика · '+p.title,labDone(p),'lab/'+p.id,XP_VALUES.lab]);
+  if(lab)tasks.push([lab[2]+' · '+st[lab[0]]+' / '+lab[1],st[lab[0]]===lab[1],'studio/'+lab[0],(lab[1]-st[lab[0]])*10]);
+  tasks.push(['Экзамен модуля',examDone(m),'exam/'+id,XP_VALUES.exam]);
+  const count=tasks.filter(t=>t[1]).length;
+  return {id,title:m.title,tasks,count,done:count===tasks.length}
+ });
+ const path=order.map(i=>nodes.find(n=>n.id===i)).filter(Boolean);
+ const next=path.find(n=>!n.done),completed=path.filter(n=>n.done).length;
+ const picked=nodes.find(x=>x.id===Number(raw))||next||path.at(-1);
+ const task=picked.tasks.find(t=>!t[1]);
+ const card=n=>`<a href="#skills/${n.id}" class="node24 ${n.done?'won24':''}" ${n===picked?'aria-current="true"':''}><small>${n.done?'Освоено':n===next?'Следующий шаг':'Этап '+(order.indexOf(n.id)+1)}</small><b>${short[n.id-1]}</b><progress value="${n.count}" max="${n.tasks.length}"></progress><small>${n.count} из ${n.tasks.length}</small></a>`;
+ const extra=nodes.filter(n=>!order.includes(n.id));
+ A.innerHTML=`<section class="tree24"><div class="eyebrow">KERNVIK 2.4 · Курс ИБ</div><h1>Дерево навыков</h1>
+ <section class="card rank24"><div><small>Игровой ранг</small><h2>${esc(r.cur.name)} · ${r.xp} XP</h2>${bar(r.progress)}<p>${r.next?'До ранга «'+esc(r.next.name)+'» ещё '+(r.next.min-r.xp)+' XP':'Высший ранг достигнут'}</p></div>
+ <div><small>Серия · дней</small><b>${streakCount()}</b><small>Рекорд · ${longestStreak()}</small></div>
+ <a href="#inventory"><small>Знаки 2.4</small><b>${earned} / 7</b><small>Инвентарь →</small></a></section>
+ <div class="actions">${link('map','Миссии дня')}${link('achievements','Достижения')}${link('profile','Персонаж')}</div>
+ <h2>Выбери маршрут</h2>
+ <div class="paths24">${routes.map(([name],i)=>'<button data-track24="'+i+'" aria-pressed="'+(i===focus)+'">'+name+'</button>').join('')}</div>
+ <p class="muted">Маршрут задаёт порядок занятий. Можно менять цель и открывать любую ветку без потери результатов.</p>
+ <div class="card"><div class="eyebrow">${track} · ${completed} из ${path.length} навыков</div>
+ <div class="branches24">${[path.slice(0,1),path.slice(1,path.findIndex(n=>n.id===4)),path.filter(n=>n.id===4),path.slice(path.findIndex(n=>n.id===4)+1,-1),path.slice(-1)].map(group=>'<div>'+group.map(card).join('')+'</div>').join('')}</div>
+ <details ${extra.includes(picked)?'open':''}><summary>Дополнительные ветки · ${extra.length}</summary><div class="paths24">${extra.map(card).join('')}</div></details></div>
+ <section class="card detail24" tabindex="-1"><small>Навык ${picked.id} / 9</small><h2>${esc(picked.title)}</h2><p>${goals[picked.id-1]}</p>
+ ${task?link(task[2],'Продолжить · '+task[0],true):'<strong>Все задания навыка выполнены</strong>'}
+ ${picked.tasks.map(([title,ok,href,xp])=>'<a class="step24" href="#'+href+'"><span>'+esc(title)+'</span><b>'+(ok?'Зачёт':'+'+xp+' XP')+'</b></a>').join('')}
+ ${next&&next!==picked?link('skills/'+next.id,'К следующему навыку'):''}</section>
+ <section class="card"><h2>Знаки мастерства</h2><p>Каждый шаг практикума приносит 10 XP один раз. Уже получено ${bonus24()} из 210 XP. Открытый знак можно выбрать в инвентаре.</p>
+ ${badges24().map(([key,icon,name,desc,value,max])=>'<div class="step24"><span><strong>'+name+'</strong><br><small>'+desc+'</small></span><b>'+(value>=max?'Получен':value+' / '+max)+'</b></div>').join('')}
+ ${link('inventory','Выбрать знак')}</section></section>`;
+ A.querySelectorAll('[data-track24]').forEach(btn=>btn.onclick=()=>{
+  S.meta.track24=Number(btn.dataset.track24);save();
+  if(raw)location.hash='skills';else skills24()
+ });
+ if(raw){const detail=A.querySelector('.detail24');requestAnimationFrame(()=>{if(detail.isConnected){detail.focus({preventScroll:true});detail.scrollIntoView({block:'start'})}})}
+}
 function overview20(){
  renderHome();
  const today=todayKey(),last=C.lessons.find(l=>l.id===S.last),n=last&&!lessonDone(last)?last:nextLesson();
@@ -204,7 +274,7 @@ function overview20(){
  const d=document.createElement('div');d.className='dash20';
  const count=C.lessons.filter(lessonDone).length,weak=memStats().weak;
  const tile=(id,title,sub)=>'<a href="#'+id+'"><strong>'+title+'</strong><small>'+sub+'</small></a>';
- d.innerHTML=`<section class="lead20"><div><div class="eyebrow">KERNVIK 2.3 · ${new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</div>
+ d.innerHTML=`<section class="lead20"><div><div class="eyebrow">KERNVIK 2.4 · ${new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</div>
  <h1>${esc(n.title)}</h1><p>${esc(n.goal)}</p><div class="actions">${link('lesson/'+n.id,count===C.lessons.length?'Повторить урок':n===last?'Продолжить урок':'Начать урок',true)}${link('map','Карта курса')}</div></div>
  <a href="#map" class="dial20" aria-label="Прогресс курса ИБ ${pct()}%"><span><b>${pct()}%</b>Курс ИБ</span></a></section>
  <div class="strip20">${tile('theory','Уроки ИБ',count+' из '+C.lessons.length)}${tile('calendar','За 7 дней',timeLabel(sum(7)))}${tile('calendar','За 30 дней',timeLabel(sum(30)))}${tile('ready','Офлайн','Копия и загрузки')}</div>
@@ -214,7 +284,7 @@ function overview20(){
  ${tile('insights','03 · Повторение','В очереди · '+memDue().length+' / Слабые · '+weak)}</div>
  <div class="actions">${link('insights','Аналитика ИБ')}${link('calendar','Записать время')}<small>Сегодня в журнале · ${timeLabel(sum(1))}</small></div>
  <h2>Быстрый доступ</h2><div class="tasks20">
- ${tile('studio','Лаборатории','Офлайн-практикум')}${tile('dstu','Магистратура','ДГТУ · 2027')}${tile('english','Английский','С нуля и для ИБ')}${tile('soc','Виртуальный SOC','Разобрать события')}
+ ${tile('skills','Дерево навыков',esc(rankState().cur.name)+' · '+calcXP()+' XP')}${tile('studio','Лаборатории','Офлайн-практикум')}${tile('dstu','Магистратура','ДГТУ · 2027')}${tile('english','Английский','С нуля и для ИБ')}${tile('soc','Виртуальный SOC','Разобрать события')}
  ${tile('work','На работе','Короткие занятия')}${tile('notes','Конспекты','Личные записи')}${tile('watchlist','Видеотека','Видео и загрузки')}</div>
  <details><summary>До поступления · <span></span></summary><label>Дата на этом устройстве <input type="date"></label></details>`;
  d.querySelector('.dial20').style.setProperty('--arc',pct()+'%');
@@ -229,15 +299,17 @@ function overview20(){
  A.prepend(d);
 }
 function patchAcademy(code){code=expandPractice(code)
- .replace('function renderHome()',()=>[rank21,spread21,insights21,overview20].join('\n')+'\nfunction renderHome()')
+ .replace('const calcXP=()=>C.lessons','const calcXP=()=>bonus24()+C.lessons')
+ .replace("['first','◇','Первый шаг'", "...badges24(),['first','◇','Первый шаг'")
+ .replace('function renderHome()',()=>[steps24,bonus24,badges24,skills24,rank21,spread21,insights21,overview20].join('\n')+'\nfunction renderHome()')
  .replace("['calendar','Календарь','notes'],['profile'", "['calendar','Календарь','notes']]],['Мой прогресс',[['profile'")
  .replace("['inventory','Инвентарь','tool'],['theory'", "['inventory','Инвентарь','tool']]],['Курс ИБ',[['theory'")
- .replace("['home','Обзор']", "['home','Обзор'],['studio','Лаборатории','lab'],['dstu','Магистратура ДГТУ 2027','book'],['ready','Без интернета','exam'],['soc','Виртуальный SOC','lab'],['english','Английский','book'],['work','На работе','book']")
+ .replace("['home','Обзор']", "['home','Обзор'],['skills','Дерево навыков','map'],['studio','Лаборатории','lab'],['dstu','Магистратура ДГТУ 2027','book'],['ready','Без интернета','exam'],['soc','Виртуальный SOC','lab'],['english','Английский','book'],['work','На работе','book']")
  .replace(/function memDue\(\)\{[^\n]*?\}/, 'function memDue(){return spread21(memPool().filter(q=>memCard(q).due<=todayKey()))}')
  .replace("['memory','План на сегодня','home']", "['insights','Аналитика ИБ','map'],['memory','План на сегодня','home']")
  .replace("['memory','Сегодня']", "['insights','Аналитика'],['memory','Сегодня']")
  .replace("['adaptive','exam','errors']", "['adaptive','exam','errors','weekly']")
  .replace("errors:'Ошибки'", "errors:'Ошибки',weekly:'Проверка недели'")
- .replace('home:renderHome,','home:overview20,studio:id=>KVWork.studio(A,S,save,id),insights:insights21,dstu:()=>KVDstu.render(A,S,save),ready:()=>KVWork.ready(A,exportProgress),soc:()=>KVWork.soc(A),english:()=>KVWork.english(A,S,save),work:()=>KVWork.work({A,C,S,MEM_BANK,memStats,memEnroll,labOf,nextLesson,lessonDone,labDone,examDone}),');if(code.includes('function render(){const [r,id]=location.hash')){code=code.replace('function noteTitle(k){','function noteTitle(k){if(k.startsWith("vault:"))return window.KVNotes?.title(+k.slice(6))||k;').replace('notes:renderNotes,', 'notes:window.KVNotes?()=>window.KVNotes.render({A,C,S,save,lessonDone,moduleDone,labDone,examDone,lessonsOf,labOf,renderNotes,download,exportProgress,bindCommon,esc,noteTitle}):renderNotes,').replaceAll('href="watchlist.html"','href="#watchlist"').replace('class="navlink" href="#watchlist"', "class=\"navlink ${active==='watchlist'?'active':''}\" href=\"#watchlist\"").replace('fn(id);bindCommon();updateSide();window.scrollTo(0,0)',"KVDstu.stop();KVWork.stop();if(route!=='watchlist'){fn(id);bindCommon();}updateSide();window.KVIntegrated.route(route);window.scrollTo(0,0)").replace('if(!enabled||document.hidden||time-last<33)return','if(!enabled||document.hidden||document.body.classList.contains("kv-library-active")||document.querySelector(".kv-player-dialog[open]")||time-last<(innerWidth<821?65:33))return');}if(code.includes('function bindLessonVideos(){'))code=code.replace("const opening=player.hidden;", "if(window.KVIntegrated.embedURL(video.url)&&navigator.onLine){window.KVIntegrated.play(video.url,video.title,()=>{const check=[...section.querySelectorAll('[data-lv-check]')].find(x=>x.dataset.lvCheck===video.id);if(check&&!check.checked){check.checked=true;check.dispatchEvent(new Event('change',{bubbles:true}));}},button);return;}const opening=player.hidden;");return code;}
+ .replace('home:renderHome,','home:overview20,skills:skills24,studio:id=>KVWork.studio(A,S,save,id),insights:insights21,dstu:()=>KVDstu.render(A,S,save),ready:()=>KVWork.ready(A,exportProgress),soc:()=>KVWork.soc(A),english:()=>KVWork.english(A,S,save),work:()=>KVWork.work({A,C,S,MEM_BANK,memStats,memEnroll,labOf,nextLesson,lessonDone,labDone,examDone}),');if(code.includes('function render(){const [r,id]=location.hash')){code=code.replace('function noteTitle(k){','function noteTitle(k){if(k.startsWith("vault:"))return window.KVNotes?.title(+k.slice(6))||k;').replace('notes:renderNotes,', 'notes:window.KVNotes?()=>window.KVNotes.render({A,C,S,save,lessonDone,moduleDone,labDone,examDone,lessonsOf,labOf,renderNotes,download,exportProgress,bindCommon,esc,noteTitle}):renderNotes,').replaceAll('href="watchlist.html"','href="#watchlist"').replace('class="navlink" href="#watchlist"', "class=\"navlink ${active==='watchlist'?'active':''}\" href=\"#watchlist\"").replace('fn(id);bindCommon();updateSide();window.scrollTo(0,0)',"KVDstu.stop();KVWork.stop();if(route!=='watchlist'){fn(id);bindCommon();}updateSide();window.KVIntegrated.route(route);window.scrollTo(0,0)").replace('if(!enabled||document.hidden||time-last<33)return','if(!enabled||document.hidden||document.body.classList.contains("kv-library-active")||document.querySelector(".kv-player-dialog[open]")||time-last<(innerWidth<821?65:33))return');}if(code.includes('function bindLessonVideos(){'))code=code.replace("const opening=player.hidden;", "if(window.KVIntegrated.embedURL(video.url)&&navigator.onLine){window.KVIntegrated.play(video.url,video.title,()=>{const check=[...section.querySelectorAll('[data-lv-check]')].find(x=>x.dataset.lvCheck===video.id);if(check&&!check.checked){check.checked=true;check.dispatchEvent(new Event('change',{bubbles:true}));}},button);return;}const opening=player.hidden;");return code;}
 window.KVIntegrated={reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
 })();
