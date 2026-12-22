@@ -131,13 +131,50 @@ addAlternatives.onclick=()=>{
 const fallback=el('input',bar);fallback.readOnly=true;fallback.hidden=true;
 fallback.setAttribute('aria-label','Ссылка для Termux');fallback.onclick=()=>fallback.select();
 bar.append(note);
+const queueKey='kv-queue22:'+JSON.parse(localStorage.getItem('kv-cloud-session-v1')||'{}')?.user?.id;
+const manager=el('details',bar);manager.className='manager22';
+const heading=el('summary',manager),intro=el('p',manager,'Очередь сохраняется на устройстве. Передай выбор в Termux, затем открой «Офлайн» и проверь папку. Очередь показывает выбранные файлы, а не ход передачи.');
+const nextBatch=button(manager,'Передать первые 5'),scan22=button(manager,'Обновить из Termux');
+const msg22=el('p',manager);msg22.setAttribute('role','status');
+const rows22=el('div',manager);
+try{
+ const old=JSON.parse(localStorage.getItem(queueKey)||'{}');
+ if(['360','480','720','1080'].includes(old.quality))quality.value=old.quality;
+ for(const id of old.ids||[])if(rows.has(id)&&!saved.has(id))queue.add(id);
+}catch{}
+nextBatch.onclick=()=>share([...queue].slice(0,5));
+scan22.onclick=async()=>{
+ if(!token){msg22.textContent='Подключи Termux во вкладке «Офлайн».';return}
+ if(busy){msg22.textContent='Проверка уже идёт.';return}
+ scan22.disabled=true;msg22.textContent='Проверяю папку…';
+ try{await scanFolder();msg22.textContent=state.textContent}finally{scan22.disabled=false}
+};
+function draw22(){
+ try{localStorage.setItem(queueKey,JSON.stringify({quality:quality.value,ids:[...queue]}))}
+ catch{msg22.textContent='Не хватает места для сохранения очереди.'}
+ heading.textContent='Менеджер загрузок · '+queue.size+' в очереди · до '+quality.value+'p';
+ nextBatch.disabled=!queue.size;
+ rows22.replaceChildren();
+ const ids=[...queue];
+ if(!ids.length)el('p',rows22,'Нажми «В очередь» под нужным видео.');
+ ids.forEach((id,i)=>{
+  const div=el('div',rows22);
+  el('strong',div,(i+1)+'. '+rows.get(id).card.querySelector('h3').textContent);
+  if(i)button(div,'В начало').onclick=()=>{queue.clear();queue.add(id);ids.forEach(x=>queue.add(x));updateQueue()};
+  button(div,'Передать').onclick=()=>share([id]);
+  button(div,'Из очереди').onclick=()=>{queue.delete(id);updateQueue()};
+ });
+}
+
 function updateQueue(){
+ for(const id of saved)queue.delete(id);
+ draw22();
  updateQueueCount();
  send.textContent='В Termux · '+queue.size;send.disabled=!queue.size;clear.hidden=!queue.size;
  fallback.hidden=true;
  for(const [id,r] of rows){
-  r.add.setAttribute('aria-pressed',String(queue.has(id)));
-  r.add.textContent=(queue.has(id)?'✓ В очереди':'+ В очередь')+(r.card.dataset.vk?' YouTube':'');
+  r.add.disabled=saved.has(id);r.add.setAttribute('aria-pressed',String(queue.has(id)));
+  r.add.textContent=saved.has(id)?'Уже отмечено':(queue.has(id)?'✓ В очереди':'+ В очередь')+(r.card.dataset.vk?' YouTube':'');
  }
 }
 clear.onclick=()=>{queue.clear();updateQueue()};
@@ -416,6 +453,7 @@ async function removeFile(x){
  busy=true;
  try{
   const res=await parent.fetch(localBase+'/remove/'+x.file.remove,{method:'DELETE',headers:{Authorization:'Bearer '+token},credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
+  if(res.ok&&files.get(x.id)===x.file){saved.delete(x.id);files.delete(x.id);commit('Удаление подтверждено.')}
   info.textContent=res.ok?'Файл удалён.':'Не удалось удалить файл. Проверь папку и права Termux.';
  }catch{info.textContent='Нет подтверждения удаления. Проверь папку.'}
  finally{busy=false;await scanFolder()}
@@ -620,7 +658,7 @@ async function scanFolder(candidate=token,linking=false){
   if(extraFiles.size!==extras.size||[...extras].some(([i,e])=>extraFiles.get(i)?.streamURL!==e.streamURL||extraFiles.get(i)?.size!==e.size||extraFiles.get(i)?.seconds!==e.seconds||extraFiles.get(i)?.remove!==e.remove))changed=true;
   extraFiles=extras;
   for(const id of autoIds)if(!next.has(id)&&(!files.has(id)||files.get(id).streamURL)){
-   saved.delete(id);files.delete(id);changed=true;
+   files.delete(id);changed=true;
   }
   autoIds=next;token=candidate;
   state.textContent='Termux подключён · найдено роликов: '+(next.size+extras.size)+(disk?'':' · обнови загрузчик Termux для статистики');
@@ -651,7 +689,15 @@ unlink.onclick=()=>{
  controlsState();paint();
 };
 retry.onclick=()=>scanFolder();
+function focusQueue22(){
+ if(parent.KVOpenQueue22&&parent.location.hash==='#watchlist'){
+  parent.KVOpenQueue22=false;
+  normal.find(t=>t.dataset.tab==='queue')?.click();setOffline(false);
+  manager.open=true;requestAnimationFrame(()=>manager.scrollIntoView({block:'center'}));
+ }
+}
 function checkActive(){
+ focusQueue22();
  if(!document.hidden&&parent.location.hash==='#watchlist')scanFolder()
 }
 parent.addEventListener('focus',checkActive);
@@ -660,5 +706,5 @@ document.addEventListener('visibilitychange',checkActive);
 setInterval(checkActive,15000);
 scanFolder();
 
-updateQueue();paint();
+updateQueue();paint();focusQueue22();
 })();

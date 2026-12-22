@@ -1,16 +1,16 @@
 (()=>{
 'use strict';
-function shell(){
+function shell(repair=false){
  return new Promise((resolve,reject)=>{
   const sw=navigator.serviceWorker?.controller;
   if(!sw)return reject();
   const ch=new MessageChannel();
-  const timer=setTimeout(()=>{ch.port1.close();reject()},5000);
+  const timer=setTimeout(()=>{ch.port1.close();reject()},repair?60000:15000);
   ch.port1.onmessage=e=>{clearTimeout(timer);ch.port1.close();resolve(e.data)};
-  sw.postMessage({type:'KV_CHECK'},[ch.port2]);
+  sw.postMessage({type:'KV_CHECK',repair},[ch.port2]);
  });
 }
-async function video(){
+async function video(progress){
  const key=localStorage.getItem('kv-tablet-key-v1');
  if(!key)return 'Подключи Termux в разделе «Видео → Офлайн».';
  const get=(path,headers)=>fetch('http://127.0.0.1:38671/'+path,{
@@ -20,22 +20,83 @@ async function video(){
  if(!list.ok)throw Error();
  const tickets=Object.values(await list.json()).filter(t=>typeof t==='string'&&/^[\w-]{32}$/.test(t));
  if(!tickets.length)return 'Нет локальных файлов. Скачай ролик дома.';
+ if(progress){
+  let done=0,passed=0;
+  for(const ticket of tickets){
+   try{
+    const part=await get('play/'+ticket,{Range:'bytes=0-31'});
+    if(part.status===206){if((await part.arrayBuffer()).byteLength)passed++}
+    else await part.body?.cancel();
+   }catch{}
+   progress(++done,tickets.length);
+   if(done>=3&&!passed)break;
+  }
+  return 'Читается начало — '+passed+' из '+tickets.length+'. Проверено — '+done+'. Полное воспроизведение проверь в плеере.';
+ }
  const stream=await get('play/'+tickets[0],{Range:'bytes=0-31'});
  if(stream.status!==206){await stream.body?.cancel();throw Error()}
  if(!(await stream.arrayBuffer()).byteLength)throw Error();
  return tickets.length;
 }
-function ready(A){
- A.innerHTML=`<section class="card"><div class="eyebrow">Проверка устройства</div>
+function ready(A,backup){
+ A.innerHTML=`<section class="card"><div class="eyebrow">Академия 2.2 · Хранилище</div>
  <h1>Без интернета</h1><h2 role="status">Проверяем…</h2>
  <div id="kv-results"></div>
  <p>Для полной проверки введи пароль от офлайн-копии. Он используется только на этом устройстве.</p>
  <form autocomplete="off"><input type="password" aria-label="Пароль копии" placeholder="Пароль копии" autocomplete="off" required>
  <button class="primary">Проверить копию</button></form>
- <p class="muted">Чтобы сохранить свежие материалы, подключись к интернету и выбери «Обновить офлайн-копию» в меню облака.</p>
+ <p class="muted">Чтобы сохранить свежие материалы, подключись к интернету и выбери «Обновить офлайн-копию».</p>
  <h3>Перед выходом</h3><p>Включи авиарежим и отключи Wi-Fi. Закрой академию, открой с иконки и войди по паролю. Открой урок и запусти нужное видео. После перезагрузки планшета может понадобиться снова запустить Termux.</p>
  <a href="#watchlist">Видеотека</a> · <a href="#theory">Теория</a></section>`;
  const form=A.querySelector('form'), field=form.querySelector('input'),status=A.querySelector('h2'),out=A.querySelector('#kv-results');
+ const panel=el(A.querySelector('section'),'div');panel.className='offline22';
+ form.before(panel);
+ const size=n=>n<1048576?Math.ceil(n/1024)+' КБ':n<1073741824?(n/1048576).toFixed(1)+' МБ':(n/1073741824).toFixed(2)+' ГБ';
+ const info=el(panel,'div'),actions=el(panel,'div');actions.className='actions';
+ const message=el(panel,'p','');message.setAttribute('role','status');
+ const button22=(name,action)=>el(actions,'button',name,async e=>{
+  const b=e.currentTarget;b.disabled=true;
+  try{await action()}catch{message.textContent='Действие не завершено. Проверь подключение и свободное место.'}finally{b.disabled=false}
+ });
+ async function refresh22(){
+  const v=await KVPrivateCache.details(owner);
+  const budget=await navigator.storage?.estimate?.().catch(()=>null);
+  const kept=await navigator.storage?.persisted?.().catch(()=>false);
+  let q=0,count=0;
+  try{q=JSON.parse(localStorage.getItem('kv-queue22:'+owner)||'{}').ids?.length||0;count=JSON.parse(localStorage.getItem('kernvik:local-video:v1')||'[]').length}catch{}
+  info.replaceChildren();
+  for(const [label,value] of [['Зашифрованная копия',v?size(v.bytes)+' · '+new Date(v.created).toLocaleString('ru-RU'):'Нет копии'],['Хранилище сайта',budget?.quota?size(budget.usage)+' из '+size(budget.quota):'Нет оценки'],['Видео · отметки',count+' · в очереди '+q],['Хранение в браузере',kept?'Постоянное':'Обычное']]){
+   const item=el(info,'div');el(item,'small',label);el(item,'strong',String(value));
+  }
+  keep.hidden=kept||!navigator.storage?.persist;
+ }
+ const open=el(actions,'a','Менеджер загрузок');open.href='#watchlist';open.className='btn primary';
+ open.onclick=()=>{window.KVOpenQueue22=true};
+ button22('Проверить видео Termux',async()=>{
+  message.textContent='Подключаюсь к папке…';
+  try{message.textContent=await video((n,total)=>{message.textContent='Проверено видео — '+n+' из '+total})}
+  catch{message.textContent='Нет доступа к папке. Проверь подключение Termux.'}
+ });
+ const keep=button22('Запросить постоянное хранение',async()=>{
+  message.textContent=await navigator.storage.persist()?'Браузер разрешил постоянное хранение.':'Браузер не предоставил разрешение.';await refresh22();
+ });
+ button22('Экспорт прогресса',()=>{backup();message.textContent='Сохрани JSON в личной папке. Он может содержать заметки. Видео и уроки в него не входят.'});
+ button22('Восстановить файлы приложения',async()=>{
+  if(!navigator.onLine){message.textContent='Для восстановления нужна сеть.';return}
+  message.textContent='Проверяю файлы приложения…';
+  const r=await shell(true);
+  message.textContent='Восстановлено файлов — '+r.fixed+'. Исправны '+r.count+' из '+r.total+'.'+(r.total!==r.count?' Перезапусти академию с интернетом.':'');
+ });
+ const update=button22('Обновить офлайн-копию',async()=>{
+  if(!navigator.onLine){message.textContent='Для обновления нужна сеть.';return}
+  const pw=field.value;field.value='';
+  if(!pw){message.textContent='Введи пароль в поле ниже и снова нажми обновление.';field.focus();return}
+  message.textContent='Загружаю и проверяю учебные материалы…';
+  try{await KVPrivateRefreshOffline(pw)}catch{message.textContent='Не удалось обновить копию. Проверь пароль и подключение.';return}
+  await refresh22();message.textContent='Копия обновлена. Проверяю сохранённые данные…';await check(pw);message.textContent='Проверка завершена. Результаты выше.';
+ });
+ el(panel,'small','Объём сайта указан приблизительно, без папки Termux. Уроки обновляются вместе. Файлы видео выбирай отдельно в менеджере.');
+ refresh22().catch(()=>{message.textContent='Не удалось получить сведения о хранилище.'});
  async function check(password){
   form.querySelector('button').disabled=true;
   out.replaceChildren();status.textContent='Проверяем…';
@@ -47,7 +108,7 @@ function ready(A){
   }
   try{
    const {count,total,version}=await shell();
-   row('Приложение',total===count,count+' из '+total+' файлов · '+version.slice(0,6)+(count===total?'':' · обнови сайт с интернетом'));
+   row('Приложение',total===count,count+' из '+total+' файлов по контрольным суммам · '+version.slice(0,6)+(count===total?'':' · обнови сайт с интернетом'));
   }catch{row('Приложение',false,'Перезапусти академию с интернетом и повтори проверку.')}
   try{
    const k='kv-check-'+crypto.randomUUID();localStorage.setItem(k,'1');

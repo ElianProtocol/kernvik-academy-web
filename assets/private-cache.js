@@ -8,5 +8,9 @@ async function save(owner,password,raw){const salt=crypto.getRandomValues(new Ui
 async function load(owner,password){const v=await tx('readonly',s=>s.get(ID));if(!v||v.owner!==owner)throw Error('Нет сохранённой копии для этого аккаунта');const key=await derive(password,v.salt),plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:v.iv,additionalData:aad(owner)},key,v.cipher);return dec.decode(plain)}
 async function exists(owner){try{const v=await tx('readonly',s=>s.get(ID));return !!v&&v.owner===owner}catch{return false}}
 async function clear(){await tx('readwrite',s=>s.delete(ID))}
-window.KVPrivateCache={save,load,exists,clear};
+async function details(owner){
+ const v=await tx('readonly',s=>s.get(ID));
+ return v&&v.owner===owner?{created:v.created,bytes:v.cipher.byteLength}:null;
+}
+window.KVPrivateCache={save,load,exists,clear,details};
 })();

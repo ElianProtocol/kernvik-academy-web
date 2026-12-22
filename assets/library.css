@@ -90,3 +90,9 @@ body.kv-show-local :is(#catalog,#sourcesPanel,.backup){display:none!important}
 .kv-transfer textarea{flex:1 0 100%;max-width:100%;min-width:0;background:transparent;color:inherit;overflow-wrap:anywhere}
 .kv-alternatives h2{color:#55bea9}
 html[data-theme=light] .kv-alternatives h2{color:#16685b}
+.manager22{flex:1 1 100%;min-width:0;border:1px solid #7996aa66;border-radius:14px;padding:12px;overflow-wrap:anywhere}
+.manager22 summary{font-weight:650;cursor:pointer;padding:9px 0}
+.manager22 strong{display:block;margin:10px 0}
+.manager22>div{max-height:45vh;overflow:auto}
+.manager22>div>div{border-top:1px solid #7996aa66;padding:6px 0}
+.manager22 button{min-height:44px;margin:3px}
