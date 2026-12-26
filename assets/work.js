@@ -39,7 +39,7 @@ async function video(progress){
  return tickets.length;
 }
 function ready(A,backup){
- A.innerHTML=`<section class="card"><div class="eyebrow">Академия 3.3 · Хранилище</div>
+ A.innerHTML=`<section class="card"><div class="eyebrow">Академия 3.4 · Хранилище</div>
  <h1>Без интернета</h1><h2 role="status">Проверяем…</h2>
  <div id="kv-results"></div>
  <p>Для полной проверки введи пароль от офлайн-копии. Он используется только на этом устройстве.</p>
@@ -122,6 +122,7 @@ function ready(A,backup){
    else{
     row('Уроки',true,'Копия открылась, целостность курса и видеотеки подтверждена.');
     row('Системное администрирование 3.0',data.sysadmin30,data.sysadmin30?'130 уроков · 12 лабораторий · 1300 карточек':data.sysadmin?'Сохранён базовый курс 2.6 (36 уроков). Обнови копию.':'Обнови копию в меню облака.');
+    row('Cyber Defense Center 3.4',data.cdc34,data.cdc34?'50 расследований · 300 событий · 150 решений · 10 смен':'Обнови защищённую офлайн-копию.');
     row('Homelab 3.3',data.homelab33,data.homelab33?'30 лабораторных · 180 шагов · 60 вопросов':'Обнови защищённую офлайн-копию.');
     row('Career Mode 3.2',data.career32,data.career32?'700 вопросов · 6 смен · 30 терминальных заданий · 4 сети · 6 SIEM-кейсов':'Обнови копию в меню облака.');
     row('Виртуальная IT-компания',data.company31,data.company31?'18 заявок · 54 решения · 20 узлов':'Обнови копию в меню облака.');
