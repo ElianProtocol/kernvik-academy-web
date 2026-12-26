@@ -50,3 +50,18 @@ test('5.1 SOC practice merges separate labs but never combines same-lab answer a
  l.meta.socskills51.labs['ss51-01'].answers=[1,1];r.meta.socskills51.labs['ss51-01'].checkedAt=2;r.meta.socskills51.labs['ss51-02']={answers:[0],checkedAt:3};
  const m=merge(b,l,r);assert.deepEqual(m.conflicts,['meta.socskills51.labs.ss51-01']);assert.deepEqual(json(m.value.meta.socskills51.labs['ss51-01']),l.meta.socskills51.labs['ss51-01']);assert(m.value.meta.socskills51.labs['ss51-02'])
 });
+test('5.4 structured transfer attempts merge disjoint lab IDs and conflict atomically on same lab',()=>{
+ const b={meta:{socskills51:{revision:1,labs:{'ss51-01':{answers:[0,1],checkedAt:1}}},socskills54:{revision:1,labs:{'ss51-01':{variant:0,checked:1,total:2,checkedAt:10}}}}};
+ const l=clone(b),r=clone(b);l.meta.socskills54.labs['ss51-01']={variant:1,checked:2,total:2,checkedAt:20};
+ r.meta.socskills54.labs['ss51-01']={variant:0,checked:0,total:2,checkedAt:30};
+ r.meta.socskills54.labs['ss51-02']={variant:1,checked:2,total:2,checkedAt:32};
+ const out=merge(b,l,r);
+ assert.deepEqual(out.conflicts,['meta.socskills54.labs.ss51-01']);
+ assert.deepEqual(json(out.value.meta.socskills54.labs['ss51-01']),l.meta.socskills54.labs['ss51-01']);
+ assert.deepEqual(json(out.value.meta.socskills54.labs['ss51-02']),r.meta.socskills54.labs['ss51-02']);
+ assert.deepEqual(json(out.value.meta.socskills51),b.meta.socskills51);
+ // A 5.3 tab without the new namespace does not discard an independently added record.
+ const old={meta:{legacy:1}},late=clone(old);late.meta.socskills54={revision:1,labs:{'ss51-01':{variant:1,checked:1,total:2,checkedAt:40}}};
+ const older=clone(old);older.meta.legacy=2;const merged=merge(old,older,late);
+ assert.deepEqual(merged.conflicts,[]);assert.deepEqual(json(merged.value.meta.socskills54),late.meta.socskills54);
+});

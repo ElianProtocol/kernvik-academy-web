@@ -83,6 +83,16 @@ function evidence(ctx,m,b,today,now){
   const questions=m?.exam49?.roles?.[r.role]?.questions,missed=new Set(Array.isArray(r.missed)?r.missed.slice(0,60):[]);
   if(Array.isArray(questions))for(const q of questions.slice(0,60))if(typeof q?.id==='string'&&missed.has(q.id)){const k=fromRoute(q.review);if(k)warn(k,'Недавняя ошибка на учебном экзамене',d)}
  }
+ // SOC practice is independent of lesson grading. An actual scored lab result
+ // supplies only a whole linked lesson signal, never an inferred question error.
+ const soc=root.KVMastery54?.socEvidence?.(S,m,now),socWeak=[];
+ for(const l of soc?.labs||[]){
+  const missed=[l.result,l.transfer].filter(v=>v?.missed>0);
+  if(!missed.length)continue;
+  const latest=Math.max(...missed.map(v=>v.checkedAt));
+  for(const k of l.lessons)warn(k,'Связанный практикум SOC: есть ошибки в лаборатории',day(latest));
+  socWeak.push({id:l.id,title:l.title,route:l.route,lessons:l.lessons});
+ }
  // Old module exams may predate individual error logs. Use only a module-level signal,
  // not a claim that a particular answer was wrong.
  for(const mod of Array.isArray(ctx?.C?.modules)?ctx.C.modules:[]){const result=S.exams?.[mod?.id];if(!integer(mod?.id,1,100)||!obj(result)||result.pass===true||!Number.isFinite(result.attempts)||result.attempts<=0)continue;const lessons=(Array.isArray(ctx?.C?.lessons)?ctx.C.lessons:[]).filter(l=>l.module===mod.id&&integer(l.id,1,38));const detailed=lessons.some(l=>[...exactWeak.keys()].some(id=>id.startsWith('i'+l.id+':')));if(!detailed)for(const l of lessons)warn('i'+l.id,'Модульный тест не сдан: темы требуют проверки',asDay(result.date))}
@@ -96,7 +106,7 @@ function evidence(ctx,m,b,today,now){
   for(const id of Array.isArray(a.review)?a.review.slice(0,600):[]){const skill=byID.get(id);if(!skill||!Array.isArray(skill.sources)||!txt(skill.title,180))continue;for(const k of skill.sources){if(!direct.has(k)||weak.has(k)||[...exactWeak.keys()].some(x=>x.startsWith(k+':')))continue;const related=[];for(const [target,ids] of Object.entries(m?.knowledge49?.lessons||{})){if(Array.isArray(ids)&&ids.includes(id)){if(weak.has(target))related.push(weak.get(target).date);for(const [prompt,signal] of exactWeak)if(prompt.startsWith(target+':'))related.push(signal.date)}}const date=related.filter(validDay).sort().at(-1)||'';warn(k,'Связанная компетенция требует повторения: '+skill.title,date)}}
   for(const k of Array.isArray(a.recommendations)?a.recommendations.slice(0,10):[]){const s=byID.get(k);if(!s||!txt(s.title,180))continue;const target=Object.keys(m?.knowledge49?.lessons||{}).find(id=>lessonID.test(id)&&b.titles.has(id)&&!direct.has(id)&&Array.isArray(m.knowledge49.lessons[id])&&m.knowledge49.lessons[id].includes(k));if(target&&!suggestions.some(v=>v.lesson===target))suggestions.push({lesson:target,title:s.title,route:route(target)})}
  }
- return {eligible,weak,exactWeak,direct,shared,oldDue,suggestions}
+ return {eligible,weak,exactWeak,direct,shared,oldDue,suggestions,socWeak}
 }
 function plan(ctx,m,minutes,now=Date.now()){
  const today=day(now),stored=state(ctx?.S?.meta?.repeat50),b=bank(ctx?.C,m);if(!stored||!validDay(today))return {error:true,today,cards:[],queue:[],future:[],suggestions:[],total:b.cards.size};
@@ -116,21 +126,27 @@ function plan(ctx,m,minutes,now=Date.now()){
  // Spread equal-priority cards across topics; higher-priority mistakes stay first.
  const spread=[];for(const priority of [...new Set(due.map(x=>x.priority))]){const groups=new Map();for(const c of due.filter(x=>x.priority===priority)){if(!groups.has(c.lesson))groups.set(c.lesson,[]);groups.get(c.lesson).push(c)}while([...groups.values()].some(g=>g.length))for(const g of groups.values())if(g.length)spread.push(g.shift())}
  const future=cards.filter(x=>x.due>today).sort((a,b)=>a.due.localeCompare(b.due)||a.id.localeCompare(b.id,'en',{numeric:true}));
- return {error:false,today,minutes,queue:spread.slice(0,LIMITS[minutes]),cards,remaining:spread.length,future,suggestions:e.suggestions,weakDue:spread.filter(x=>x.weak).length,clockIssues:cards.filter(x=>x.clockIssue).length,total:b.cards.size}
+ return {error:false,today,minutes,queue:spread.slice(0,LIMITS[minutes]),cards,remaining:spread.length,future,suggestions:e.suggestions,socWeak:e.socWeak,weakDue:spread.filter(x=>x.weak).length,clockIssues:cards.filter(x=>x.clockIssue).length,total:b.cards.size}
 }
 let media=null;
 function init(m){media=obj(m)?m:null}
 function bytes(value){const s=JSON.stringify(value);return typeof root.TextEncoder==='function'?new root.TextEncoder().encode(s).length:s.length*3}
 function persist(ctx,next){
  if(!obj(ctx?.S?.meta)||typeof ctx.save!=='function'||!state(next)||!state(ctx.S.meta.repeat50))return 'blocked';
- if(root.KVProgress?.freshFor?.(ctx.S)===false)return 'stale';
  // The complete progress row has a 1 MiB JSONB limit. Leave headroom for database encoding;
  // don't delete unrelated data to make a review fit or attempt an oversized update.
  try{if(bytes({...ctx.S,meta:{...ctx.S.meta,repeat50:next}})>=PROGRESS_LIMIT)return 'large'}catch{return 'blocked'}
+ // A missing guard is a failed guard. Never overwrite another tab or write to
+ // a store whose local snapshot has not been confirmed.
+ try{if(root.KVProgress?.freshFor?.(ctx.S)!==true)return 'stale';if(root.KVProgress?.writable?.()!==true)return 'locked'}catch{return 'stale'}
+ const had=own(ctx.S.meta,'repeat50'),prior=ctx.S.meta.repeat50;
  ctx.S.meta.repeat50=next;
- try{const result=ctx.save();return result!==false&&root.KVProgress?.writable?.()===true?'saved':'pending'}catch{return 'pending'}
+ try{const result=ctx.save();if(result!==false&&root.KVProgress?.writable?.()===true)return 'saved'}catch{}
+ // Do not continue from an unconfirmed in-memory grade.
+ if(ctx.S.meta.repeat50===next){if(had)ctx.S.meta.repeat50=prior;else delete ctx.S.meta.repeat50}
+ return 'pending'
 }
-function saveNotice(status){return status==='saved'?'Сохранено на устройстве; облачная синхронизация выполняется отдельно.':status==='pending'?'Отметка доступна в этой сессии, но запись на устройство не подтверждена. Не закрывай страницу: экспортируй прогресс.':status==='large'?'Отметка не записана: общий прогресс близок к лимиту облачного хранилища. Ничего не удалено. Экспортируй резервную копию.':status==='blocked'?'Отметка не записана: состояние повторения не прошло проверку. Прежние данные не изменены.':status==='stale'?'Другая вкладка изменила прогресс. Отметка не записана; обнови страницу или синхронизируйся. Прежние данные не изменены.':''}
+function saveNotice(status){return status==='saved'?'Сохранено на устройстве; облачная синхронизация выполняется отдельно.':status==='pending'?'Отметка не подтверждена. Обнови или синхронизируй прогресс перед следующей попыткой; при необходимости экспортируй резервную копию.':status==='locked'?'Хранилище недоступно. Отметка не записана, прежние данные не изменены.':status==='large'?'Отметка не записана: общий прогресс близок к лимиту облачного хранилища. Ничего не удалено. Экспортируй резервную копию.':status==='blocked'?'Отметка не записана: состояние повторения не прошло проверку. Прежние данные не изменены.':status==='stale'?'Другая вкладка изменила прогресс. Отметка не записана; обнови страницу или синхронизируйся. Прежние данные не изменены.':''}
 function el(p,tag,value,cls){const n=root.document.createElement(tag);if(cls)n.className=cls;if(value!==undefined&&value!==null)n.textContent=String(value);if(p)p.append(n);return n}
 function button(p,text,fn,primary=false){const n=el(p,'button',text,primary?'primary':null);n.type='button';n.onclick=fn;return n}
 function link(p,label,path){const a=el(p,'a',label,'btn');a.href='#'+path;return a}
@@ -147,6 +163,7 @@ function render(ctx,id){
   el(card,'p',p.queue.length?'До '+LIMITS[p.minutes]+' заданий (ориентировочно 1–2 минуты на ответ). Сегодня предложено '+p.queue.length+'. В приоритете ошибки, затем просроченные карточки.':'Сегодня нет обязательных повторений. Новые темы лучше сначала изучить.');
   if(p.queue.length){button(card,'Начать повторение',()=>{queue=p.queue.slice();cursor=0;grades=[];question()},true);const list=el(card,'ol',null,'repeat50-plan');for(const c of p.queue){const li=el(list,'li');el(li,'strong',c.title);el(li,'small',c.reason+' · срок '+c.due)}}
   if(p.future.length){const future=el(r,'section',null,'card flat');el(future,'h2','Ближайшие повторения');const list=el(future,'ul',null,'repeat50-plan');for(const q of p.future.slice(0,8)){const li=el(list,'li');el(li,'strong',q.title);el(li,'small',q.due)}if(p.future.length>8)el(future,'p','И ещё '+(p.future.length-8)+' в очереди.','muted')}
+  if(p.socWeak?.length){const c=el(r,'section',null,'card flat');el(c,'h2','Ошибки в практике SOC');el(c,'p','Результаты лабораторий связаны с целыми темами; не означают ошибку в конкретном вопросе урока.','muted');for(const l of p.socWeak)link(c,l.title,l.route)}
   if(p.suggestions.length){const c=el(r,'section',null,'card flat');el(c,'h2','Что изучить дальше');el(c,'p','Это рекомендации карты знаний, а не уже изученные темы.','muted');for(const s of p.suggestions.slice(0,5))link(c,s.title,s.route)}
   const foot=el(r,'div',null,'repeat50-actions');link(foot,'Карта знаний','knowledge49');link(foot,'Прежние карточки','cards');link(foot,'Учебный кабинет','home')
  }

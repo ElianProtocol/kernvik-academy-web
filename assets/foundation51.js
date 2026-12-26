@@ -1,7 +1,10 @@
 /* Foundation 5.1. Ordered private learning routes; existing progress is read only. */
 'use strict';
 window.KVFoundation51=(()=>{
- let media={};
+ let media={},origin=null;
+ // Session-only UI context; never persisted or included in progress exports.
+ const views=new Map();
+ const viewFor=role=>{if(!views.has(role))views.set(role,{tier:'must',filter:'all',stage:null,opened:null,covered:new Set()});return views.get(role)};
  const roles=['soc','sa'],tiers=['must','advanced','nice'],tierLabels={must:'Рабочий минимум',advanced:'Расширение',nice:'Дополнительно'};
  const stateLabels={direct:'Пройден напрямую',shared:'Связанные темы покрыты',partial:'Частично покрыто',remaining:'Не покрыто',unknown:'Данные недоступны'};
  const official=new Set(['www.nist.gov','nvlpubs.nist.gov','learningnetwork.cisco.com','www.redhat.com','learn.microsoft.com','documentation.wazuh.com']);
@@ -87,57 +90,64 @@ window.KVFoundation51=(()=>{
    counts(c,v.must);link(c,'Открыть маршрут '+data.title,'foundation51/'+role,'btn'+(active===role?' primary':''))
   }
  }
- function stageView(root,stage,index,model,ctx,role,filter,sourceMap,openStage){
+ function stageView(root,stage,index,model,ctx,role,selected,filter,sourceMap,openStage,view){
   const d=el(root,'details',null,'f51-stage f51-'+stage.tier),summary=el(d,'summary',null,'f51-stage-summary'),number=el(summary,'span',String(index+1).padStart(2,'0'),'f51-stage-number'),head=el(summary,'div');
-  el(head,'strong',stage.title);const stat=stageStatus(stage,model);el(head,'small',stat.unknown===stat.total?stat.total+' уроков':stat.direct+' / '+stat.total+' напрямую · '+stat.shared+' через связи');pill(summary,tierLabels[stage.tier],stage.tier);d.open=openStage;
+  el(head,'strong',stage.title);const stat=stageStatus(stage,model);el(head,'small',stat.unknown===stat.total?stat.total+' уроков':stat.direct+' / '+stat.total+' напрямую · '+stat.shared+' через связи');pill(summary,tierLabels[stage.tier],stage.tier);d.open=openStage;d.id='f54-'+stage.id;
+  summary.onclick=()=>{view.stage=stage.id;if(view.opened===null)view.opened=new Set(openStage?[stage.id]:[]);if(d.open)view.opened.delete(stage.id);else view.opened.add(stage.id)};
+  function remember(a,route){a.onclick=e=>{if(e?.metaKey||e?.ctrlKey||e?.shiftKey||e?.altKey||e?.button>0)return;view.stage=stage.id;if(view.opened===null)view.opened=new Set();view.opened.add(stage.id);origin={role:selected,stage:stage.id,path:route,title:stage.title,visited:false};};return a}
   const body=el(d,'div',null,'f51-stage-body');el(body,'p',stage.objective,'f51-objective');counts(body,stat);
   if(stage.requires.length){const titles=stage.requires.map(k=>role.stages.find(s=>s.id===k)?.title).filter(Boolean);note(body,'Сначала: '+titles.join(' → ')+'. Если можешь выполнить предыдущую самопроверку, не нужно перечитывать материал без необходимости.')}
   el(body,'h3','Теория в нужном порядке');const list=el(body,'ol',null,'f51-lesson-list');
   const covered=el(body,'details',null,'f51-covered53'),coveredLabel=el(covered,'summary','Уже покрытая теория'),coveredList=el(covered,'ol',null,'f51-lesson-list');
   const paintLessons=()=>{
-   list.replaceChildren();coveredList.replaceChildren();covered.open=false;let visible=0,reviewCount=0;
+   list.replaceChildren();coveredList.replaceChildren();covered.open=view.covered.has(stage.id);let visible=0,reviewCount=0;
    stage.lessons.forEach((id,i)=>{
     if(!lessonVisible(id,model,filter.value))return;
     const evidence=model?.lessons?.[id],state=evidence?.state||'unknown';
     // The compact route is a presentation choice only. It never writes completion.
     const review=filter.value==='all'&&(state==='direct'||state==='shared');
     const li=el(review?coveredList:list,'li');li.value=i+1;review?reviewCount++:visible++;
-    const l=link(li,titleOf(id,ctx),path(id),'f51-lesson-link');el(l,'small',id[0]==='i'?'ИБ · '+id.slice(1):'Сисадминство · '+(+id.slice(1)+1));
+    const l=remember(link(li,titleOf(id,ctx),path(id),'f51-lesson-link'),path(id));el(l,'small',id[0]==='i'?'ИБ · '+id.slice(1):'Сисадминство · '+(+id.slice(1)+1));
     pill(li,stateLabels[state]||stateLabels.unknown,state);
     if(state==='shared'||state==='partial'){
      const related=(evidence?.sources||[]).filter(k=>k!==id&&stable(k));
-     if(related.length){const refs=el(li,'div',null,'f51-evidence53');el(refs,'small','Покрыто изученными уроками: ');for(const k of related){link(refs,titleOf(k,ctx),path(k),'f51-evidence-link53')}}
+     if(related.length){const refs=el(li,'div',null,'f51-evidence53');el(refs,'small','Покрыто изученными уроками: ');for(const k of related){remember(link(refs,titleOf(k,ctx),path(k),'f51-evidence-link53'),path(k))}}
     }
    });
    covered.hidden=reviewCount===0;coveredLabel.textContent='Уже покрытая теория · '+reviewCount+' (открыть для повторения)';
    if(!visible){const li=el(list,'li',reviewCount?'Новой теории по этому этапу нет. Проверь практику ниже.':'Уроков по этому фильтру нет.');li.className='f51-empty'}
   };
+  coveredLabel.onclick=()=>{if(covered.open)view.covered.delete(stage.id);else view.covered.add(stage.id)};
   paintLessons();
   el(body,'h3','Самостоятельная проверка');note(body,'Попробуй выполнить без подсказок в разрешённой учебной среде. Не отмечаем автоматически и не считаем экзаменом. Если не получается — повтори конкретную тему.');
   const checks=el(body,'ol',null,'f51-checklist');stage.checks.forEach(t=>el(checks,'li',t));
   el(body,'h3','Где потренироваться и что получить');const practices=el(body,'div',null,'f51-practice');
-  for(const p of stage.practice){const a=link(practices,'' ,p.route,'f51-practice-link');el(a,'strong',p.title);el(a,'small',p.result);el(a,'span','→','f51-arrow')}
+  for(const p of stage.practice){const a=remember(link(practices,'' ,p.route,'f51-practice-link'),p.route);el(a,'strong',p.title);el(a,'small',p.result);el(a,'span','→','f51-arrow')}
   const refs=stage.sources.map(id=>sourceMap.get(id)?.title).filter(Boolean);if(refs.length)note(body,'Основание этапа: '+refs.join('; ')+'.');
-  return {d,paintLessons}
+  return {d,summary,paintLessons,stage:stage.id}
  }
  function roleView(root,bank,selected,model,ctx){
-  const role=bank.roles[selected],summary=roleStatus(role,model);
-  const c=card(root,'Сначала рабочий минимум');note(c,'Пройди минимум по порядку: покрытая теория отдельно, новые знания в основном списке. Практику по роли не пропускай. Если связанный урок не проходил напрямую, проверь критерии и незнакомые понятия; перекрёстное покрытие не делает его пройденным.');
-  const grid=el(c,'div',null,'f51-tiergrid');
+  const role=bank.roles[selected],summary=roleStatus(role,model),view=viewFor(selected);
+  const c=card(root,role.title+' · рабочий минимум');note(c,'Пройди минимум по порядку: покрытая теория отдельно, новые знания в основном списке. Практику по роли не пропускай. Если связанный урок не проходил напрямую, проверь критерии и незнакомые понятия; перекрёстное покрытие не делает его пройденным.');
+  const summaryDetails=el(c,'details',null,'f54-tier-details');el(summaryDetails,'summary','Все уровни и покрытие');
+  counts(c,summary.must);const grid=el(summaryDetails,'div',null,'f51-tiergrid');
   for(const k of tiers){const a=el(grid,'section',null,'f51-tiercard');pill(a,tierLabels[k],k);el(a,'strong',summary[k].total+' уроков');el(a,'small',k==='must'?'Начальный рабочий фундамент':k==='advanced'?'После базовой практики':'По цели, вакансии или ВКР');counts(a,summary[k])}
   const section=card(root,'Маршрут по этапам'),controls=row(section,'f51-controls');
   const select=(title,opts)=>{const l=el(controls,'label',title),s=el(l,'select');for(const [id,t] of opts){const o=el(s,'option',t);o.value=id}s.value=opts[0][0];return s};
   const tier=select('Уровень',[['must',tierLabels.must],['advanced',tierLabels.advanced],['nice',tierLabels.nice],['all','Все этапы']]);
   const filter=select('Уроки',[['all','Основное и покрытое отдельно'],['open','Не завершённые напрямую'],['gap','С пробелами по карте']]);
+  tier.value=view.tier;filter.value=view.filter;
   const label=el(section,'p',null,'f51-live');label.setAttribute('role','status');
   const stages=el(section,'div',null,'f51-stages'),sourcesMap=new Map(bank.sources.map(s=>[s.id,s]));let activeViews=[];
   function paint(){
    stages.replaceChildren();activeViews=[];
-   const selectedStages=role.stages.filter(s=>tier.value==='all'||tier.value===s.tier),first=selectedStages.find(s=>stageStatus(s,model).direct<s.lessons.length)||selectedStages[0];
+   const selectedStages=role.stages.filter(s=>tier.value==='all'||tier.value===s.tier),first=selectedStages.find(s=>{const stat=stageStatus(s,model);return stat.partial+stat.remaining+stat.unknown>0})||selectedStages[0];
+   if(view.opened===null)view.opened=new Set(first?[first.id]:[]);
    label.textContent='Этапов: '+selectedStages.length+' · '+selectedStages.reduce((n,s)=>n+s.lessons.length,0)+' связанных уроков';
-   for(const s of selectedStages)activeViews.push(stageView(stages,s,role.stages.indexOf(s),model,ctx,role,filter,sourcesMap,s===first));
+   for(const s of selectedStages){const open=view.opened===null?s===first:view.opened.has(s.id);activeViews.push(stageView(stages,s,role.stages.indexOf(s),model,ctx,role,selected,filter,sourcesMap,open,view))}
   }
-  tier.onchange=paint;filter.onchange=()=>activeViews.forEach(v=>v.paintLessons());paint()
+  tier.onchange=()=>{view.tier=tier.value;view.opened=null;view.stage=null;paint()};filter.onchange=()=>{view.filter=filter.value;activeViews.forEach(v=>v.paintLessons())};paint();
+  if(origin?.visited&&origin.role===selected){const target=activeViews.find(x=>x.stage===origin.stage);origin=null;if(target){target.d.open=true;window.requestAnimationFrame?.(()=>{if(target.d.isConnected&&(location.hash==='#foundation51/'+selected||selected==='sa'&&location.hash==='#foundation51/sysadmin')){target.summary.focus?.({preventScroll:true});target.d.scrollIntoView?.({block:'start'})}})}}
  }
  function render(ctx,id=''){
   const {A}=ctx;A.replaceChildren();const root=el(A,'div',null,'foundation51'),head=el(root,'header',null,'f51-hero');el(head,'small','KERNVIK · РАБОЧАЯ БАЗА','f51-kicker');el(head,'h1','Рабочая база без воды');el(head,'p','Учись от рабочих действий к пониманию: что нужно знать, что уметь проверить самостоятельно и какой учебный результат показать.');
@@ -147,11 +157,18 @@ window.KVFoundation51=(()=>{
   const bank=media.foundation51;
   if(!valid(bank)){const f=card(root,'Маршрут пока не сохранён');note(f,'Обнови защищённую учебную копию с интернетом. Старые разделы, данные пользователя и скачанные материалы останутся доступны.');link(f,'Проверить офлайн-копию','ready','btn primary');link(f,'Готовность к профессии','readiness50');return}
   const model=getModel(ctx);if(!model)note(root,'Граф освоения в этой копии недоступен. Все шаги маршрута всё равно можно читать, отмечать уроки здесь не нужно.');
-  overview(root,bank,model,selected);
   if(selected)roleView(root,bank,selected,model,ctx);
-  else {const c=card(root,'Выбери рабочий трек');note(c,'Внутри трека — последовательность занятий, отдельная самопроверка и переходы к учебным стендам. Дополнительные темы оставлены на потом, чтобы не перегружать начало.');const a=row(c);link(a,'SOC L1','foundation51/soc','btn primary');link(a,'Junior SysAdmin','foundation51/sa')}
+  else {overview(root,bank,model,selected);const c=card(root,'Выбери рабочий трек');note(c,'Внутри трека — последовательность занятий, отдельная самопроверка и переходы к учебным стендам. Дополнительные темы оставлены на потом, чтобы не перегружать начало.');const a=row(c);link(a,'SOC L1','foundation51/soc','btn primary');link(a,'Junior SysAdmin','foundation51/sa')}
   const extras=card(root,'Другие задачи подготовки');note(extras,'Английский нужен для понимания рабочих событий, заявок и документации. Магистратура и ВКР остаются отдельными академическими целями, не условием начала этого маршрута.');const a=row(extras);link(a,'Английский · практика','campus/en');link(a,'Подготовка к магистратуре','dstu');link(a,'Граф знаний','knowledge49');link(a,'Готовность к профессии','readiness50'+(selected?'/'+selected:''));
   sources(root,bank)
  }
- return {valid,init(m){media=m||{}},render,stageStatus,roleStatus,lessonVisible}
+ function decorate(ctx){
+  const route=String(location.hash||'').replace(/^#/,'');
+  if(!origin)return;
+  if(route!==origin.path){origin=null;return}
+  if(ctx.A.querySelector?.('.f54-return'))return;origin.visited=true;
+  const bar=document.createElement('nav');bar.className='f54-return';bar.setAttribute('aria-label','Возврат к учебному маршруту');
+  link(bar,'← Вернуться к этапу: '+origin.title,'foundation51/'+origin.role,'btn');ctx.A.prepend(bar)
+ }
+ return {valid,init(m){media=m||{};views.clear();origin=null},render,decorate,stageStatus,roleStatus,lessonVisible}
 })();

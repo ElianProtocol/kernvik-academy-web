@@ -24,18 +24,14 @@ async function video(progress){
   let done=0,passed=0;
   for(const ticket of tickets){
    try{
-    const part=await get('play/'+ticket,{Range:'bytes=0-31'});
-    if(part.status===206){if((await part.arrayBuffer()).byteLength)passed++}
-    else await part.body?.cancel();
+    if(await window.KVOffline54?.prefix(fetch.bind(window),ticket))passed++;
    }catch{}
    progress(++done,tickets.length);
    if(done>=3&&!passed)break;
   }
   return 'Читается начало — '+passed+' из '+tickets.length+'. Проверено — '+done+'. Полное воспроизведение проверь в плеере.';
  }
- const stream=await get('play/'+tickets[0],{Range:'bytes=0-31'});
- if(stream.status!==206){await stream.body?.cancel();throw Error()}
- if(!(await stream.arrayBuffer()).byteLength)throw Error();
+ if(!await window.KVOffline54?.prefix(fetch.bind(window),tickets[0]))throw Error();
  return tickets.length;
 }
 function readinessLabel({shellOk,progressOk,copyOpened,copyFound,coursesComplete,videoOk,updateAvailable}){
@@ -46,7 +42,7 @@ function readinessLabel({shellOk,progressOk,copyOpened,copyFound,coursesComplete
  return videoOk?'Учебные проверки пройдены · проверен пример видео':'Уроки готовы · проверь локальные видео отдельно';
 }
 const offlineNotesComplete=count=>count===186;
-function ready(A,backup){
+function ready(A,backup,{C}={}){
  A.innerHTML=`<section class="card"><div class="eyebrow">Академия · Хранилище</div>
  <h1>Без интернета</h1><h2 role="status">Проверяем…</h2>
  <div id="kv-results"></div>
@@ -186,16 +182,29 @@ function ready(A,backup){
     row('Дополнительные карточки',complete,complete?'266 шт.':'Обнови копию.');
    }
   }catch{row('Уроки',false,'Копия не открылась. Проверь пароль или обнови копию.')}
-  try{
-   const v=await video();
-   row('Видео',typeof v==='number',typeof v==='number'?'Файлов найдено — '+v+'. Проверено чтение начала одного ролика.':v,true);
-  }catch{row('Видео',false,'Запусти Termux и проверь подключение в «Видео → Офлайн».',true)}
+  if(password){
+   try{
+    const v=await video();
+    row('Видео',typeof v==='number',typeof v==='number'?'Файлов найдено — '+v+'. Проверено чтение начала одного ролика.':v,true);
+   }catch{row('Видео',false,'Запусти Termux и проверь подключение в «Видео → Офлайн».',true)}
+  }else row('Видео',false,'Проверь выбранные ролики в «Подготовить смену» или отдельно кнопку Termux.',true);
   if(run===checkRun){
    status.textContent=readinessLabel({shellOk,progressOk,copyOpened,copyFound,coursesComplete:ok,videoOk:extra,updateAvailable});
    form.querySelector('button').disabled=false;
   }
  }
  form.onsubmit=e=>{e.preventDefault();const pw=field.value;field.value='';check(pw)};
+ if(window.KVOffline54){
+  const lessons=[];
+  for(const l of C?.lessons||[])if(Number.isInteger(l.id)&&typeof l.title==='string')lessons.push({id:'lesson/'+l.id,title:'ИБ · '+l.title});
+  for(const [i,l] of (course30?.lessons||sysCourse?.lessons||[]).entries())if(typeof l.title==='string')lessons.push({id:'sysadmin/lesson-'+i,title:'Сисадминство · '+l.title});
+  for(const [i,l] of (Array.isArray(books30)?books30:[]).entries())if(typeof l.title==='string')lessons.push({id:'dstu/read/'+i+'/0',title:'ДГТУ · '+l.title});
+  for(const [i,l] of (beginner?.lessons||[]).entries())if(typeof l.title==='string')lessons.push({id:'english/day'+i,title:'Английский A0 · '+l.title});
+  for(const [i,l] of (englishData||[]).entries())if(typeof l.intro?.[0]==='string')lessons.push({id:'english/it'+i,title:'Английский IT · '+l.intro[0]});
+  for(const [i,l] of (englishLab?.topics||[]).entries())if(typeof l?.[0]==='string')lessons.push({id:'english/terms'+i,title:'Термины · '+l[0]});
+  const shift=el(A,'section');
+  window.KVOffline54.render(shift,{owner,lessons,catalog:window.KVIntegrated?.offlineCatalog54?.()||[],checkCopy:pw=>KVCheckCopy(pw),checkShell:()=>shell(),manual:ids=>document.querySelector('#kv-integrated-library iframe')?.contentWindow?.KVOffline54Library?.manualPrefix(ids)||Promise.resolve({})});
+ }
  check('');
 }
 let cases=[],terms=[],owner,englishData,englishLab,beginner,englishReading53=false;
@@ -801,7 +810,7 @@ function valid23(s){
  return Array.isArray(s)&&s.length===5&&s.every((x,i)=>Array.isArray(x)&&x.length===4&&x.slice(0,2).every(t=>typeof t==='string')&&x.slice(2).every(a=>Array.isArray(a)&&a.length===(i<2?6:3)&&a.every(t=>typeof t==='string'&&t)));
 }
 function studio(A,S,save,route){
- A.innerHTML='<section class="studio23 card"><div class="eyebrow">KERNVIK 3.0 · Практикум</div></section>';
+ A.innerHTML='<section class="studio23 card"><div class="eyebrow"></div></section>';A.querySelector('.eyebrow').textContent='KERNVIK '+(window.KVRelease?.version||'')+' · Практикум';
  const box=A.firstChild,id=Number(route),scores=S.meta.studio23||{};
  const add=(t,s,where=box)=>el(where,t,s);
  function link(h,t,where=box){const a=add('a',t,where);a.href='#'+h;a.className='btn';return a}
@@ -1048,7 +1057,7 @@ function sysStats30(S){
  return {ready:true,total:130,modules:12,expanded:true,order,marks,keys,complete,review,done:order.filter(complete).length,next:order.find(i=>!complete(i))??order[0],labs:course30.labs.filter((l,i)=>l.steps.every((_,j)=>S.meta?.sysLab30?.[i]?.[j]===true)).length};
 }
 function sysadmin30(A,S,save,id){
- if(!course30){sysadmin(A,S,save,id);if(sysCourse){const a=el(A,'p','Для Academy 3.0 обнови зашифрованную офлайн-копию при подключении к сети. Старые уроки доступны.');a.className='card';linkLegacy(a)}return}
+ if(!course30){sysadmin(A,S,save,id);if(sysCourse){const a=el(A,'p','Для курса сисадминства (редакция 3.0) обнови зашифрованную офлайн-копию при подключении к сети. Старые уроки доступны.');a.className='card';linkLegacy(a)}return}
  if(/^module-\d+$/.test(id||'')){sysadmin(A,S,save,id);return}
  const {modules,lessons,labs}=course30,stats=sysStats30(S);A.replaceChildren();const root=el(A,'div');root.className='sa-page sa30';
  function link(host,label,path,primary=false){const a=el(host,'a',label);a.href='#'+path;a.className='btn'+(primary?' primary':'');return a}
@@ -1147,7 +1156,7 @@ function companyRender(A,S,save,id){
  A.replaceChildren();const root=el(A,'div');root.className='sa-page company31';
  function section(title){const c=el(root,'section');c.className='card sa-section';if(title)el(c,'h2',title);return c}
  function link(host,label,path,primary=false){const a=el(host,'a',label);a.href='#'+path;a.className='btn'+(primary?' primary':'');return a}
- const c=company31,h=section();el(h,'div','KERNVIK LAB · 3.1').className='eyebrow';
+ const c=company31,h=section();el(h,'div','KERNVIK LAB · '+(window.KVRelease?.version||'')).className='eyebrow';
  el(h,'h1','Виртуальная IT-компания');el(h,'p','Учебная инфраструктура: работа с обращениями, устранение сбоев и реагирование на сигналы ИБ. Все сотрудники и события вымышлены. Решения не выполняют команды на настоящих системах.').className='muted';
  if(!c){el(h,'p','Новые сценарии появятся после обновления зашифрованной офлайн-копии. Старые материалы и прогресс доступны.');link(h,'Обновить копию','ready',true);return}
  const stats=companyStats(S),nav=el(h,'div');nav.className='actions company-nav';

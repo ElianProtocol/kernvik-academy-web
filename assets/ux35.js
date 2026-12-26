@@ -8,7 +8,9 @@ const el=(host,tag,label,cls)=>{const n=document.createElement(tag);if(label!=nu
 const link=(host,label,route,primary=false)=>{const n=el(host,'a',label,'btn'+(primary?' primary':''));n.href='#'+route;return n};
 const button=(host,label,fn)=>{const n=el(host,'button',label,'ghost');n.type='button';n.onclick=fn;return n};
 const allowedRoute=r=>/^(lesson\/\d+|lab\/\d+|sysadmin\/(?:lesson|lab)-\d+|study\/(?:read|case)-\d+|campus\/(?:en|lab)-\d+|english\/[\w-]+|homelab\/[\w-]+|cdc\/[\w-]+|dstu\/read\/[\w/-]+|(?:foundation51|socskills51|readiness50|repeat50|interview50|portfolio50|workshift50)(?:\/[\w-]{1,80})?)$/.test(r);
-const recordRoute=r=>{if(allowedRoute(r)&&read().last!==r)set({last:r})};
+// The last *opened learning activity* survives browsing overview/role pages.
+const actionableRoute=r=>allowedRoute(r)&&(/^(?:lesson\/\d+|lab\/\d+|sysadmin\/(?:lesson|lab)-\d+|study\/(?:read|case)-\d+|campus\/(?:en|lab)-\d+|english\/(?:day|it|terms)\d+|homelab\/lab-\d+|cdc\/(?:case|shift)-\d+|dstu\/read\/\d+(?:\/(?:\d+|all))?|interview50\/(?:soc|sa)-\d+|portfolio50\/pf50-\d+|workshift50\/(?:shift|case)-[\w-]{1,70}|socskills51\/[a-z][\w-]*-\d+)$/).test(r);
+const recordRoute=r=>{if(actionableRoute(r)&&read().last!==r)set({last:r})};
 function metrics(S,C,lessonDone,labDone,labOf){
  const calendar=Object.values(S.calendar?.entries||{}),mins=calendar.reduce((n,x)=>n+Math.max(0,Number(x?.minutes)||0),0);
  const theory=C.lessons.filter(lessonDone).length;
@@ -71,7 +73,7 @@ function home(ctx){
  const hero=el(panel,'div',null,'kv35-hero');const left=el(hero,'div');
  const last=read().last;
  const next=C.lessons.find(l=>l.id===S.last&&!lessonDone(l))||nextLesson();
- const resume=allowedRoute(last||'')&&(!last.startsWith('sysadmin/')||m.sys.ready);
+ const resume=actionableRoute(last||'')&&(!last.startsWith('sysadmin/')||m.sys.ready);
  const path=resume?last:next?.id!=null?'lesson/'+next.id:'ib';
  const [track,unit='']=path.split('/');
  const course={ib:'Информационная безопасность',lesson:'Информационная безопасность',lab:'Практика ИБ',sysadmin:'Системное администрирование',english:'Английский',homelab:'Homelab',cdc:'Cyber Defense Center',dstu:'Магистратура ДГТУ',study:'IT-фундамент',campus:'Учебный кампус',foundation51:'Рабочая база без воды',socskills51:'Практикум SOC L1',readiness50:'Готовность к профессии',repeat50:'Адаптивное повторение',interview50:'Собеседования',portfolio50:'Учебное портфолио',workshift50:'Учебная рабочая смена'}[track];
@@ -93,7 +95,7 @@ function home(ctx){
   if(total){const bar=el(a,'progress');bar.max=total;bar.value=done;bar.setAttribute('aria-label',name)}
  }
  const row=el(panel,'div',null,'kv35-shortcuts');
- for(const [title,sub,path] of [['Рабочая база без воды','Обязательные навыки по порядку','foundation51'],['Готовность к профессии','SOC L1 и Junior SysAdmin','readiness50'],['Адаптивное повторение','Персональный план на сегодня','repeat50'],['Моя база знаний','Закладки и конспекты','knowledge'],['Граф знаний','Пробелы и общий зачёт','knowledge49']]){
+ for(const [title,sub,path] of [['Рабочая база без воды','Обязательные навыки по порядку','foundation51'],['Готовность к профессии','SOC L1 и Junior SysAdmin','readiness50'],['Адаптивное повторение','Карточки и история повторений','repeat50'],['Моя база знаний','Закладки и конспекты','knowledge'],['Граф знаний','Пробелы и общий зачёт','knowledge49']]){
   const a=el(row,'a',null,'kv35-shortcut');a.href='#'+path;el(a,'strong',title);el(a,'small',sub);
  }
  header.replaceWith(panel);KV36.home(root,S,panel,row);KV37.home(root,S);
@@ -101,7 +103,7 @@ function home(ctx){
  if(tracks){el(panel,'h2','Направления','kv35-section');tracks.after(row)}
 }
 // Assemble the existing home modules only after the other decorators have run.
-function refineHome(A){
+function refineHome(A,ctx){
  const root=A.querySelector('.academy-home');if(!root||root.dataset.layout48)return;root.dataset.layout48='1';
  const dashboard=root.querySelector('.kv35-dashboard'),tracks=root.querySelector('.academy-tracks'),metrics=dashboard?.querySelector('.kv35-metrics'),shortcuts=root.querySelector('.kv35-shortcuts'),pins=root.querySelector('.short39'),widget=root.querySelector('.widget37'),shared=root.querySelector('.academy-shared'),edit=root.querySelector('.edit39');
  const heading=dashboard?.querySelector('.kv35-section')||document.createElement('h2');heading.className='kv-home-heading';heading.textContent='Курсы и направления';
@@ -111,7 +113,7 @@ function refineHome(A){
  }
  if(metrics){if(metrics.hidden)metrics.remove();else block('Твой прогресс',metrics,'kv35-dashboard kv-home-progress')}
  if(shared?.hidden&&shortcuts?.hidden){if(pins)pins.hidden=true}
- block('Закреплённое',pins,'kv-home-pins');block('Быстрые действия',shortcuts);block('Практика сегодня',widget);
+ block('Закреплённое',pins,'kv-home-pins');block('Быстрые действия',shortcuts);block('Стажировка и инфраструктура',widget);
  if(shared){
   const grid=shared.querySelector('.academy-quick');if(grid){
    const links=[...grid.querySelectorAll('a[href]')],used=new Set();
@@ -129,12 +131,14 @@ function refineHome(A){
  const actions=dashboard?.querySelector('.kv35-actions');if(actions){
   [...actions.querySelectorAll('a')].forEach(a=>{
    const route=a.hash.slice(1);
-   if(route==='study'){a.classList.add('primary');return}
+   if(actionableRoute(route)){a.classList.add('primary');return}
    a.classList.remove('primary');
+   if(route==='study')return;
    if((route==='shift'&&widget&&!widget.hidden)||(route==='hub'&&shortcuts&&!shortcuts.hidden))a.remove()
   })
  }
  root.querySelectorAll('.kv35-metric,.kv35-shortcut,.pin39,.academy-quick a,.widget37 a').forEach(a=>window.KVIntegrated?.decorateRouteIcon(a,a.hash));
+ const today=window.KVToday54?.render?.(ctx,root);if(today&&dashboard)dashboard.after(today)
 }
 async function diagnostics(host){
  const result=host.querySelector('[data-kv35-status]');result.textContent='Проверяем…';
@@ -262,7 +266,8 @@ function settings53(ctx){
 }
 
 function afterRender(ctx,route){
- try{KV36.theme(ctx.S);KV37.decorate(ctx.A,ctx.S,route);toolbar();recordRoute(location.hash.slice(1));if(route==='home')home(ctx);if(route==='ready')storage(ctx);KV38.decorate(ctx,route);KV39.decorate(ctx,route);KV44.decorate(ctx,route);if(route==='settings')settings53(ctx);if(route==='home')refineHome(ctx.A);window.KVIntegrated?.updateBreadcrumb()}catch(e){console.warn('Academy 3.5 UI:',e)}
+ try{KV36.theme(ctx.S);KV37.decorate(ctx.A,ctx.S,route);toolbar();recordRoute(location.hash.slice(1));if(route==='home')home(ctx);if(route==='ready')storage(ctx);KV38.decorate(ctx,route);KV39.decorate(ctx,route);KV44.decorate(ctx,route);if(route==='settings')settings53(ctx);if(route==='home')refineHome(ctx.A,ctx);window.KVIntegrated?.updateBreadcrumb()}catch(e){console.warn('Academy 3.5 UI:',e)}
+ try{window.KVMastery54?.decorate?.(ctx,route)}catch(e){console.warn('Academy mastery UI:',e)}
 }
-window.KVUX35={afterRender,allowedRoute};
+window.KVUX35={afterRender,allowedRoute,actionableRoute};
 })();
