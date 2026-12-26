@@ -112,3 +112,7 @@ body.kv-show-local :is(#recentPanel){display:none!important}
 .kv-local-bar button:disabled{opacity:.45;cursor:default}
 .kv-tools input[type=search]{flex:1 1 100%;margin:4px 0}
 @media(min-width:821px){.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}.tabs .tab{justify-content:center;white-space:normal;min-height:44px;padding:8px 6px}}
+
+/* Keep video IDs and DOM nodes intact while skipping off-screen layout and paint. */
+@supports (content-visibility:auto){.entry:not([hidden]){content-visibility:auto;contain-intrinsic-size:auto 180px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}

@@ -9,8 +9,32 @@ async function intact(r,i){
 }
 const URLS=FILES.map(path=>new URL(path,ROOT).href);
 const KNOWN=new Set(URLS);
-self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(URLS.map(url=>new Request(url,{cache:'no-store'})));if(!(await Promise.all(URLS.map(async(url,i)=>intact(await cache.match(url),i)))).every(Boolean))throw Error('Incomplete shell');await self.skipWaiting()} )()));
-self.addEventListener('activate',event=>event.waitUntil((async()=>{await Promise.all((await caches.keys()).filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim()})()));
+// Update the public shell atomically. Reuse unchanged, hash-verified assets from the prior shell.
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+ const cache=await caches.open(CACHE);
+ const old=(await caches.keys()).filter(k=>k.startsWith(PREFIX)&&k!==CACHE).reverse();
+ try{
+  for(let offset=0;offset<URLS.length;offset+=4){
+   await Promise.all(URLS.slice(offset,offset+4).map(async(url,j)=>{
+    const i=offset+j;
+    for(const name of old){
+     const prior=await (await caches.open(name)).match(url);
+     if(prior&&await intact(prior.clone(),i)){await cache.put(url,prior);return}
+    }
+    const fresh=await fetch(url,{cache:'no-store',redirect:'error'});
+    if(!await intact(fresh.clone(),i))throw Error('Incomplete shell: '+url);
+    await cache.put(url,fresh);
+   }));
+  }
+  await self.skipWaiting();
+ }catch(e){await caches.delete(CACHE);throw e}
+})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ const previous=(await caches.keys()).filter(k=>k.startsWith(PREFIX)&&k!==CACHE);
+ // Retain one prior shell for recovery; never touch user material/video caches.
+ await Promise.all(previous.slice(0,-1).map(k=>caches.delete(k)));
+ await self.clients.claim()
+})()));
 self.addEventListener('message',event=>{if(event.data?.type==='ACTIVATE')event.waitUntil(self.skipWaiting())});
 self.addEventListener('fetch',event=>{const req=event.request;if(req.method!=='GET')return;const url=new URL(req.url);if(url.origin!==ROOT.origin||!url.pathname.startsWith(ROOT.pathname))return;
 let key=url.href;

@@ -23,9 +23,18 @@ const locked=(name,fn)=>navigator.locks?.request?navigator.locks.request(name,fn
 function saveSession(raw){if(!raw?.access_token||!raw?.refresh_token||!raw?.user?.id)throw Error('Некорректная сессия');const ss={access_token:raw.access_token,refresh_token:raw.refresh_token,expires_at:(raw.expires_at||Math.floor(Date.now()/1000)+(raw.expires_in||3600)),user:{id:raw.user.id,email:raw.user.email||''}};store(SESSION,ss);return ss}
 async function token(){return locked('kv-auth-refresh',async()=>{const ss=session();if(!ss)throw Error('Нет входа');if(ss.expires_at>Date.now()/1000+60)return ss;try{const next=await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:ss.refresh_token}});if(!sameUser(ss.user.id))throw Error('Сессия изменена');return saveSession({...next,user:next.user||ss.user});}catch(e){if(e.status===400||e.status===401){const cur=session();if(cur?.refresh_token!==ss.refresh_token&&cur?.user?.id===ss.user.id)return cur;if(sameUser(ss.user.id)){localStorage.removeItem(SESSION);conflict=null;if(window.KVProtected){window.KVPrivateCache?.clear().catch(()=>{}).finally(()=>window.KVPrivateReload?window.KVPrivateReload():location.reload());}}throw Error('Сессия истекла — войди снова');}throw e}})}
 function filters(id){return '/rest/v1/learning_progress?user_id=eq.'+encodeURIComponent(id)+'&section=eq.'+A.section}
-async function cloudRead(ss){let rows=await request(filters(ss.user.id)+'&select=payload,revision,updated_at',{token:ss.access_token});if(!Array.isArray(rows)||rows.length>1)throw Error('Некорректный ответ базы');return rows[0]||null}
+async function cloudRead(ss,hint){
+ // A revision and server timestamp uniquely identify the last acknowledged row.
+ // Do not download the full payload when the server confirms the same version.
+ if(hint?.updated_at&&Number.isInteger(hint.revision)&&hint.payload){
+  const summary=await request(filters(ss.user.id)+'&select=revision,updated_at',{token:ss.access_token});
+  if(!Array.isArray(summary)||summary.length>1)throw Error('Некорректный ответ базы');
+  if(!summary.length)return null;
+  if(summary[0].revision===hint.revision&&summary[0].updated_at===hint.updated_at)return {revision:hint.revision,updated_at:hint.updated_at,payload:hint.payload}
+ }
+ let rows=await request(filters(ss.user.id)+'&select=payload,revision,updated_at',{token:ss.access_token});if(!Array.isArray(rows)||rows.length>1)throw Error('Некорректный ответ базы');return rows[0]||null}
 async function cloudWrite(ss,row,payload){const opts={token:ss.access_token,prefer:'return=representation'};const path=filters(ss.user.id);let result;try{result=row?await request(path+'&revision=eq.'+row.revision+'&select=payload,revision,updated_at',{...opts,method:'PATCH',body:{payload}}):await request('/rest/v1/learning_progress?select=payload,revision,updated_at',{...opts,method:'POST',body:{user_id:ss.user.id,section:A.section,payload}})}catch(e){if(e.status===409)return null;throw e}return Array.isArray(result)&&result.length===1?result[0]:null}
-function baseSave(id,row){store(metaKey(id),{revision:row.revision,payload:row.payload});store(ownerKey,id)}
+function baseSave(id,row){store(metaKey(id),{revision:row.revision,payload:row.payload,updated_at:row.updated_at});store(ownerKey,id)}
 function askConflict(id,row,why){conflict={id,row,why};$('.kv-conflict-text').textContent=why;status('Нужно выбрать версию');}
 function canApply(){
  const el=document.activeElement;
@@ -34,12 +43,12 @@ function canApply(){
 function apply(payload){A.apply(payload);}
 async function cycle(){if(busy||conflict||!session())return;
  if(A.writable?.()===false){status('Запись на устройство не удалась. Синхронизация приостановлена.',true);return}
- lastCheck=Date.now();deferred=false;if(!navigator.onLine){status('Офлайн · изменения сохранены локально');return}busy=true;status('Синхронизация…');try{await locked('kv-sync-'+A.section,async()=>{const ss=await token(),id=ss.user.id;const owned=read(ownerKey);if(owned&&owned!==id){status('На устройстве прогресс другого аккаунта. Войди в него или экспортируй данные.',true);return}let row=await cloudRead(ss);if(!sameUser(id)||A.writable?.()===false)return;let cur=clone(local()),base=read(metaKey(id));
+ lastCheck=Date.now();deferred=false;if(!navigator.onLine){status('Офлайн · изменения сохранены локально');return}busy=true;status('Синхронизация…');try{await locked('kv-sync-'+A.section,async()=>{const ss=await token(),id=ss.user.id;const owned=read(ownerKey);if(owned&&owned!==id){status('На устройстве прогресс другого аккаунта. Войди в него или экспортируй данные.',true);return}let row=await cloudRead(ss,read(metaKey(id)));if(!sameUser(id)||A.writable?.()===false)return;let cur=clone(local()),base=read(metaKey(id));
 if(!row){if(base){askConflict(id,null,'Облачная запись отсутствует. Сохрани локальный прогресс или начни заново.');return}const result=await cloudWrite(ss,null,cur);if(!result){pending=true;return}if(sameUser(id)){baseSave(id,result);status('Синхронизировано');}return}
 if(!base){if(equal(cur,row.payload)){baseSave(id,row);status('Синхронизировано');return}if(A.isDefault(cur)){if(!canApply()){deferred=true;status('Обновление после завершения ввода');return}apply(row.payload);baseSave(id,row);status('Загружено из облака');return}askConflict(id,row,'Есть прежний локальный прогресс и облачная версия. Выбери, какую сохранить.');return}
 let target=cur;if(base.revision!==row.revision){const m=merge(base.payload,cur,row.payload);if(m.conflicts.length){askConflict(id,row,'Одновременно изменены данные: '+[...new Set(m.conflicts.slice(0,5).map(k=>k.startsWith('meta.library25.')?'одна и та же запись в личной базе':k))].join(', ')+'.');return}target=m.value;}
 if(!equal(cur,target)&&!canApply()){deferred=true;status('Обновление после завершения ввода');return}
-if(equal(target,row.payload)){if(!equal(cur,target))apply(target);if(base.revision!==row.revision||!owned)baseSave(id,row);status('Синхронизировано');return}
+if(equal(target,row.payload)){if(!equal(cur,target))apply(target);if(base.revision!==row.revision||!owned||base.updated_at!==row.updated_at)baseSave(id,row);status('Синхронизировано');return}
 const result=await cloudWrite(ss,row,target);if(!result){pending=true;return}if(!sameUser(id))return;
 // Preserve edits made during the asynchronous request; rebase them onto the uploaded version.
 const latest=clone(local());if(!equal(latest,cur)){const m=merge(cur,latest,target);if(m.conflicts.length){baseSave(id,result);askConflict(id,result,'Новые изменения появились во время отправки.');return}if(!equal(latest,m.value)){if(!canApply()){baseSave(id,result);askConflict(id,result,'Обновление совпало с редактированием.');return}apply(m.value)}pending=true;}else if(!equal(cur,target)){
