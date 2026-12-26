@@ -139,3 +139,17 @@ body:has(.pro39) .kv-status[data-mode=offline][hidden]{display:none}
 .guide45 .foundation45 details+details{margin-top:8px}
 .guide45 .foundation45 details{overflow-wrap:anywhere}
 .kv-academy-shell :is(a,button,input,textarea,select,summary):focus-visible{outline:2px solid var(--accent,#75ebd3);outline-offset:3px}
+/* One-question active recall hides the lesson body rather than showing its answers. */
+.guide45 .recall47-start{min-height:44px;margin:0 0 12px;padding:10px 16px}
+.guide45 .recall47-start[hidden]{display:none}
+.guide45.practice-mode47>:not(.guide45-heading,.tabs45,.body45){display:none}
+.guide45 .recall47{padding:clamp(12px,3cqw,20px);background:var(--guide-surface);border:1px solid var(--border);border-radius:16px}
+.guide45 .recall47-status{font-weight:750;color:var(--guide-ink)}
+.guide45 .recall47 label{display:block;color:var(--guide-ink);font-weight:650}
+.guide45 .recall47 textarea{display:block;box-sizing:border-box;width:100%;max-width:100%;min-height:112px;margin:8px 0;padding:12px;resize:vertical;font:inherit;color:var(--guide-ink);background:var(--panel);border:1px solid var(--border);border-radius:10px}
+.guide45 .recall47-model{margin-top:16px;padding:14px;background:var(--panel);border:1px solid var(--border);border-inline-start:3px solid var(--guide-accent);border-radius:12px;overflow-wrap:anywhere}
+.guide45 .recall47-model h4{margin:0 0 8px}
+.guide45 .recall47-model p{margin:0 0 12px}
+.guide45 .recall47-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.guide45 .recall47 :is(button){min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;padding:10px 14px}
+@media(max-width:480px){.guide45 .recall47-actions>*{flex:1 1 100%}}

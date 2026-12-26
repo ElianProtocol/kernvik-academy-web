@@ -1,13 +1,13 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 class FakeElement{
- constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.attributes={};this.textContent='';this.className='';this.dataset={};this.isConnected=true}
+ constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.attributes={};this.textContent='';this.className='';this.classList={toggle:(name,on)=>{const a=new Set(this.className.split(' ').filter(Boolean));if(on)a.add(name);else a.delete(name);this.className=[...a].join(' ')}};this.dataset={};this.isConnected=true}
  append(child){child.parent=this;this.children.push(child);return child}
  prepend(child){child.parent=this;this.children.unshift(child)}
  after(child){const p=this.parent;child.parent=p;p.children.splice(p.children.indexOf(this)+1,0,child)}
  querySelector(selector){
   if(selector===':scope > h2,:scope > h1')return this.children.find(x=>['H1','H2'].includes(x.tagName));
-  const find=x=>selector==='#en-body'?x.id==='en-body':selector==='[data-unit^=day]'?x.dataset?.unit?.startsWith('day'):selector==='.guide45'?x.className?.split(' ').includes('guide45'):false;
+  const find=x=>selector==='#en-body'?x.id==='en-body':selector==='[data-unit^=day]'?x.dataset?.unit?.startsWith('day'):selector.startsWith('.')?x.className?.split(' ').includes(selector.slice(1)):false;
   return all(this,find)[0]??null
  }
  replaceChildren(){this.children=[]}
@@ -18,7 +18,7 @@ class FakeElement{
 }
 const make=(tag)=>new FakeElement(tag),window={},location={hash:'#english'},observers=[];
 class Observer{constructor(cb){this.cb=cb;observers.push(this)}observe(n,opts){this.node=n;this.opts=opts}disconnect(){this.node=null}}
-vm.runInNewContext(fs.readFileSync(require.resolve('../assets/guide45.js'),'utf8').replace('return {valid,valid46,validSys46,show,make}','return {valid,valid46,validSys46,show,make,draw,extended}'),{window,location,MutationObserver:Observer,document:{createElement:make},Option:function(text,value){this.textContent=text;this.value=value}});
+vm.runInNewContext(fs.readFileSync(require.resolve('../assets/guide45.js'),'utf8').replace('return {valid,valid46,validSys46,sys46Count,show,make}','return {valid,valid46,validSys46,sys46Count,show,make,draw,extended,corePractice}'),{window,location,MutationObserver:Observer,document:{createElement:make},Option:function(text,value){this.textContent=text;this.value=value}});
 const {draw,extended,show}=window.KV45;
 const all=(n,fn)=>[...(fn(n)?[n]:[]),...(n.children??[]).flatMap(x=>all(x,fn))];
 const attr=(n,k,v)=>all(n,x=>x.attributes?.[k]===v);
@@ -81,4 +81,55 @@ test('in-place legacy English day route refreshes guide without duplicate observ
  root.replaceChildren();delete root.dataset.unit;observers[0].cb();assert.equal(cls(root,'guide45').length,0);
 });
 test('all 38 stable IB IDs are required for new offline section status',()=>{const lesson={foundation:'explanation',flow:[['A','B'],['C','D']],walkthrough:[['1','first'],['2','second']],checkpoint:[['Q','A'],['R','B']],misconception:['mistake','correction']};const lessons=Object.fromEntries(Array.from({length:38},(_,k)=>['i'+(k+1),lesson]));assert.equal(window.KV45.valid46({revision:1,lessons}),true);delete lessons.i38;assert.equal(window.KV45.valid46({revision:1,lessons}),false);assert.equal(window.KV45.valid46(undefined),false)});
-test('sysadmin 4.6 extras use original s IDs and are optional for old course copies',()=>{const lesson={foundation:'explanation',flow:[['A','B'],['C','D']],walkthrough:[['1','first'],['2','second']],checkpoint:[['Q','A'],['R','B']],misconception:['mistake','correction']};const ids=[1,2,3,5,6,7,8,9,10,14,20,21,22,23,26,27,28,32,33,85];const lessons=Object.fromEntries(ids.map(i=>['s'+i,lesson]));assert.equal(window.KV45.validSys46({revision:1,lessons}),true);assert.equal(window.KV45.validSys46(undefined),false);assert.equal(extended({sysadmin46:{revision:1,lessons}},'s',4),null);assert.equal(extended({sysadmin46:{revision:1,lessons}},'s',20).foundation,'explanation');delete lessons.s32;assert.equal(window.KV45.validSys46({revision:1,lessons}),false)});
+test('full sysadmin pack requires 130 stable IDs; earlier 20 remain usable',()=>{const lesson={foundation:'explanation',flow:[['A','B'],['C','D']],walkthrough:[['1','first'],['2','second']],checkpoint:[['Q','A'],['R','B']],misconception:['mistake','correction']};const ids=[1,2,3,5,6,7,8,9,10,14,20,21,22,23,26,27,28,32,33,85];const legacy=Object.fromEntries(ids.map(i=>['s'+i,lesson]));assert.equal(window.KV45.validSys46({revision:1,lessons:legacy}),false);assert.equal(window.KV45.sys46Count({revision:1,lessons:legacy}),20);assert.equal(extended({sysadmin46:{revision:1,lessons:legacy}},'s',20).foundation,'explanation');
+ const lessons=Object.fromEntries(Array.from({length:130},(_,i)=>['s'+i,lesson]));assert.equal(window.KV45.validSys46({revision:1,lessons}),true);delete lessons.s32;assert.equal(window.KV45.validSys46({revision:1,lessons}),false);assert.equal(window.KV45.sys46Count({revision:1,lessons}),129);assert.equal(window.KV45.validSys46(undefined),false)});
+test('practice isolates questions, requires an explicit reveal, keeps drafts per tab, and retries misses',()=>{
+ const host=make('div'),data={...fixture(),topicTasks:[['Task A','Model A','Why A'],['Task B','Model B']],topicChecks:[['Check C','Model C']]};draw(host,data);
+ const root=cls(host,'guide45')[0],panel=attr(host,'role','tabpanel')[0];
+ const button=(label)=>all(panel,n=>n.tagName==='BUTTON'&&n.textContent===label)[0];
+ cls(host,'recall47-start')[0].onclick();
+ assert.ok(root.className.includes('practice-mode47'));
+ assert.ok(all(panel,n=>n.textContent==='Task A').length);
+ assert.equal(all(panel,n=>n.textContent==='Model A').length,0);
+ assert.equal(button('Сравнить с образцом').disabled,true);
+ const answer=all(panel,n=>n.tagName==='TEXTAREA')[0];answer.value='My answer';answer.oninput();
+ assert.equal(button('Сравнить с образцом').disabled,false);
+ attr(host,'role','tab')[0].onclick();
+ attr(host,'role','tab').find(x=>x.textContent.startsWith('Практика по теме')).onclick();
+ assert.equal(all(panel,n=>n.tagName==='TEXTAREA')[0].value,'My answer');
+ button('Сравнить с образцом').onclick();
+ assert.ok(all(panel,n=>n.textContent==='Model A').length);
+ assert.equal(all(panel,n=>n.textContent==='Model B').length,0);
+ button('Нужно повторить').onclick();
+ assert.ok(all(panel,n=>n.textContent==='Task B').length);
+ button('Ответил устно').onclick();button('Понял').onclick();
+ assert.match(attr(panel,'role','status')[0].textContent,/понял 1 из 2, повторить 1/);
+ button('Повторить сложные').onclick();
+ assert.ok(all(panel,n=>n.textContent==='Task A').length);assert.equal(all(panel,n=>n.textContent==='Model A').length,0);
+ attr(host,'role','tab').find(x=>x.textContent.startsWith('Самопроверка темы')).onclick();
+ assert.ok(all(panel,n=>n.textContent==='Check C').length);assert.equal(all(panel,n=>n.textContent==='Model C').length,0);
+});
+test('private IB scenario overlay rejects malformed versions and never leaks other topic IDs',()=>{
+ const {corePractice}=window.KV45,rows=[['Prompt A','Answer A'],['Prompt B','Answer B']];
+ const data={corePractice47:{revision:1,lessons:{i1:rows,i2:[['Other question','Other answer'],['Other task','Other model']]}}};
+ assert.equal(corePractice(data,'i',1),rows);
+ assert.equal(corePractice(data,'s',1).length,0);
+ assert.equal(corePractice({corePractice47:{revision:1,lessons:{i1:[['Prompt']]}}},'i',1).length,0);
+ assert.equal(corePractice({corePractice47:{revision:2,lessons:{i1:rows}}},'i',1).length,0);
+ assert.equal(corePractice({},'i',1).length,0)
+});
+test('added technical topic groups render without a legacy theory45.tech entry',()=>{
+ const topics=Array.from({length:23},(_,t)=>['Topic '+t,Array.from({length:t===22?3:5},(_,g)=>[[['term '+t+'-'+g,'meaning '+t+'-'+g]],'line '+t+'-'+g,'translation '+t+'-'+g])]);
+ const data=window.KV45.make({theory45:{lessons:{},tech:Array(20).fill(['a','b','c','d'])},sysadmin30:{lessons:[]},englishLab:{topics}},null,'t',62,()=>null,()=>[22,2]);
+ assert.ok(data.parts.some(x=>x[0]==='Topic 22'&&x[1].includes('line 22-2')));
+ assert.ok(data.topicTasks.some(x=>x[0].includes('line 22-2')));
+ assert.ok(data.topicChecks.every(x=>x[0].includes('22-')));
+ assert.equal(data.topicTasks.some(x=>x[0].includes('Topic 0')),false)
+});
+test('original technical English lessons receive their own current-topic practice',()=>{
+ const l={intro:['Security English','Rule','Context','Sample'],words:[['term1','meaning1','statement1','translation1'],['term2','meaning2']],quiz:[['Question','Answer','Wrong','Other','Reason']]};
+ const data=window.KV45.make({theory45:{lessons:{}},sysadmin30:{lessons:[]},english:[l]},null,'et',0,null);
+ assert.ok(data.topicTasks.some(x=>x[0].includes('meaning1')));assert.ok(data.topicTasks.some(x=>x[0].includes('statement1')));
+ assert.ok(data.topicChecks.some(x=>x[0].includes('term1')));assert.ok(data.topicChecks.some(x=>x[0]==='Question'));
+ assert.ok(data.cases.some(x=>x[1]==='statement1 — translation1'))
+});
