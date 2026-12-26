@@ -46,7 +46,7 @@ if(location.origin==='https://elianprotocol.github.io' && location.pathname.star
  }
 }
 const status=document.createElement('div');status.className='kv-status';status.setAttribute('role','status');status.hidden=true;const label=document.createElement('span');const button=document.createElement('button');button.textContent='Обновить';button.hidden=true;status.append(label,button);document.body.append(status);
-let reg,timer,checking,lastCheck=0,changed=false;
+let reg,timer,checking,lastCheck=0,changed=false,activating=false,requestedActivation=false;
 const initial=navigator.serviceWorker.controller;
 const watched=new WeakSet();
 function show(message,update=false,timeout=0){
@@ -83,7 +83,18 @@ function check(force=false){
 }
 button.addEventListener('click',()=>{
  if(reg?.waiting&&!changed){
-  reg.waiting.postMessage({type:'ACTIVATE'});
+  if(activating)return;
+  activating=true;requestedActivation=true;button.disabled=true;
+  const done=()=>{activating=false;button.disabled=false};
+  const channel=new MessageChannel(),timeout=setTimeout(()=>{
+   channel.port1.close();done();requestedActivation=false;
+   show('Не удалось обновить. Повтори попытку.',true);
+  },10000);
+  channel.port1.onmessage=e=>{
+   clearTimeout(timeout);channel.port1.close();done();
+   if(e.data?.reason==='other-tabs'){requestedActivation=false;show('Закрой другие вкладки академии и нажми «Обновить».',true);}
+  };
+  reg.waiting.postMessage({type:'ACTIVATE'},[channel.port2]);
   return;
  }
  if(changed)location.reload();
@@ -92,7 +103,12 @@ button.addEventListener('click',()=>{
 let previous=initial;
 navigator.serviceWorker.addEventListener('controllerchange',()=>{
  const next=navigator.serviceWorker.controller;
- if(previous&&next&&previous!==next)changed=true;
+ if(previous&&next&&previous!==next){
+  changed=true;
+  // The user explicitly requested activation in this tab; reload now so its
+  // runtime and lazy-loaded assets are from the same complete release.
+  if(requestedActivation){location.reload();return;}
+ }
  previous=next;
  state();
 });

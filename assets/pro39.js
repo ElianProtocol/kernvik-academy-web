@@ -145,7 +145,7 @@ const routes=[['','Мой профиль'],['jobs','Моя первая рабо
 function render(ctx,id=''){
  const {A,C,S,save,achievementList,exportProgress}=ctx;
  A.replaceChildren();const root=div(A,'pro39'),head=div(root,'header39');
- e(head,'small','KERNVIK    /    4.5','tag39');e(head,'h1','Кабинет специалиста');const nav=row(head);
+ e(head,'small','KERNVIK    /    4.6','tag39');e(head,'h1','Кабинет специалиста');const nav=row(head);
  for(const [k,t] of routes){const a=link(nav,t,'pro'+(k?'/'+k:''),k===id);if(k===id)a.setAttribute('aria-current','page')}
  const m=S.meta||{},stats=measure(S),again=()=>render(ctx,id);
  if(id==='jobs'){

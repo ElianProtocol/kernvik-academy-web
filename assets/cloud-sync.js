@@ -21,7 +21,43 @@ function sameUser(id){return session()?.user?.id===id;}
 async function request(path,{method='GET',body,token,prefer}={}){const headers={apikey:API,'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;if(prefer)headers.Prefer=prefer;const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);try{const r=await fetch(URL+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:ctl.signal,redirect:'error',credentials:'omit',cache:'no-store'});let d=null;try{d=await r.json()}catch{}if(!r.ok){const e=new Error('HTTP '+r.status);e.status=r.status;e.code=d?.code;throw e;}return d;}finally{clearTimeout(timer)}}
 const locked=(name,fn)=>navigator.locks?.request?navigator.locks.request(name,fn):fn();
 function saveSession(raw){if(!raw?.access_token||!raw?.refresh_token||!raw?.user?.id)throw Error('Некорректная сессия');const ss={access_token:raw.access_token,refresh_token:raw.refresh_token,expires_at:(raw.expires_at||Math.floor(Date.now()/1000)+(raw.expires_in||3600)),user:{id:raw.user.id,email:raw.user.email||''}};store(SESSION,ss);return ss}
-async function token(){return locked('kv-auth-refresh',async()=>{const ss=session();if(!ss)throw Error('Нет входа');if(ss.expires_at>Date.now()/1000+60)return ss;try{const next=await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:ss.refresh_token}});if(!sameUser(ss.user.id))throw Error('Сессия изменена');return saveSession({...next,user:next.user||ss.user});}catch(e){if(e.status===400||e.status===401){const cur=session();if(cur?.refresh_token!==ss.refresh_token&&cur?.user?.id===ss.user.id)return cur;if(sameUser(ss.user.id)){localStorage.removeItem(SESSION);conflict=null;if(window.KVProtected){window.KVPrivateCache?.clear().catch(()=>{}).finally(()=>window.KVPrivateReload?window.KVPrivateReload():location.reload());}}throw Error('Сессия истекла — войди снова');}throw e}})}
+function requireReauth(){
+ // Never discard the encrypted copy on expiration or refresh failure. The
+ // gate keeps offline access but requires a fresh login for online requests.
+ if(window.KVProtected){if(window.KVPrivateReload)window.KVPrivateReload();else location.reload();}
+ throw Error('Сессия истекла — войди снова');
+}
+async function token(){return locked('kv-auth-refresh',async()=>{
+ const ss=session();if(!ss)throw Error('Нет входа');
+ if(ss.reauth||!ss.refresh_token)requireReauth();
+ if(ss.expires_at>Date.now()/1000+60)return ss;
+ try{
+  const next=await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:ss.refresh_token}});
+  const cur=session();
+  if(cur?.user?.id!==ss.user.id)throw Error('Сессия изменена');
+  if(cur.refresh_token!==ss.refresh_token){
+   if(cur.reauth||!cur.refresh_token)requireReauth();
+   return cur;
+  }
+  return saveSession({...next,user:next.user||ss.user});
+ }catch(e){
+  if(e.status===400||e.status===401){
+   const cur=session();
+   if(cur?.user?.id===ss.user.id){
+    // Another tab may have refreshed while this request was in flight.
+    if(cur.refresh_token!==ss.refresh_token&&!cur.reauth&&cur.refresh_token)return cur;
+    if(cur.refresh_token===ss.refresh_token){
+     conflict=null;
+     if(window.KVProtected)store(SESSION,{user:ss.user,reauth:true});
+     else localStorage.removeItem(SESSION);
+    }
+    requireReauth();
+   }
+   throw Error('Сессия изменена');
+  }
+  throw e;
+ }
+})}
 function filters(id){return '/rest/v1/learning_progress?user_id=eq.'+encodeURIComponent(id)+'&section=eq.'+A.section}
 async function cloudRead(ss,hint){
  // A revision and server timestamp uniquely identify the last acknowledged row.
