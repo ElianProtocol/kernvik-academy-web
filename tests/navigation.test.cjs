@@ -1,0 +1,95 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const integrated=fs.readFileSync(require.resolve('../assets/integrated.js'),'utf8');
+class Elem{
+ constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.attrs={};this.className='';this.textContent='';this.dataset={};this.hidden=false;this.isConnected=true;this.events={};this.classList={contains:n=>this.className.split(' ').includes(n),toggle:(n,on)=>{const a=new Set(this.className.split(' ').filter(Boolean));if(on??!a.has(n))a.add(n);else a.delete(n);this.className=[...a].join(' ')},add:n=>this.classList.toggle(n,true),remove:n=>this.classList.toggle(n,false)}}
+ append(...nodes){for(const n of nodes){n.parent=this;this.children.push(n)}}
+ prepend(n){n.parent=this;this.children.unshift(n)}
+ replaceChildren(...nodes){this.children=[];this.append(...nodes)}
+ setAttribute(k,v){this.attrs[k]=String(v)}
+ getAttribute(k){return this.attrs[k]??(k==='href'?this.href:null)}
+ hasAttribute(k){return this.getAttribute(k)!==null}
+ removeAttribute(k){delete this.attrs[k]}
+ addEventListener(k,f){this.events[k]=f}
+ get hash(){return this.href?.startsWith('#')?this.href:''}
+ getClientRects(){return this.hidden?[]:[{}]}
+ focus(){this.focused=true}
+ querySelectorAll(q){
+  const found=[];function visit(n){for(const child of n.children){if(q==='a.navlink'?child.tagName==='A'&&child.classList.contains('navlink'):q==='a'?child.tagName==='A':q.startsWith('.')?child.classList.contains(q.slice(1)):q.startsWith('#')?child.id===q.slice(1):q==='[data-menu]'?child.dataset.menu!==undefined:q.includes('a[href]')?['A','BUTTON','SUMMARY','SELECT','TEXTAREA','INPUT'].includes(child.tagName):false)found.push(child);visit(child)}}visit(this);return found
+ }
+ querySelector(q){return this.querySelectorAll(q)[0]??null}
+}
+const make=t=>new Elem(t);
+function context(){
+ const body=make('body'),nav=make('nav'),sidebar=make('aside'),main=make('main'),app=make('div'),crumb=make('span'),top=make('button'),bar=make('nav'),bottom=make('button'),backdrop=make('button');
+ nav.id='nav';sidebar.id='sidebar';app.id='app';crumb.id='crumb';top.id='menuBtn';bottom.dataset.menu='';bar.append(bottom);sidebar.append(nav);main.append(top,crumb,app);body.append(sidebar,main,bar,backdrop);const h1=make('h1');h1.textContent='Тема';app.append(h1);
+ const document={body,title:'',getElementById:id=>({sidebar,nav,app,crumb,menuBtn:top}[id]||null),querySelector:q=>({'#nav':nav,'#sidebar':sidebar,'.main':main,'#app h1':h1}[q]||null),createElement:make};
+ const env={window:{},document,location:{hash:'#home'},innerWidth:390};
+ vm.runInNewContext(integrated.replace('window.KVIntegrated={','window.KVIntegrated={__setNav:(b,d)=>{bar=b;backdrop=d},'),env);
+ env.window.KVIntegrated.__setNav(bar,backdrop);
+ return {env,api:env.window.KVIntegrated,nav,sidebar,main,app,crumb,h1,top,bar,bottom,backdrop}
+}
+test('nested and aliased routes select the most specific available navigation item',()=>{
+ const {api}=context(),paths=['home','study','study/base','ib','theory','practice','exams','campus','campus/en','campus/net','english','watchlist','pro'];
+ for(const [path,winner] of [['#lesson/3','theory'],['#lab/2','practice'],['#exam/1','exams'],['#study/read-24','study/base'],['#campus/en-382','campus/en'],['#campus/lab-12','campus/net'],['#watchlist/sysadmin','watchlist'],['#pro/device','pro']])assert.equal(api.pickRoute(paths,path),winner);
+ assert.equal(api.pickRoute(['home','sysadmin','ib','english'],'#lesson/3'),'ib');
+ assert.equal(api.pickRoute(['home','sysadmin','ib','english'],'#campus/en-382'),'english');
+ assert.equal(api.pickRoute(paths,'#unknown'),null);
+ assert.notEqual(api.iconForRoute('sysadmin'),api.iconForRoute('ib'));
+ assert.notEqual(api.iconForRoute('english'),api.iconForRoute('watchlist'));
+});
+test('sidebar grouping preserves all old destinations, counter node and one active item',()=>{
+ const {api,env,nav}=context(),old=['home','study','ib','theory','watchlist','sysadmin','ready','cards','profile','other'];let counter;
+ function reconstruct(){nav.replaceChildren();for(const id of old){const a=make('a');a.className='navlink';a.href='#'+id;a.textContent=id;if(id==='cards'){counter=make('span');counter.id='memoryNavCount';a.append(counter)}nav.append(a)}}
+ reconstruct();env.location.hash='#lesson/2';api.groupMenu('theory');
+ const links=nav.querySelectorAll('a.navlink'),destinations=links.map(x=>x.href);
+ for(const id of old)assert.equal(destinations.filter(x=>x==='#'+id).length,1,id);
+ for(const id of ['study/base','campus/en','campus/os','campus/net','search'])assert.equal(destinations.filter(x=>x==='#'+id).length,1,id);
+ assert.equal(links.filter(a=>a.getAttribute('aria-current')==='page').length,1);
+ assert.equal(links.find(a=>a.getAttribute('aria-current')==='page').href,'#theory');
+ assert.equal(links.find(a=>a.hash==='#cards').querySelector('#memoryNavCount'),counter);
+ const review=nav.children.find(x=>x.dataset.navGroup==='review');review.open=true;review.events.toggle();
+ reconstruct();env.location.hash='#watchlist';api.groupMenu('watchlist');
+ assert.equal(nav.children.find(x=>x.dataset.navGroup==='review').open,true);
+});
+test('both mobile menu triggers share backdrop and inert state; close restores the trigger',()=>{
+ const {api,env,sidebar,main,bar,top,bottom,backdrop}=context();
+ const close=make('button');sidebar.prepend(close);
+ for(const trigger of [top,bottom]){
+  api.showMenu(trigger);assert.ok(env.document.body.classList.contains('kv-drawer-open'));assert.ok(sidebar.classList.contains('open'));assert.equal(sidebar.getAttribute('aria-modal'),'true');
+  assert.equal(top.getAttribute('aria-expanded'),'true');assert.equal(bottom.getAttribute('aria-expanded'),'true');assert.ok(main.hasAttribute('inert'));assert.ok(bar.hasAttribute('inert'));assert.equal(backdrop.hidden,false);
+  api.closeMenu(true);assert.equal(top.getAttribute('aria-expanded'),'false');assert.equal(bottom.getAttribute('aria-expanded'),'false');assert.equal(backdrop.getAttribute('hidden'),'');assert.equal(main.hasAttribute('inert'),false);assert.equal(bar.hasAttribute('inert'),false);assert.equal(trigger.focused,true)
+ }
+});
+test('breadcrumb reflects authenticated nested title and never falls back to search',()=>{
+ const {api,env,crumb,h1}=context();env.location.hash='#lesson/2';h1.textContent='Тестовая тема';api.updateBreadcrumb();
+ assert.equal(crumb.querySelector('.kv-crumb-title').textContent,'Тестовая тема');
+ assert.equal(crumb.querySelector('.kv-crumb-context').textContent,'Теория ИБ');
+ assert.equal(env.document.title,'Тестовая тема · KERNVIK Security Academy');
+ crumb.replaceChildren();api.updateBreadcrumb();assert.ok(crumb.querySelector('.kv-crumb-title'));
+ api.updateBreadcrumb('#watchlist/sysadmin');assert.match(env.document.title,/Видеотека · системное администрирование/);
+});
+test('old private handler replacements are unified and review keys persist even without optional review data',()=>{
+ const {api,env}=context(),sample="function cleanMemory(raw){const n={cards:{},checks:{}};for(const l of C.lessons){l.quiz.forEach((q,i)=>{const k=l.id+':'+i;if(raw.cards[k])n.cards[k]=raw.cards[k];if(raw.checks[k])n.checks[k]=raw.checks[k]})}return n} const MEM_BANK=C.lessons.flatMap(l=>l.quiz.map((q,i)=>({key:l.id+':'+i}))); window.cleaned=cleanMemory(raw);window.bank=MEM_BANK;";
+ const patched=api.patchAcademy(sample);
+ const C={lessons:[{id:1,quiz:[{}, {}, {}]}]},raw={cards:{},checks:{}};
+ for(let i=0;i<10;i++){raw.cards['1:'+i]={due:'future'};raw.checks['1:'+i]={total:1}}
+ vm.runInNewContext(patched,{window:env.window,C,raw});
+ assert.equal(Object.keys(env.window.cleaned.cards).length,10);assert.equal(Object.keys(env.window.cleaned.checks).length,10);assert.equal(env.window.bank.length,3);
+ const old="$('#menuBtn').onclick=()=>$('#sidebar').classList.toggle('open'); if(e.key==='Escape'){ $('#sidebar').classList.remove('open'); closeLevelUp(); }";
+ const out=api.patchAcademy(old);assert.match(out,/KVIntegrated.showMenu/);assert.match(out,/KVIntegrated.closeMenu/);
+});
+test('custom mobile navigation normalizes duplicates and swaps instead of losing a chosen section',()=>{
+ const window={KVCareerEngine:{}},localStorage={getItem:()=>JSON.stringify({user:{id:'test'}})};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../assets/campus44.js'),'utf8'),{window,localStorage});
+ const api=window.KV44;
+ assert.deepEqual([...api.menuChoices([0,1,2])],[0,1,2]);
+ assert.deepEqual([...api.swapMenuChoice([0,1,2],0,2)],[2,1,0]);
+ const invalid=[...api.menuChoices([2,2,99])];assert.equal(new Set(invalid).size,3);
+ assert.ok(invalid.every(n=>n>=0&&n<11));
+});
+test('recent lesson navigation includes IT foundation and campus without changing existing routes',()=>{
+ const window={addEventListener(){}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../assets/ux35.js'),'utf8'),{window});
+ const {allowedRoute}=window.KVUX35;for(const r of ['lesson/2','sysadmin/lesson-129','study/read-10','study/case-99','campus/en-382','campus/lab-49','english/day10','dstu/read/15/1'])assert.ok(allowedRoute(r),r);
+ assert.equal(allowedRoute('https://outside.example'),false);
+});

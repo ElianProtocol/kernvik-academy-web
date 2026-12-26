@@ -19,8 +19,8 @@ function fixture({initial,onLine=true,fetchImpl}){
 }
 (async()=>{
   let t=fixture({initial:{user,reauth:true}});await t.tick();
-  assert.equal(t.el('#gate-form').hidden,false);assert.equal(t.el('#gate-email').readOnly,true);assert.equal(t.el('#gate-email').value,user.email);assert.equal(t.el('#gate-unlock').hidden,true);assert.equal(t.stats.clear,0);
-  t.navigator.onLine=false;await t.el('#gate-retry').onclick();assert.equal(t.el('#gate-form').hidden,true);assert.equal(t.el('#gate-unlock').hidden,false);assert.equal(t.stats.exists,1);
+  assert.equal(t.el('#gate-form').hidden,false);assert.equal(t.el('#gate-email').readOnly,true);assert.equal(t.el('#gate-email').value,user.email);assert.equal(t.el('#gate-unlock').hidden,false);assert.equal(t.stats.clear,0);
+  t.navigator.onLine=false;await t.el('#gate-retry').onclick();assert.equal(t.el('#gate-form').hidden,true);assert.equal(t.el('#gate-unlock').hidden,false);assert.equal(t.stats.exists,2);
   // A rejected online refresh retains owner marker and ciphertext.
   t=fixture({initial:{user,access_token:'expired-test',refresh_token:'revoked-test',expires_at:0}});await t.tick();await t.tick();
   assert.equal(t.session().reauth,true);assert.equal(t.session().user.id,uid);assert.equal(t.session().access_token,undefined);assert.equal(t.stats.clear,0);assert.equal(t.el('#gate-form').hidden,false);

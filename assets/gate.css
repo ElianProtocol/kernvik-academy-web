@@ -59,3 +59,16 @@ body.gate-page{margin:0;min-height:100vh;min-height:100dvh;background:radial-gra
 .gate-card .gate-password-toggle{top:6px;right:6px;min-height:44px;min-width:76px;font-size:13px}
 .gate-card :is(input,button):focus-visible{outline:2px solid #a7f9e3;outline-offset:2px}
 .gate-check input{flex:none}
+
+.gate-release{margin-top:12px;color:#a8bccb;font-size:12px;line-height:1.5;text-align:center;letter-spacing:.03em}
+/* Optional address migration is secondary to sign-in; keep its controls readable at tablet width. */
+.gate-card #gate-form>details{margin-top:14px;padding:0 12px;border:1px solid #35495b;border-radius:10px;background:#0e1925;min-width:0}
+.gate-card #gate-form>details[open]{padding-bottom:12px}
+.gate-card #gate-form>details>summary{min-height:44px;padding:11px 0;color:#dce7f0;cursor:pointer;font-size:13px;font-weight:650;overflow-wrap:anywhere;line-height:1.55}
+.gate-card #gate-form>details>summary:focus-visible{outline:2px solid #a7f9e3;outline-offset:3px;border-radius:3px}
+.gate-card #gate-form>details>p{margin:4px 0 10px;font-size:13px}
+.gate-card #gate-form>details input[type=file]{height:auto;min-height:46px;padding:7px;line-height:1.25;font-size:14px;text-overflow:ellipsis;overflow:hidden}
+.gate-card #gate-form>details input[type=file]::file-selector-button{border:0;border-radius:7px;min-height:32px;margin-inline-end:7px;padding:5px 8px;background:#24453f;color:#d9f7ee;cursor:pointer;font:600 12px system-ui}
+.gate-card #gate-form>details input[type=password]{display:block;margin-top:7px}
+.gate-card .gate-note{flex-wrap:wrap;row-gap:5px}
+@media(max-width:370px){.gate-card #gate-form>details{padding-inline:9px}.gate-card #gate-form>details input[type=file]{font-size:12px}}

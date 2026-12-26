@@ -2,13 +2,14 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');const path=require('node:path');const vm=require('node:vm');
 const source=fs.readFileSync(path.join(__dirname,'..','assets/cloud-sync.js'),'utf8');
-const code=source.slice(source.indexOf('function requireReauth()'),source.indexOf('function filters('));
-function env(response){
- const initial={user:{id:'owner',email:'test@example.invalid'},refresh_token:'old',access_token:'expired',expires_at:0};
+const code=source.slice(source.indexOf('function protectedHost()'),source.indexOf('function filters('));
+function env(response,override={},offline=false,iframe=false){
+ const initial={user:{id:'owner',email:'test@example.invalid'},refresh_token:'old',access_token:'expired',expires_at:0,...override};
  let ss=initial, reloads=0,writes=0,clears=0;
  const ctx={SESSION:'session',conflict:null,session:()=>ss,locked:async(name,fn)=>fn(),store:(key,value)=>{ss=value;writes++},saveSession:r=>{ss=r;writes++;return r},
- window:{KVProtected:true,KVPrivateReload:()=>{reloads++},KVPrivateCache:{clear:()=>{clears++}}},
+ window:{KVProtected:true,KVOfflineOnly:offline,KVPrivateReload:()=>{reloads++},KVPrivateCache:{clear:()=>{clears++}}},
  localStorage:{removeItem:()=>{ss=null}},location:{reload:()=>{reloads++}},Error,Date};
+ if(iframe)ctx.window={KVProtected:false,parent:ctx.window};
  ctx.request=()=>response({get:()=>ss,set:v=>{ss=v},initial});
  vm.runInNewContext(code,ctx);
  return {token:()=>ctx.token(),state:()=>({ss,reloads,writes,clears})}
@@ -25,4 +26,32 @@ test('denied old token never destroys a concurrently refreshed session',async()=
 test('successful late refresh never overwrites a different account',async()=>{
  const x=env(({set})=>{set({user:{id:'other'},refresh_token:'different'});return Promise.resolve({access_token:'fresh',refresh_token:'new'})});
  await assert.rejects(x.token(),/Сессия изменена/);assert.equal(x.state().ss.user.id,'other');assert.equal(x.state().writes,0);assert.equal(x.state().clears,0);
+});
+
+test('migration marker prevents using an active access token or refreshing',async()=>{
+ let requests=0;
+ const x=env(()=>{requests++;return Promise.resolve({})},{migrationPending:true,expires_at:Date.now()/1000+3600});
+ await assert.rejects(x.token(),/Перенос ещё не завершён/);
+ assert.equal(requests,0);assert.equal(x.state().writes,0);assert.equal(x.state().reloads,1);
+});
+test('late refresh cannot overwrite the migration marker set by another tab',async()=>{
+ const x=env(({initial,set})=>{set({...initial,migrationPending:true});return Promise.resolve({access_token:'fresh',refresh_token:'new'})});
+ await assert.rejects(x.token(),/Перенос ещё не завершён/);
+ assert.equal(x.state().ss.migrationPending,true);assert.equal(x.state().writes,0);assert.equal(x.state().clears,0);
+});
+
+test('verified offline-only copy stays open despite Wi-Fi and a reauth marker',async()=>{
+ let requests=0;
+ const x=env(()=>{requests++;return Promise.resolve({})},{reauth:true},true);
+ await assert.rejects(x.token(),/Офлайн/);
+ assert.equal(requests,0);assert.equal(x.state().reloads,0);assert.equal(x.state().writes,0);
+});
+
+test('watchlist iframe recognizes parent protection before bridge and retains reauth marker',async()=>{
+ const x=env(rejected,{},false,true);await assert.rejects(x.token(),/Сессия истекла/);
+ assert.equal(x.state().ss.user.id,'owner');assert.equal(x.state().ss.reauth,true);assert.equal(x.state().reloads,1);assert.equal(x.state().clears,0);
+});
+test('watchlist iframe inherits offline-only state and does not reload parent in a loop',async()=>{
+ const x=env(()=>{throw Error('must not request')},{reauth:true},true,true);
+ await assert.rejects(x.token(),/Офлайн/);assert.equal(x.state().reloads,0);assert.equal(x.state().writes,0);
 });

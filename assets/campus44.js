@@ -21,7 +21,7 @@ function read(k,d){try{return JSON.parse(localStorage.getItem(local(k)))??d}catc
 function put(k,d){try{localStorage.setItem(local(k),JSON.stringify(d));return true}catch{alert('Не хватает места для сохранения стенда.');return false}}
 const tabs=[['','Обзор'],['os','KERNVIK OS'],['net','Сети'],['career','Кампания'],['projects','Проекты'],['en','English'],['menu','Меню']];
 const areas=[['Учёба','study','IT-фундамент','sysadmin','Сисадминство','ib','ИБ','campus/en','Английский'],['Практика','campus/os','Компьютер','campus/net','Полигон','homelab','Homelab','study/fix','Диагностика'],['Стажировка','campus/career','Кампания','shift','Смены','company','Компания','cdc','SOC'],['Медиа','watchlist','Видео ИБ','watchlist/sysadmin','Видео IT','ready','Загрузки'],['Повторение','memory','Память','study/cards','Карточки','study/exam','Экзамены'],['Карьера','campus/projects','Дипломы','pro/jobs','Первая работа','shift/career','Резюме'],['Аналитика','pro','Профиль','study/stats','Динамика','calendar','Время'],['Устройство','pro/device','Автокопии','pro/style','Стиль','campus/menu','Навигация','search','Поиск']];
-const navs=[['sysadmin','Сисадмин'],['ib','ИБ'],['english','Английский'],['campus','Академия'],['campus/os','ОС'],['campus/net','Сети'],['campus/en','English'],['campus/career','Кампания'],['watchlist','Видео'],['study','Сегодня'],['pro','Профиль']];
+const navs=[['sysadmin','Сисадмин'],['ib','ИБ'],['english','Английский'],['campus','Академия'],['campus/os','ОС'],['campus/net','Сети'],['campus/en','Англ. практика'],['campus/career','Кампания'],['watchlist','Видео'],['study','Сегодня'],['pro','Профиль']];
 let projects=[],verbs=[],patterns=[],labInstructions=[],campaignBriefs=[],analogies=[],verbOverrides={};
 const stages=[['Поддержка',20],['Help Desk',25],['Junior SysAdmin',30],['SysAdmin',30],['Стажёр ИБ',25],['SOC L1',30]];
 function campaign(S){
@@ -209,13 +209,27 @@ function render(ctx,id=''){
  if(id==='en'||id.startsWith('en-'))return english(root,id,v,store);
  if(id==='career'||id.startsWith('project'))return work(root,id,v,store,S);
  if(id==='menu'){
- const b=box(root,'Нижнее меню планшета'),choices=read('menu',[0,1,2]);for(let i=0;i<3;i++)select(b,'Позиция '+(i+1),navs.map(x=>x[1]),choices[i],x=>{choices[i]=x;put('menu',choices);menu()});return}
+ const b=box(root,'Нижнее меню планшета');el(b,'p','Главная и меню всегда на месте. Выбери три разных раздела для быстрого доступа.');
+ let choices=menuChoices(read('menu',[0,1,2])),controls=[];
+ const update=next=>{if(put('menu',next))choices=next;else choices=menuChoices(read('menu',[0,1,2]));controls.forEach((x,i)=>x.selectedIndex=choices[i]);menu()};
+ for(let i=0;i<3;i++)controls.push(select(b,'Позиция '+(i+1),navs.map(x=>x[1]),choices[i],x=>update(swapMenuChoice(choices,i,x))));
+ btn(row(b),'Для занятий на работе: план, ИБ, видео',()=>update([9,1,8]),true);btn(row(b),'Вернуть основные курсы',()=>update([0,1,2]));return}
+
  const inbox=box(root,'Задачи на сегодня'),g=grid(inbox);
  tile(g,'К повторению',Object.values(S.meta?.shift37?.reviews||{}).filter(x=>x.due<=Math.floor(Date.now()/86400000)).length+' карточек стажировки','shift/repeat');
  const campaignList=campaign(S);tile(g,'Кампания',campaignList.length===160?campaignList.filter(x=>x.ok).length+' из 160':'Нужна новая копия; результаты сохранены','campus/career');tile(g,'Сетевые лабораторные',Object.keys(v.lab||{}).length+' из 50','campus/net');tile(g,'Сегодня','Персональная программа','study');
  const cols=grid(root);for(const [title,...list] of areas){const b=box(cols,title);for(let i=0;i<list.length;i+=2)link(row(b),list[i+1],list[i])}
 }
-function menu(){const links=document.querySelectorAll('.kv-mobile-nav a');read('menu',[0,1,2]).forEach((x,i)=>{const a=links[i+1];if(a&&navs[x]){a.href='#'+navs[x][0];a.querySelector('span').textContent=navs[x][1];a.classList.toggle('active',location.hash===a.hash)}})}
+function menuChoices(value){
+ const out=[],src=Array.isArray(value)?value:[];
+ for(let i=0;i<3;i++){const n=src[i];out.push(Number.isInteger(n)&&navs[n]&&!out.includes(n)?n:navs.findIndex((_,j)=>!out.includes(j)&&!src.slice(i+1,3).includes(j)))}
+ return out
+}
+function swapMenuChoice(value,i,n){
+ const a=menuChoices(value);if(!Number.isInteger(i)||i<0||i>2||!Number.isInteger(n)||!navs[n])return a;
+ const used=a.indexOf(n);if(used!==-1&&used!==i)a[used]=a[i];a[i]=n;return a
+}
+function menu(){window.KVIntegrated?.configureMobile(menuChoices(read('menu',[0,1,2])).map(i=>navs[i]))}
 function decorate(ctx,route){menu();if(route==='home'){const r=ctx.A.querySelector('.kv35-actions');if(r)link(r,'Академия 4.5','campus',true)}
  if(route==='english')ctx.A.prepend(link(ctx.A,'Английский · A0 → B1','campus/en',true));tutor(ctx,route);KV45.show(ctx,media,unit,techRef)}
 function index(add){projects.forEach(([t,k,q],i)=>add('Дипломный проект',t,'campus/project-'+i,[k,q]));for(let i=0;i<englishTotal;i++){const u=unit(i);if(u)add('English',u[0],'campus/en-'+i,u.slice(1))}}
@@ -227,5 +241,5 @@ function init(m){
  projects=tuples(pack?.projects,10,6);verbs=tuples(pack?.verbs,10,6);patterns=tuples(pack?.patterns,24,3);labInstructions=words(pack?.labInstructions,10);campaignBriefs=words(pack?.campaignBriefs,6);analogies=tuples(pack?.analogies,6,2);
  verbOverrides=pack?.verbOverrides&&typeof pack.verbOverrides==='object'?Object.fromEntries(Object.entries(pack.verbOverrides).filter(([k,v])=>/^\d:[0-5]$/.test(k)&&word(v))):{};
 }
-return {render,index,decorate,init,techRef,englishTotal}
+return {render,index,decorate,init,techRef,englishTotal,menuChoices,swapMenuChoice}
 })();
