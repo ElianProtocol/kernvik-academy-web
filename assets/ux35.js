@@ -7,7 +7,7 @@ function set(patch){const k=key();if(!k)return false;try{localStorage.setItem(k,
 const el=(host,tag,label,cls)=>{const n=document.createElement(tag);if(label!=null)n.textContent=label;if(cls)n.className=cls;host.append(n);return n};
 const link=(host,label,route,primary=false)=>{const n=el(host,'a',label,'btn'+(primary?' primary':''));n.href='#'+route;return n};
 const button=(host,label,fn)=>{const n=el(host,'button',label,'ghost');n.type='button';n.onclick=fn;return n};
-const allowedRoute=r=>/^(lesson\/\d+|lab\/\d+|sysadmin\/(?:lesson|lab)-\d+|study\/(?:read|case)-\d+|campus\/(?:en|lab)-\d+|english\/[\w-]+|homelab\/[\w-]+|cdc\/[\w-]+|dstu\/read\/[\w/-]+|(?:readiness50|repeat50|interview50|portfolio50|workshift50)(?:\/[\w-]{1,80})?)$/.test(r);
+const allowedRoute=r=>/^(lesson\/\d+|lab\/\d+|sysadmin\/(?:lesson|lab)-\d+|study\/(?:read|case)-\d+|campus\/(?:en|lab)-\d+|english\/[\w-]+|homelab\/[\w-]+|cdc\/[\w-]+|dstu\/read\/[\w/-]+|(?:foundation51|socskills51|readiness50|repeat50|interview50|portfolio50|workshift50)(?:\/[\w-]{1,80})?)$/.test(r);
 const recordRoute=r=>{if(allowedRoute(r)&&read().last!==r)set({last:r})};
 function metrics(S,C,lessonDone,labDone,labOf){
  const calendar=Object.values(S.calendar?.entries||{}),mins=calendar.reduce((n,x)=>n+Math.max(0,Number(x?.minutes)||0),0);
@@ -72,7 +72,7 @@ function home(ctx){
  const resume=allowedRoute(last||'')&&(!last.startsWith('sysadmin/')||m.sys.ready);
  const path=resume?last:next?.id!=null?'lesson/'+next.id:'ib';
  const [track,unit='']=path.split('/');
- const course={ib:'Информационная безопасность',lesson:'Информационная безопасность',lab:'Практика ИБ',sysadmin:'Системное администрирование',english:'Английский',homelab:'Homelab',cdc:'Cyber Defense Center',dstu:'Магистратура ДГТУ',study:'IT-фундамент',campus:'Учебный кампус',readiness50:'Готовность к профессии',repeat50:'Адаптивное повторение',interview50:'Собеседования',portfolio50:'Учебное портфолио',workshift50:'Учебная рабочая смена'}[track];
+ const course={ib:'Информационная безопасность',lesson:'Информационная безопасность',lab:'Практика ИБ',sysadmin:'Системное администрирование',english:'Английский',homelab:'Homelab',cdc:'Cyber Defense Center',dstu:'Магистратура ДГТУ',study:'IT-фундамент',campus:'Учебный кампус',foundation51:'Рабочая база без воды',socskills51:'Практикум SOC L1',readiness50:'Готовность к профессии',repeat50:'Адаптивное повторение',interview50:'Собеседования',portfolio50:'Учебное портфолио',workshift50:'Учебная рабочая смена'}[track];
  const title=track==='lesson'?C.lessons.find(l=>String(l.id)===unit)?.title:track==='study'&&unit.startsWith('read-')?window.KV38?.lesson(+unit.slice(5))?.title:null;
  const number=unit.match(/^(lesson-|lab-|case-|day|it|read-|en-|)(\d+)$/);
  const detail=number&&({lesson:'Урок',lab:'Лабораторная','lesson-':'Урок','lab-':'Лабораторная','case-':'Практическое задание',day:'День',it:'Технический урок','read-':'Урок','en-':'Английский'})[number[1]||track];
@@ -91,7 +91,7 @@ function home(ctx){
   if(total){const bar=el(a,'progress');bar.max=total;bar.value=done;bar.setAttribute('aria-label',name)}
  }
  const row=el(panel,'div',null,'kv35-shortcuts');
- for(const [title,sub,path] of [['Готовность к профессии','SOC L1 и Junior SysAdmin','readiness50'],['Адаптивное повторение','Персональный план на сегодня','repeat50'],['Моя база знаний','Закладки и конспекты','knowledge'],['Граф знаний','Пробелы и общий зачёт','knowledge49']]){
+ for(const [title,sub,path] of [['Рабочая база без воды','Обязательные навыки по порядку','foundation51'],['Готовность к профессии','SOC L1 и Junior SysAdmin','readiness50'],['Адаптивное повторение','Персональный план на сегодня','repeat50'],['Моя база знаний','Закладки и конспекты','knowledge'],['Граф знаний','Пробелы и общий зачёт','knowledge49']]){
   const a=el(row,'a',null,'kv35-shortcut');a.href='#'+path;el(a,'strong',title);el(a,'small',sub);
  }
  header.replaceWith(panel);KV36.home(root,S,panel,row);KV37.home(root,S);
@@ -114,7 +114,7 @@ function refineHome(A){
   const grid=shared.querySelector('.academy-quick');if(grid){
    const links=[...grid.querySelectorAll('a[href]')],used=new Set();
    const h=shared.querySelector('h2');if(h)h.textContent='Все разделы';
-   for(const [title,ids] of [['Путь к профессии',['readiness50','repeat50','interview50','portfolio50','workshift50']],['Практика',['infra49','exam49','cdc','homelab','career','company']],['Материалы',['dstu','watchlist','knowledge','notes']],['Организация',['calendar','ready','search','settings']]]){
+   for(const [title,ids] of [['Путь к профессии',['foundation51','socskills51','readiness50','repeat50','interview50','portfolio50','workshift50']],['Практика',['infra49','exam49','cdc','homelab','career','company']],['Материалы',['dstu','watchlist','knowledge','notes']],['Организация',['calendar','ready','search','settings']]]){
     const list=links.filter(a=>ids.includes(a.hash.slice(1)));if(!list.length)continue;
     const section=el(shared,'section',null,'kv-home-tool-group');el(section,'h3',title);const g=el(section,'div',null,'academy-quick');list.forEach(a=>{used.add(a);g.append(a)})
    }

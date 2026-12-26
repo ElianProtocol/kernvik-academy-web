@@ -24,7 +24,7 @@ function corePractice(m,type,i){
 }
 function make(m,C,type,i,unit,techRef){
  const t=m.theory45,Z=t.lessons,sa=m.sysadmin30.lessons;
- const parts=[],cards=[],checks=[],tasks=[],mistakes=[],cases=[],shelves=[],tables=[],visuals=[],primaryTasks=[],primaryChecks=[],seen=new Set();
+ const parts=[],cards=[],checks=[],tasks=[],mistakes=[],cases=[],shelves=[],tables=[],visuals=[],primaryTasks=[],primaryChecks=[],seen=new Set(),relatedLinks=[];
  const item=(a,q,r,why)=>{if(q&&r&&!a.some(x=>x[0]===q))a.push([q,r,why])};
  const add=(a,q,r,why)=>item(a,q,r,why);
  const explain=(key,title)=>{const [intro,ex,q,r]=Z[key];parts.push([title,intro]);cases.push([title,ex]);add(checks,q,r,ex);add(tasks,q,r);add(primaryChecks,q,r,ex);add(primaryTasks,q,r)};
@@ -32,12 +32,12 @@ function make(m,C,type,i,unit,techRef){
  const table=(title,rows)=>{tables.push([title,rows]);rows.forEach(([a,b])=>point(a,b))};
  function read(ref){
   if(seen.has(ref))return;seen.add(ref);const n=+ref.slice(1),d=ref[0]==='d',l=d?m.dstu27.textbook[n]:C.lessons.find(x=>x.id===n);
-  if(l)shelves.push([l.title,l.sections.map(s=>d?s:[s.title,[s.text]])])
+  if(l){if(type==='s'||type==='i')relatedLinks.push({title:l.title,path:d?'dstu/read/'+n+'/0':'lesson/'+n,kind:'Справочная глава'});else shelves.push([l.title,l.sections.map(s=>d?s:[s.title,[s.text]])])}
  }
  function admin(n,main=false){
-  const l=sa[n],key='s'+n,[q,a,w]=l.practice;
-  if(main)explain(key,'С чего начать');
-  else {const [x,y,z,h]=Z[key];cases.push([l.title,x+' '+y]);add(checks,z,h,y)}
+  const l=sa[n],key='s'+n;if(!l)return;
+  if(!main){if(!seen.has(key)){seen.add(key);relatedLinks.push({title:l.title,path:'sysadmin/lesson-'+n,kind:'Связанная тема'})}return}
+  seen.add(key);const [q,a,w]=l.practice;explain(key,'С чего начать');
   const g=t.gaps[n];if(g){if(main){parts.push(g.slice(0,2));const rows=g[2].split(' → ').map((v,j)=>['Шаг '+(j+1),v]);tables.push(['Как это устроено',rows]);visuals.push({title:'Как это устроено',rows,sequence:true})}cases.push([g[0],g[3]])}
   table(l.title,l.terms);
   mistakes.push(l.error);
@@ -61,8 +61,7 @@ function make(m,C,type,i,unit,techRef){
   }else ids=[i,...t.neighbours[i]];
   ids.forEach(n=>admin(n,type==='s'&&n===i));
   const module=m.sysadmin30.modules.findIndex(x=>x[2].includes(ids[0])),lab=m.sysadmin30.labs[module];
-  shelves.unshift([lab.title,[['Условия',[lab.case]],['Действия',lab.guide]]]);
-  for(const [q,a,w] of lab.steps)add(checks,lab.case+' '+q,a[0],w);
+  if(lab)relatedLinks.unshift({title:lab.title,path:'sysadmin/lab-'+module,kind:'Практикум модуля'});
   if(type==='s'&&m.sysadmin.lessons[i])for(const [q,r,,,why] of m.sysadmin.lessons[i].quiz){add(checks,q,r,why);add(primaryChecks,q,r,why)}
  }else if(type==='d'){
   const b=m.dstu27,[title,intro,pairs]=b.lessons[i],[note,examples,qs]=b.study.notes[i];
@@ -133,6 +132,7 @@ function make(m,C,type,i,unit,techRef){
  }
  const subnet=type==='i'&&i===2||type==='s'&&[5,125].includes(i)||type==='d'&&[33,34,35,36].includes(i);
  if(subnet)parts.push(t.subnet.slice(0,2),['Откуда берутся границы',t.subnet[2]]);
+ const sourceLinks=(type==='i'||type==='s')&&m?.auditSources51?.revision===1&&Array.isArray(m.auditSources51.lessons?.[type+i])?m.auditSources51.lessons[type+i].filter(x=>typeof x==='string'&&x.length<=500&&/^https:\/\/[^\s]+$/.test(x)).slice(0,12):[];
  const extra=extended(m,type,i);
  if(extra){
   for(const [step,answer] of extra.walkthrough)add(primaryTasks,'Воспроизведи шаг: '+step,answer);
@@ -142,7 +142,7 @@ function make(m,C,type,i,unit,techRef){
  const priority=(list,main,additional)=>{const a=[];for(const [q,r,w] of [...list,...main,...additional])add(a,q,r,w);return a.slice(0,20)};
  const topicTasks=priority(corePractice(m,type,i),extra?.walkthrough?.map(([q,a])=>['Воспроизведи шаг: '+q,a])||[],primaryTasks);
  const topicChecks=priority(extra?.checkpoint||[],primaryChecks,[]);
- return {subnet,parts,visuals,extra,topicTasks,topicChecks,cards:cards.slice(0,20),checks:checks.slice(0,20),tasks:tasks.slice(0,10),mistakes:mistakes.slice(0,5),cases:cases.slice(0,5),shelves,tables:tables.slice(0,5)}
+ return {subnet,parts,visuals,extra,relatedLinks,sourceLinks,topicTasks,topicChecks,cards:cards.slice(0,20),checks:checks.slice(0,20),tasks:tasks.slice(0,10),mistakes:mistakes.slice(0,5),cases:cases.slice(0,5),shelves,tables:tables.slice(0,5)}
 }
 let guideId=0;
 // All study text is supplied by the already authenticated offline course.
@@ -210,7 +210,7 @@ function recall(list){
  return render
 }
 function draw(host,data){
- const {parts,cards,checks,tasks,mistakes,cases,shelves,tables,visuals=[],extra,topicTasks=tasks,topicChecks=checks}=data;
+ const {parts,cards,checks,tasks,mistakes,cases,shelves,tables,visuals=[],extra,relatedLinks=[],sourceLinks=[],topicTasks=tasks,topicChecks=checks}=data;
  const root=el(host,'section',null,'guide45 panel39'),id='guide45-'+(++guideId);
  const label=el(root,'h2','Пошаговый разбор','guide45-heading');label.id=id;root.setAttribute('aria-labelledby',id);
  const start=el(root,'button','Начать практику без подсказок','recall47-start');start.type='button';
@@ -222,7 +222,8 @@ function draw(host,data){
   const review=detail(block,'Проверь, что понял');extra.checkpoint.forEach(([q,a])=>{const check=detail(review,q);el(check,'strong',a)});
   el(block,'h4',extra.misconception[0]);el(block,'p',extra.misconception[1],'example45')
  }
- for(const [t,x] of parts){el(root,'h3',t);el(root,'p',x)}
+ const extraReading=extra&&parts.length?detail(root,'Дополнительное объяснение (при необходимости)'):root;
+ for(const [t,x] of parts){el(extraReading,'h3',t);el(extraReading,'p',x)}
  if(data.subnet){
   const lab=el(root,'aside',null,'example45'),label=el(lab,'label','Сравни подсети для 192.168.1.77 '),m=el(label,'select'),bits=el(lab,'p'),octet=el(lab,'div',null,'bits45'),calc=el(lab,'p');
   calc.setAttribute('role','status');octet.setAttribute('aria-hidden','true');
@@ -236,6 +237,8 @@ function draw(host,data){
   };m.onchange()
  }
  if(cases.length){const [head,text]=cases[0];el(root,'strong',head);el(root,'p',text,'example45')}
+ if(sourceLinks.length){const sourceBox=detail(root,'Источники технических уточнений');el(sourceBox,'p','Официальная документация и стандарты для уточнённых фактов. Ссылки открываются с интернетом; сам урок доступен офлайн.');for(const url of sourceLinks){const a=el(el(sourceBox,'p'),'a',url);a.href=url;a.target='_blank';a.rel='noopener noreferrer'}}
+
  const steps=el(root,'div',null,'tabs45');
  steps.setAttribute('role','tablist');steps.setAttribute('aria-label','Разделы учебного разбора');
  const body=el(root,'div',null,'body45');body.id=id+'-panel';body.setAttribute('role','tabpanel');body.tabIndex=0;
@@ -267,8 +270,10 @@ function draw(host,data){
   slideDeck(p,cases);
   const all=detail(p,'Все примеры текстом');cases.forEach(([x,y],j)=>{el(all,'h4',(j+1)+'. '+x);el(all,'p',y)})
  });
- if(shelves.length)tab('Смежные главы',p=>{
-  el(p,'p','Материалы других тем доступны здесь же. Открой нужный раздел, если встретилось незнакомое понятие.');
+ if(shelves.length||relatedLinks.length)tab('Смежные темы',p=>{
+  el(p,'p','Не нужно перечитывать целые соседние главы. Открой только ту тему, которая нужна для текущего задания.');
+  for(const ref of relatedLinks){const row=el(p,'div',null,'guide51-related');el(row,'small',ref.kind);const a=el(row,'a',ref.title,'btn');a.href='#'+ref.path}
+
   for(const [name,sections] of shelves){
    const d=detail(p,name);d.ontoggle=()=>{if(!d.open||d.children.length>1)return;
     for(const [t,lines] of sections){el(d,'h3',t);for(const line of Array.isArray(lines)?lines:[lines])el(d,'p',line)}

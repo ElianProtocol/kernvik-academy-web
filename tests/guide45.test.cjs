@@ -133,3 +133,15 @@ test('original technical English lessons receive their own current-topic practic
  assert.ok(data.topicChecks.some(x=>x[0].includes('term1')));assert.ok(data.topicChecks.some(x=>x[0]==='Question'));
  assert.ok(data.cases.some(x=>x[1]==='statement1 — translation1'))
 });
+
+test('5.1 guide keeps neighboring content as canonical lesson links, not duplicate exercise decks',()=>{
+ const lessons=Array.from({length:130},(_,i)=>({title:'Admin '+i,practice:['Practice '+i,['Answer '+i],'Why '+i],terms:[['Term '+i,'Meaning '+i]],error:['Mistake '+i,'Fix '+i],independent:['Task '+i,'Result '+i],refs:[]}));
+ const t={lessons:Object.fromEntries(lessons.map((_,i)=>['s'+i,['Theory '+i,'Example '+i,'Question '+i,'Response '+i]])),gaps:{},neighbours:Array.from({length:130},()=>[1,2,3,4])};
+ const m={theory45:t,sysadmin30:{lessons,modules:[['','','unused'],['','',[0,1,2,3,4]]],labs:[null,{title:'Lab',case:'C',guide:['G'],steps:[['Q',['A'],'W']]}]},sysadmin:{lessons:[]}};
+ // Modules contain arrays in the real pack; fixture mirrors that contract.
+ m.sysadmin30.modules=[['','',[0,1,2,3,4]]];m.sysadmin30.labs=[{title:'Lab'}];
+ const d=window.KV45.make(m,{lessons:[]},'s',0);
+ assert.equal(d.relatedLinks.length,5);assert.ok(d.relatedLinks.some(x=>x.path==='sysadmin/lesson-1'));assert.ok(d.relatedLinks.some(x=>x.path==='sysadmin/lab-0'));
+ assert.equal(d.tables.length,1);assert.equal(d.tables[0][0],'Admin 0');assert.ok(d.topicTasks.every(v=>!v[0].includes('Practice 1')));assert.ok(d.checks.every(v=>!v[0].includes('Question 2')));
+ assert.equal(d.shelves.length,0);
+});

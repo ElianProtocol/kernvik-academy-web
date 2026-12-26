@@ -102,7 +102,7 @@ test('5.0 navigation includes all five new destinations and nested route handlin
  for(const id of ids){assert.equal(destinations.filter(x=>x==='#'+id).length,1);assert.equal(api.pickRoute(ids,'#'+id+'/example'),id)}
  assert.equal(nav.querySelectorAll('a.navlink').find(a=>a.getAttribute('aria-current')==='page').href,'#interview50');
  const group=nav.children.find(x=>x.dataset.navGroup==='career50');assert.ok(group?.open);
- const A=make('div');api.decorateProfession50(A,'portfolio50');assert.equal(A.querySelectorAll('a').length,5);api.decorateProfession50(A,'portfolio50');assert.equal(A.querySelectorAll('a').length,5);
+ const A=make('div');api.decorateProfession50(A,'portfolio50');assert.equal(A.querySelectorAll('a').length,7);api.decorateProfession50(A,'portfolio50');assert.equal(A.querySelectorAll('a').length,7);
  const B=make('div');api.decorateProfession50(B,'memory');assert.equal(B.querySelectorAll('a')[0].href,'#repeat50');
  const patched=api.patchAcademy('const routes={home:renderHome,other:renderOther,};');
  for(const id of ids)assert.ok(patched.includes(id+':id=>'));
@@ -116,4 +116,11 @@ test('freshFor checks normalized persisted progress before new writers; device t
  assert.equal(window.KVProgress.freshFor(s),true);
  stored={...stored,meta:{legacy:2}};assert.equal(window.KVProgress.freshFor(s),false);
  env.storageOK=false;assert.equal(window.KVProgress.freshFor(stored),false);
+});
+test('5.1 working-foundation and SOC practice routes are reachable from navigation, home and nested hashes',()=>{
+ const {api,env,nav}=context();const home=make('a');home.className='navlink';home.href='#home';home.textContent='home';nav.append(home);env.location.hash='#socskills51/ss51-01';api.groupMenu('socskills51');
+ const links=nav.querySelectorAll('a.navlink'),paths=links.map(x=>x.href);for(const r of ['foundation51','socskills51'])assert.equal(paths.filter(x=>x==='#'+r).length,1);
+ assert.equal(links.find(x=>x.getAttribute('aria-current')==='page').href,'#socskills51');
+ const patched=api.patchAcademy('const routes={home:renderHome,other:renderOther,}; const C=window.COURSE, A=1;');
+ assert.match(patched,/foundation51:id=>KVFoundation51.render/);assert.match(patched,/socskills51:id=>KVSocSkills51.render/);assert.match(patched,/correctCourse\(window.COURSE\);window.KVIntegrated.applyAudit51\(window.COURSE\)/)
 });
