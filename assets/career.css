@@ -1,0 +1,33 @@
+/* Career 3.2 — private/offline training workspace */
+.career32 .career-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:14px;margin:12px 0}
+.career32 .career-tile{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:17px;border-radius:14px;border:1px solid var(--line,#7996aa50);background:#7996aa0b;text-decoration:none;color:inherit;overflow-wrap:anywhere}
+.career32 a.career-tile:hover,.career32 a.career-tile:focus-visible{border-color:#68dabc;background:#68dabc0b}
+.career32 .career-tile h3,.career32 .career-tile p{margin:0}.career32 .career-tile>.btn,.career32 .career-tile>button{margin-top:auto}
+.career32 .career-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}
+.career32 .career-actions .btn,.career32 button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.career32 .career-metrics{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+.career32 .sa-metric progress{width:100%;margin-top:5px}
+.career32 .career-panel{border:1px solid var(--line,#7996aa50);border-radius:14px;padding:16px;margin:14px 0;min-width:0;overflow-wrap:anywhere}
+.career32 .career-controls{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px;margin:12px 0}
+.career32 .career-field{display:flex;flex-direction:column;gap:5px;font-size:.9rem;min-width:0;flex:1 1 152px}
+.career32 .career-field input,.career32 .career-field select,.career32 .career-field textarea{width:100%;min-width:0;max-width:100%;box-sizing:border-box;font:inherit;color:inherit;background:var(--panel,#101c2a);border:1px solid var(--line,#7996aa66);border-radius:10px;padding:10px;min-height:44px}
+.career32 .career-field textarea{min-height:90px;resize:vertical;white-space:pre-wrap}
+.career32 .career-tile .career-field{width:100%;flex:0 0 auto}
+[data-theme=light] .career32 .career-field :is(input,select,textarea){background:#fff;color:#152435}
+.career32 .career-choices{display:grid;gap:8px;margin:12px 0}.career32 .career-choices button{text-align:left;padding:12px}
+.career32 .career-task{border-top:1px solid var(--line,#7996aa50);padding:10px 0}.career32 .career-task summary{cursor:pointer;min-height:36px;font-weight:600}
+.career32 .career-hint{white-space:pre-wrap;overflow-wrap:anywhere;display:block;margin:8px 0}
+.career32 .career-console{border:1px solid #536e84;border-radius:12px;background:#0b141f;color:#d4ede6;padding:12px;min-width:0}
+.career32 .career-console-output{margin:0 0 12px;min-height:260px;max-height:420px;white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;background:transparent;color:inherit;border:0;padding:4px}
+.career32 .career-command{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.career32 .career-command span{font:13px ui-monospace,monospace;color:#68dabc;overflow-wrap:anywhere}.career32 .career-command input{flex:1 1 120px;min-width:0;background:#172636;color:white;border:1px solid #536e84;padding:10px;font:14px ui-monospace,monospace;border-radius:8px}
+.career32 .career-answer{border-left:3px solid #68dabc;padding:12px;margin:12px 0;background:#68dabc0c}.career32 .career-status{min-height:1.5em}
+.career32 .career-network{width:100%;height:auto;display:block;border-radius:12px;max-height:500px;object-fit:contain;background:#0d1826}
+.career32 .career-link-list{margin:10px 0}.career32 .career-link-list .actions{border-top:1px solid var(--line,#7996aa40);padding-top:6px;justify-content:space-between}
+.career32 .career-table-wrap{overflow:auto;max-height:420px;border:1px solid var(--line,#7996aa50);border-radius:12px;width:100%;min-width:0}
+.career32 .career-table{width:100%;min-width:790px;border-collapse:collapse;font-size:.82rem}.career32 .career-table th,.career32 .career-table td{text-align:left;padding:8px;border-bottom:1px solid var(--line,#7996aa35);white-space:nowrap}.career32 .career-table td:last-child{white-space:normal;min-width:190px}
+.career32 .career-table th{position:sticky;top:0;background:#243348;color:#f0f5ff;z-index:1}.career32 .career-table input{height:20px;width:20px}.career32 .log-high{background:#d85e6520}.career32 .log-warning{background:#e8bc5c14}
+.career32 .career-report{white-space:pre-wrap;overflow-wrap:anywhere;max-height:280px;overflow:auto;background:#7996aa0c}
+.career32 .career-readiness-row{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;width:100%;align-items:center}.career32 .career-readiness-row .btn{font-size:.85rem;padding:6px 9px;min-height:36px}.career32 .career-big{font-size:1.4rem}
+.career32 .career-plan-item{padding:14px 0;border-top:1px solid var(--line,#7996aa40)}
+.career32 [hidden]{display:none!important}
+@media(max-width:480px){.career32 .career-panel,.career32 .career-tile{padding:12px}.career32 .career-controls{align-items:stretch}.career32 .career-field{flex-basis:100%}.career32 .career-command span{flex-basis:100%}.career32 .career-console-output{min-height:200px}}
