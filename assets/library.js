@@ -45,6 +45,21 @@ note.setAttribute('role','status');
 note.textContent='Отметки хранятся в этом браузере. Автопривязка доступна во вкладке «Офлайн».';
 bar.append(input,note);
 const files=new Map(), queue=new Set();let saved=new Set();
+// Manual associations are current-tab File objects only; never export bytes, paths,
+// names or handles. A restart can leave marks but no accessible manual file.
+const owner54=(()=>{try{return JSON.parse(localStorage.getItem('kv-cloud-session-v1')||'null')?.user?.id}catch{return null}})();
+const ownerStill54=()=>{try{return !!owner54&&JSON.parse(localStorage.getItem('kv-cloud-session-v1')||'null')?.user?.id===owner54}catch{return false}};
+window.KVOffline54Library=Object.freeze({async manualPrefix(ids){
+ const out=Object.create(null);if(!ownerStill54()||!Array.isArray(ids)||ids.length>12)return out;
+ for(const id of ids){
+  if(!ownerStill54())return Object.create(null);
+  if(typeof id!=='string'||!rows.has(id))continue;
+  const file=files.get(id);if(!file||file.streamURL||typeof file.slice!=='function')continue;
+  try{const bytes=await file.slice(0,32).arrayBuffer();if(!ownerStill54())return Object.create(null);if(files.get(id)===file)out[id]=bytes.byteLength>0&&bytes.byteLength<=32?'manual':'unreadable'}
+  catch{if(ownerStill54()&&files.get(id)===file)out[id]='unreadable'}
+ }
+ return out;
+}});
 try{saved=new Set(JSON.parse(localStorage.getItem(key)||'[]'))}catch{}
 const bindingsKey='kv-offline-links-v1';
 let bindings={};
@@ -757,9 +772,10 @@ unlink.onclick=()=>{
 };
 retry.onclick=()=>scanFolder();
 function focusQueue22(){
- if(parent.KVVideo25&&/^#watchlist(?:\/(?:ib|sysadmin))?$/.test(parent.location.hash)){
-  const title=parent.KVVideo25;parent.KVVideo25='';
-  const card=Array.from(document.querySelectorAll('.entry')).find(x=>x.querySelector('h3')?.textContent===title);
+ if((parent.KVVideo54||parent.KVVideo25)&&/^#watchlist(?:\/(?:ib|sysadmin))?$/.test(parent.location.hash)){
+  const id=parent.KVVideo54;parent.KVVideo54='';const oldTitle=parent.KVVideo25;parent.KVVideo25='';
+  const card=id?rows.get(id)?.card:Array.from(document.querySelectorAll('.entry')).find(x=>x.querySelector('h3')?.textContent===oldTitle);
+  const title=card?.querySelector('h3')?.textContent||oldTitle||'';
   if(card?.dataset.track&&card.dataset.track!==activeTrack)selectTrack(card.dataset.track);
   normal.find(t=>t.dataset.tab===(card?.classList.contains('done')?'archive':'queue'))?.click();
   setOffline(false);platform.value='';platform.onchange();

@@ -55,7 +55,7 @@ document.addEventListener?.('visibilitychange',()=>{if(document.hidden)flushDraf
 function render(A,S,save,id=''){
  flushDraft();
  A.replaceChildren();let root=el(A,'div',null,'sa-page cdc34'),head=section(root);
- el(head,'div','KERNVIK ACADEMY · 3.4','eyebrow');el(head,'h1','Cyber Defense Center');el(head,'p','Учебный центр мониторинга SOC L1. Анализируй сигналы, сопоставляй журналы, расставляй приоритеты и передавай инциденты.','muted');
+ el(head,'div','KERNVIK ACADEMY · '+(window.KVRelease?.version||''),'eyebrow');el(head,'h1','Cyber Defense Center');el(head,'p','Учебный центр мониторинга SOC L1. Анализируй сигналы, сопоставляй журналы, расставляй приоритеты и передавай инциденты.','muted');
  const nav=actions(head);for(const [r,t] of [['','Обзор'],['queue','Очередь SOC'],['shifts','Смены'],['siem','Поиск событий'],['reports','Отчёты'],['guide','Справочник']])link(nav,t,'cdc'+(r?'/'+r:''),id===r);
  if(!data){el(head,'p','Для нового центра обнови защищённую офлайн-копию. Старые материалы и записи остаются доступны.','cdc-note');link(head,'Проверка офлайн-копии','ready',true);return}
  const getCase=id=>data.cases.find(c=>c.id===id);
@@ -93,7 +93,7 @@ function render(A,S,save,id=''){
  src.onchange=action.onchange=caseId.onchange=host.oninput=query.oninput=reset;draw();return
  }
  if(id==='reports'){const sec=section(root,'Журнал расследований');metrics(sec);el(sec,'p','Отчёты хранятся в прогрессе академии. Экспорт — локальный текстовый файл. Не добавляй реальные секреты, рабочие журналы или персональные данные.','cdc-note');
- const cs=data.cases.filter(c=>opened(mark(S,c.id))),g=grid(sec);if(!cs.length)el(sec,'p','Пока нет расследований в работе. Начни с очереди SOC.');const ex=btn(sec,'Экспорт журнала (.txt)',()=>download('cyber-defense-journal.txt','KERNVIK Academy · CDC 3.4\nУчебные кейсы\n\n'+cs.map(c=>reportText(c,mark(S,c.id))).join('\n\n---\n\n')));ex.disabled=!cs.length;for(let c of cs){let a=caseTile(g,c),m=mark(S,c.id);if(m.report?.facts)el(a,'p',m.report.facts.slice(0,180),'cdc-preview')}return
+ const cs=data.cases.filter(c=>opened(mark(S,c.id))),g=grid(sec);if(!cs.length)el(sec,'p','Пока нет расследований в работе. Начни с очереди SOC.');const ex=btn(sec,'Экспорт журнала (.txt)',()=>download('cyber-defense-journal.txt','KERNVIK Academy · '+(window.KVRelease?.version||'')+' · CDC (редакция курса 3.4)\nУчебные кейсы\n\n'+cs.map(c=>reportText(c,mark(S,c.id))).join('\n\n---\n\n')));ex.disabled=!cs.length;for(let c of cs){let a=caseTile(g,c),m=mark(S,c.id);if(m.report?.facts)el(a,'p',m.report.facts.slice(0,180),'cdc-preview')}return
  }
  const c=getCase(id);if(!c){link(head,'Вернуться в CDC','cdc',true);return}
  const m=()=>mark(S,c.id);

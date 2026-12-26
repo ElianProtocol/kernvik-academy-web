@@ -35,7 +35,7 @@ document.addEventListener?.('visibilitychange',()=>{if(document.hidden)flushDraf
 function render(A,S,save,id=''){
  flushDraft();
  A.replaceChildren();let root=el(A,'div',null,'sa-page homelab33'),head=section(root);
- el(head,'div','KERNVIK ACADEMY · 3.3','eyebrow');el(head,'h1','Homelab');el(head,'p','Настоящий домашний IT-стенд: создавай виртуальные машины на ПК, выполняй лабораторные по инструкции на планшете.','muted');
+ el(head,'div','KERNVIK ACADEMY · '+(window.KVRelease?.version||''),'eyebrow');el(head,'h1','Homelab');el(head,'p','Настоящий домашний IT-стенд: создавай виртуальные машины на ПК, выполняй лабораторные по инструкции на планшете.','muted');
  const nav=actions(head);for(const [r,t] of [['','Обзор'],['plan','Планировщик и схема'],['prep','Подготовка офлайн'],['journal','Журнал']])link(nav,t,'homelab'+(r?'/'+r:''),id===r);
  if(!data){el(head,'p','Обнови защищённую офлайн-копию, чтобы получить Homelab. Старые материалы и записи остаются доступны.');link(head,'Проверка офлайн-копии','ready',true);return}
  const state=()=>S.meta?.homelab33||{};
@@ -64,7 +64,7 @@ function render(A,S,save,id=''){
  }
  if(id==='journal'){
  const sec=section(root,'Журнал практики');metrics(sec);el(sec,'p','Сохраняются только твои отметки и текстовые записи. Не добавляй пароли, токены, рабочие журналы или персональные данные. Записи синхронизируются по существующему механизму прогресса.','hl-note');
- button(sec,'Экспорт журнала (.txt)',()=>{let lines=['KERNVIK ACADEMY · Homelab 3.3','Личный учебный журнал',''];for(let l of data.labs){let m=mark(S,l.id);lines.push(l.title+' — '+count(m.steps,6)+'/6 шагов, '+count(m.quiz,2)+'/2 вопросов; '+(finished(m)?'завершено':'не завершено'),m.evidence||'','')}let u=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download='homelab-journal.txt';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)});
+ button(sec,'Экспорт журнала (.txt)',()=>{let lines=['KERNVIK ACADEMY · '+(window.KVRelease?.version||'')+' · Homelab (редакция курса 3.3)','Личный учебный журнал',''];for(let l of data.labs){let m=mark(S,l.id);lines.push(l.title+' — '+count(m.steps,6)+'/6 шагов, '+count(m.quiz,2)+'/2 вопросов; '+(finished(m)?'завершено':'не завершено'),m.evidence||'','')}let u=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download='homelab-journal.txt';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)});
  let g=grid(sec);for(let l of data.labs){let t=labtile(g,l),m=mark(S,l.id);if(m.evidence)el(t,'p',m.evidence,'hl-evidence')}return
  }
  let mod=data.modules.find(x=>x.id===id);if(mod){let sec=section(root,mod.title);el(sec,'p',mod.desc);let g=grid(sec);for(let key of mod.labs)labtile(g,lookup(key));return}

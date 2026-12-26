@@ -17,7 +17,7 @@ function records(v){
 // These records contain interdependent fields: e.g. due/stage/rating,
 // completion/sections, clock/cases/journal. Merging their leaves can
 // manufacture a state neither device produced. Disjoint IDs still merge.
-const atomicMaps={repeat50:'items',portfolio50:'projects',workshift50:'shifts',socskills51:'labs'};
+const atomicMaps={repeat50:'items',portfolio50:'projects',workshift50:'shifts',socskills51:'labs',socskills54:'labs'};
 function atomicRecord(path){if(path[0]!=='meta')return false;if(path.length===4&&Object.hasOwn(atomicMaps,path[1])&&atomicMaps[path[1]]===path[2])return true;return path.length===5&&path[1]==='interview50'&&path[2]==='roles'&&['soc','sa'].includes(path[3])}
 function merge(base,local,remote){const conflicts=[];function visit(b,l,r,path){if(equal(l,r))return l;if(equal(l,b))return r;if(equal(r,b))return l;
 if(atomicRecord(path)){conflicts.push(path.join('.'));return l;}

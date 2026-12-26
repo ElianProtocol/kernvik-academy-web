@@ -18,7 +18,7 @@ class Elem{
  }
  querySelector(q){return this.querySelectorAll(q)[0]??null}
 }
-const make=t=>new Elem(t);
+const make=t=>new Elem(t),walk=n=>[n,...n.children.flatMap(walk)];
 function context(){
  const body=make('body'),nav=make('nav'),sidebar=make('aside'),main=make('main'),app=make('div'),crumb=make('span'),top=make('button'),bar=make('nav'),bottom=make('button'),backdrop=make('button');
  nav.id='nav';sidebar.id='sidebar';app.id='app';crumb.id='crumb';top.id='menuBtn';bottom.dataset.menu='';bar.append(bottom);sidebar.append(nav);main.append(top,crumb,app);body.append(sidebar,main,bar,backdrop);const h1=make('h1');h1.textContent='Тема';app.append(h1);
@@ -47,9 +47,9 @@ test('sidebar grouping preserves all old destinations, counter node and one acti
  assert.equal(links.filter(a=>a.getAttribute('aria-current')==='page').length,1);
  assert.equal(links.find(a=>a.getAttribute('aria-current')==='page').href,'#theory');
  assert.equal(links.find(a=>a.hash==='#cards').querySelector('#memoryNavCount'),counter);
- const review=nav.children.find(x=>x.dataset.navGroup==='review');review.open=true;review.events.toggle();
+ const review=walk(nav).find(x=>x.dataset.navGroup==='review');review.open=true;review.events.toggle();
  reconstruct();env.location.hash='#watchlist';api.groupMenu('watchlist');
- assert.equal(nav.children.find(x=>x.dataset.navGroup==='review').open,true);
+ assert.equal(walk(nav).find(x=>x.dataset.navGroup==='review').open,true);
 });
 test('both mobile menu triggers share backdrop and inert state; close restores the trigger',()=>{
  const {api,env,sidebar,main,bar,top,bottom,backdrop}=context();
@@ -101,7 +101,7 @@ test('5.0 navigation includes all five new destinations and nested route handlin
  const destinations=nav.querySelectorAll('a.navlink').map(a=>a.href);
  for(const id of ids){assert.equal(destinations.filter(x=>x==='#'+id).length,1);assert.equal(api.pickRoute(ids,'#'+id+'/example'),id)}
  assert.equal(nav.querySelectorAll('a.navlink').find(a=>a.getAttribute('aria-current')==='page').href,'#interview50');
- const group=nav.children.find(x=>x.dataset.navGroup==='career50');assert.ok(group?.open);
+ const group=walk(nav).find(x=>x.dataset.navGroup==='career50');assert.ok(group?.open);
  const A=make('div');api.decorateProfession50(A,'portfolio50');assert.equal(A.querySelectorAll('a').length,7);api.decorateProfession50(A,'portfolio50');assert.equal(A.querySelectorAll('a').length,7);
  const B=make('div');api.decorateProfession50(B,'memory');assert.equal(B.querySelectorAll('a')[0].href,'#repeat50');
  const patched=api.patchAcademy('const routes={home:renderHome,other:renderOther,};');
@@ -123,4 +123,12 @@ test('5.1 working-foundation and SOC practice routes are reachable from navigati
  assert.equal(links.find(x=>x.getAttribute('aria-current')==='page').href,'#socskills51');
  const patched=api.patchAcademy('const routes={home:renderHome,other:renderOther,}; const C=window.COURSE, A=1;');
  assert.match(patched,/foundation51:id=>KVFoundation51.render/);assert.match(patched,/socskills51:id=>KVSocSkills51.render/);assert.match(patched,/correctCourse\(window.COURSE\);window.KVIntegrated.applyAudit51\(window.COURSE\)/)
+});
+
+test('5.4 primary sidebar has seven learning actions and full accessible route directory',()=>{
+ const {api,env,nav}=context(),ids=['home','study','foundation51','sysadmin','ib','english','repeat50','ready','watchlist','settings','profile','memory','theory','old-route'];
+ for(const id of ids){const a=make('a');a.className='navlink';a.href='#'+id;a.textContent=id;nav.append(a)}
+ api.groupMenu('home');const primary=nav.children[0],directory=nav.children[1];assert.equal(primary.className,'academy-nav-primary');assert.equal(primary.querySelectorAll('a.navlink').length,7);assert.equal(directory.tagName,'DETAILS');assert.equal(directory.open,false);assert.equal(directory.children[0].tagName,'SUMMARY');
+ for(const id of ids)assert.equal(nav.querySelectorAll('a.navlink').filter(a=>a.href==='#'+id).length,1);
+ env.location.hash='#ready';api.groupMenu('ready');assert.equal(nav.children[1].open,true);assert.ok(walk(nav.children[1]).some(x=>x.open&&x.dataset.navGroup==='quick'));assert.equal(nav.querySelectorAll('a.navlink').filter(a=>a.getAttribute('aria-current')==='page').length,1)
 });

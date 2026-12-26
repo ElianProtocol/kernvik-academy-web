@@ -206,6 +206,37 @@ window.KVReadiness50=(()=>{
   }else note(c,'Нет доступной сводки проектов в текущей копии.');
   link(c,'Открыть портфолио','portfolio50','btn primary')
  }
+ function masteryEvidence(p,ctx,role){
+  let model;try{model=window.KVMastery54?.model?.(ctx)}catch{return}if(!model?.rows)return;
+  const prefix=roles[role]?.prefix,rows=Object.values(model.rows).filter(r=>!prefix||r.id[0]===prefix);
+  if(!rows.length)return;
+  const c=card(p,'Как закреплены знания','r50-card mastery54-summary');
+  note(c,'Отдельные виды учебных доказательств, не оценка владения профессией. Связь навыка с уроком или лабораторией не является независимым экзаменом по каждому навыку.');
+  el(c,'p','Прямой зачёт урока: '+rows.filter(r=>r.passed).length+' / '+rows.length);
+  const saRows=rows.filter(r=>r.read!==null);
+  if(saRows.length)el(c,'p','Теория отмечена изученной (SysAdmin): '+saRows.filter(r=>r.read===true).length+' / '+saRows.length+'.');
+  if(rows.some(r=>r.id[0]==='i'))el(c,'p','В ИБ отдельная отметка чтения не отслеживается.');
+  el(c,'p','Сохранённые отметки учебных симуляций: '+rows.filter(r=>r.practiceMarks>0).length+' уроков; пересчитанные базовые ответы связанных SOC-лабораторий: '+rows.filter(r=>r.practiceVerified).length+' уроков; сохранённые проверки переноса: '+rows.filter(r=>r.practiceTransfer).length+' уроков.');
+  el(c,'p','Датированная самооценка запоминания: '+rows.filter(r=>r.recall?.length).length+' уроков.');
+  if(rows.some(r=>r.id[0]==='i'))el(c,'p','«Вспомнил» в более позднюю дату после датированного зачёта ИБ: '+rows.filter(r=>r.delayed>0).length+' уроков.');
+  if(saRows.length)note(c,'Для SysAdmin фактическая дата зачёта не хранится; точный интервал от зачёта не определяется.');
+  if(!model.recallValid)note(c,'Записи повторения недоступны или не распознаны. Не считаем их подтверждённым повторением.');
+  const gaps=rows.filter(r=>r.gap);el(c,'p','Темы без прямого зачёта или с сигналом для повторения: '+gaps.length+'.');
+  if(gaps.length){const d=el(c,'details');el(d,'summary','Посмотреть темы и открыть урок');for(const r of gaps){const li=el(d,'p');link(li,r.title,r.route,'r50-tag')}}
+  const skills=(model.skills||[]).filter(s=>!prefix||s.lessonIds.some(id=>id[0]===prefix));
+  if(skills.length){const d=el(c,'details');el(d,'summary','Связанные доказательства по навыкам · '+skills.length);
+   for(const s of skills){const row=el(d,'article',null,'r50-next-item');link(row,s.title,shortcut(s.id),'r50-tag');el(row,'small','Зачёт связанных уроков: '+s.direct.length+'; отметки симуляций: '+s.practiceMarks.length+'; пересчитанные связанные лаборатории: '+s.practiceVerified.length+'; сохранённый перенос: '+s.practiceTransfer.length+'; датированная самооценка: '+s.recall.length+'; сигнал повторения: '+s.gaps.length+'.')}
+  }
+  link(c,'Повторить материал','repeat50');
+  if((!role||role==='soc')&&model.soc){const soc=model.soc,labCard=card(p,'Практикум SOC · проверенные учебные ответы');
+   el(labCard,'p','Проверено '+soc.checkedLabs+' / '+soc.total+' базовых лабораторий. Перенос навыка: '+soc.transferCheckedLabs+' проверено, '+soc.transferPassedLabs+' без ошибок.');
+   if(!soc.transferStateValid)note(labCard,'Результаты переноса недоступны или не распознаны; базовые проверки остаются отделены.');
+   for(const l of soc.labs){const row=el(labCard,'article',null,'r50-next-item');link(row,l.title,l.route);el(row,'small',l.result?'Последняя базовая проверка: '+l.result.checked+'/'+l.result.total+' · '+new Date(l.result.checkedAt).toLocaleDateString('ru-RU'):'Базовая проверка не пройдена');if(l.transfer)el(row,'small','Сохранённая проверка переноса: '+l.transfer.checked+'/'+l.transfer.total+' · '+new Date(l.transfer.checkedAt).toLocaleDateString('ru-RU'));
+    if(l.result?.missed>0||l.transfer?.missed>0){note(row,'Повтори связанные темы: это сигнал по лаборатории целиком, не ошибка в отдельном вопросе урока.');for(const id of l.lessons){const to=path(id);if(to)link(row,titleOf(id,ctx),to,'r50-tag')}}
+   }
+   link(labCard,'Открыть практикум','socskills51');
+  }
+ }
  function evidence(p,role,S,exam){
   const section=card(p,'Отдельные учебные доказательства');note(section,'Эти результаты показываются рядом, но не суммируются с покрытием уроков и не переводятся в вероятность трудоустройства.');
   const g=el(section,'div',null,'r50-evidence-grid');examCard(g,role,exam);interviewCard(g,S,role);shiftCard(g,S,role);portfolioCard(g,S,role);
@@ -225,6 +256,7 @@ window.KVReadiness50=(()=>{
   if(map){const info=el(root,'p','Один и тот же навык может относиться к обоим трекам. Внутри трека он учитывается один раз; проценты двух треков не складываются.','r50-note');info.classList.add('r50-overlap-note')}
   else {const fallback=card(root,'Нужна новая защищённая копия');note(fallback,'Карту навыков не удалось проверить. Уроки, прежние отметки и скачанные материалы остаются доступны.');link(fallback,'Без интернета','ready','btn primary')}
   actionsPanel(root,active);
+  masteryEvidence(root,ctx,active);
   if(active){evidence(root,active,S,exams[active]);mapDetails(root,active,map?.profiles[active],ctx,map)}
   else {const next=card(root,'Выбери трек для подробного разбора');note(next,'В треке доступны области с пробелами, связанный урок, предложения для повторения и отдельные результаты практики.');const a=line(next);link(a,'SOC L1','readiness50/soc','btn primary');link(a,'Junior SysAdmin','readiness50/sa')}
  }

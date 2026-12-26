@@ -47,7 +47,7 @@ function decorate(ctx,route){
  document.body.classList.toggle('eco38',!!v.eco);
  if(route==='home'){
   if(v.layout)A.querySelectorAll('.kv35-shortcuts,.academy-shared,.widget37'+(v.layout===1?',.kv35-metrics':'')).forEach(x=>x.hidden=true);
-  const hero=A.querySelector('.kv35-actions');if(hero)hero.prepend(link(hero,'Начать сегодняшний день','study',true));
+  const hero=A.querySelector('.kv35-actions');if(hero)hero.prepend(link(hero,'Учебный центр','study'));
   const root=A.querySelector('.academy-tracks');if(root){const a=tile(root,'IT-фундамент',Object.keys(v.done||{}).length+' / 75 · с нуля','study/base');a.className='foundation38';root.prepend(a)}
  }
  if(route==='settings'){const b=A.querySelector('#resetProgress');if(b)b.addEventListener('click',ev=>{try{if(window.KVProgress?.writable?.()===false||window.KVProgress?.freshFor?.(S)===false){ev.stopImmediatePropagation();alert('Прогресс изменился или хранилище недоступно. Обнови страницу перед сбросом.');return}if(prompt('Для сброса введи СБРОС. Сначала будет создана локальная копия.')!=='СБРОС'){ev.stopImmediatePropagation();return}if(window.KVProgress?.writable?.()!==true||window.KVProgress?.freshFor?.(S)!==true){ev.stopImmediatePropagation();alert('Прогресс изменился во время подтверждения. Сброс отменён.');return}snapshot(S)}catch{ev.stopImmediatePropagation();alert('Не удалось создать копию. Сброс отменён.')}},true)}
@@ -233,7 +233,12 @@ function render(ctx,id=''){
   try{for(const x of JSON.parse(localStorage.getItem('kv-backup38:'+owner())||'[]'))btn(row(copies),new Date(x.time).toLocaleString('ru-RU'),()=>file('KERNVIK-'+x.time,x.s))}catch{}
   link(row(copies),'Импорт','settings');return
  }
- const b=box(root,'Сегодня · '+new Date().toLocaleDateString('ru-RU')),r=row(b);
+ // The unified daily planner is primary; the previous IT-foundation day
+ // remains reachable with all of its controls and existing progress.
+ const todayPlan=id===''?window.KVToday54?.render?.(ctx,root):null;
+ const legacy=todayPlan?el(root,'details',null,'legacy-today54 card'):root;
+ if(todayPlan)el(legacy,'summary','Прежний план IT-фундамента и настройки дня');
+ const b=box(legacy,(todayPlan?'План IT-фундамента':'Сегодня')+' · '+new Date().toLocaleDateString('ru-RU')),r=row(b);
  link(r,v.entry?'Повторить входной тест':'Входной тест · 8 вопросов','study/entry');btn(r,v.light?'Обычный день':'Я сегодня устал',()=>{set('light',!v.light);refresh()});
  btn(r,v.eco?'Отключить экономию':'Экономия батареи',()=>{set('eco',!v.eco);document.body.classList.toggle('eco38',!!v.eco);refresh()});
  const picks=[...accuracy.filter(x=>x[2]&&x[1]<x[2]).map(x=>x[3]),...v.entry?.weak||[]],weak=picks[0]??2;

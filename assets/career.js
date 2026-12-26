@@ -66,7 +66,7 @@ function careerStats(S){
 function shiftDone(shift,s){return [...shift[4],shift[5]].every(id=>company.tickets.find(t=>t.id===id)?.steps.every((_,j)=>s?.tickets?.[id]?.steps?.[j]===true))}
 function render(A,S,save,id,{C,lessonDone}={}){
  A.replaceChildren();const root=el(A,'div',null,'sa-page career32');
- const head=section(root);el(head,'div','KERNVIK ACADEMY · 3.2','eyebrow');el(head,'h1','Career Mode');el(head,'p','Подготовка к реальным рабочим задачам, собеседованиям и переходу в информационную безопасность. Все системы и журналы в тренажёрах учебные.','muted');
+ const head=section(root);el(head,'div','KERNVIK ACADEMY · '+(window.KVRelease?.version||''),'eyebrow');el(head,'h1','Career Mode');el(head,'p','Подготовка к реальным рабочим задачам, собеседованиям и переходу в информационную безопасность. Все системы и журналы в тренажёрах учебные.','muted');
  const mainLinks=[['','Обзор'],['shifts','Смены'],['terminal','Терминалы'],['interview','Собеседования'],['network','Сети'],['siem','SIEM'],['plan','План'],['ready','Готовность']];
  const part=(id||'').split('-')[0],page=({shift:'shifts',net:'network',log:'siem'}[part]||part);
  const nav=actions(head);mainLinks.forEach(([k,label])=>link(nav,label,'career'+(k?'/'+k:''),(!id&&!k)||page===k));
