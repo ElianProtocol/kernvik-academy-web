@@ -45,3 +45,8 @@ test('same new interview item collision does not create a combined attempt',()=>
  const b={meta:{}},l={meta:{interview50:{version:1,roles:{soc:{'soc-01':{revealed:true}}}}}},r={meta:{interview50:{version:1,roles:{soc:{'soc-01':{reviewed:true}}}}}};
  const m=merge(b,l,r);assert.deepEqual(m.conflicts,['meta.interview50.roles.soc.soc-01']);assert.deepEqual(json(m.value.meta.interview50.roles.soc['soc-01']),{revealed:true})
 });
+test('5.1 SOC practice merges separate labs but never combines same-lab answer arrays from tabs',()=>{
+ const b={meta:{socskills51:{revision:1,labs:{'ss51-01':{answers:[0,1],checkedAt:1}}}}},l=clone(b),r=clone(b);
+ l.meta.socskills51.labs['ss51-01'].answers=[1,1];r.meta.socskills51.labs['ss51-01'].checkedAt=2;r.meta.socskills51.labs['ss51-02']={answers:[0],checkedAt:3};
+ const m=merge(b,l,r);assert.deepEqual(m.conflicts,['meta.socskills51.labs.ss51-01']);assert.deepEqual(json(m.value.meta.socskills51.labs['ss51-01']),l.meta.socskills51.labs['ss51-01']);assert(m.value.meta.socskills51.labs['ss51-02'])
+});

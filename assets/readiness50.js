@@ -171,7 +171,7 @@ window.KVReadiness50=(()=>{
  function examCard(p,role,exam){
   const c=card(p,'Учебный экзамен');pill(c,'Проверка ответов','r50-evidence');
   if(exam.status==='verified'){
-   el(c,'strong',exam.percent+'% · '+(exam.pass?'учебный зачёт':'нужна дополнительная практика'),'r50-score');el(c,'p',exam.earned+' / '+exam.max+' баллов · '+new Date(exam.submittedAt).toLocaleDateString('ru-RU'));progress(c,exam.earned,exam.max,'Баллы последнего учебного экзамена');note(c,'Зачёт требует ≥80% в целом, ≥60% в каждом блоке и правильных решений всех критических вопросов.');
+   el(c,'strong',exam.percent+'% · '+(exam.pass?'учебный зачёт':'нужна дополнительная практика'),'r50-score');el(c,'p',exam.earned+' / '+exam.max+' баллов · '+new Date(exam.submittedAt).toLocaleDateString('ru-RU'));progress(c,exam.earned,exam.max,'Баллы последнего учебного экзамена');note(c,'Зачёт требует ≥80% в целом, ≥60% в каждом блоке и правильных решений всех критических заданий, попавших в эту попытку.');
    if(exam.critical)note(c,'Критических пробелов в этой попытке: '+exam.critical+'.');
    const weak=exam.domains.filter(d=>d.percent<80).sort((a,b)=>a.percent-b.percent);
    if(weak.length){el(c,'h3','Области для повторения');for(const d of weak){const row=el(c,'div',null,'r50-exam-domain');el(row,'strong',d.title+' · '+d.percent+'%');el(row,'small',d.percent<60?'Минимум по блоку не достигнут':'Рекомендовано закрепить');if(d.review)link(row,'Повторить тему',d.review,'r50-tag')}}

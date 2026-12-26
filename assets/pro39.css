@@ -153,3 +153,7 @@ body:has(.pro39) .kv-status[data-mode=offline][hidden]{display:none}
 .guide45 .recall47-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .guide45 .recall47 :is(button){min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;padding:10px 14px}
 @media(max-width:480px){.guide45 .recall47-actions>*{flex:1 1 100%}}
+/* Related chapters stay in their own canonical lessons rather than copied here. */
+.guide45 .guide51-related{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:10px 0;border-bottom:1px solid var(--border)}
+.guide45 .guide51-related small{color:var(--muted);font-size:12px}
+.guide45 .guide51-related .btn{width:fit-content;max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere;min-height:44px}
