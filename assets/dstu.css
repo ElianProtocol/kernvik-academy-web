@@ -74,3 +74,13 @@ body:has(.kv-status[data-mode=offline]:not([hidden])) #dstu .bookoffline{display
 body:has(#dstu .reader) .kv-status[data-mode=offline]{display:none}
 .dstu-intake-status{border-inline-start:4px solid var(--accent,#69ddd3);margin:12px 0}
 .dstu-intake-status p{margin:8px 0 0;line-height:1.55}.dstu-intake-status a{overflow-wrap:anywhere}
+
+/* Lean lesson route: the complete reader is still reachable at its original URLs. */
+#dstu .dshort{display:grid;gap:8px;min-width:0}
+#dstu .dshort h2,#dstu .dshort h3,#dstu .dbookcompact h3,#dstu .drelated h3{margin:0}
+#dstu .dshort .dcall,#dstu .dshort .dintro{margin:0}
+#dstu .dbookcompact{padding:14px;margin:18px 0;display:grid;gap:7px}
+#dstu .dbookcompact progress{margin:4px 0}
+#dstu .drelated{padding:14px 0 8px;display:grid;gap:8px;min-width:0}
+#dstu .drelated .drow{margin-top:0}
+#dstu .dguide .dcurrent{border-left:3px solid var(--accent)}

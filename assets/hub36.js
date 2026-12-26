@@ -53,14 +53,15 @@ function render(ctx,id=''){
  const again=()=>render(ctx,id),role=v.role==='sa'?'sa':'ib',roles=[['ib','SOC L1'],['sa','Junior SysAdmin']];
  function choose(p){select(p,'Направление',roles,role,x=>{write({role:x});again()})}
  const sys=KVWork.sysStats(S),st=KVCareer.stats(S),ib=C.lessons.filter(lessonDone).length;
- const bank=KVCareer.bank(role),sa=role==='sa';
+ const bank=KVCareer.bank(role),sa=role==='sa',focus=KVCareer.focusStats(S,role,C),focusBank=focus.available?bank.filter(q=>focus.ids.includes(q[0])):[];
  const skills=sa?[[sys.done,sys.total,'Системное администрирование','sysadmin'],[sys.labs,12,'Практикум','sysadmin/labs'],[KVHomelab.stats(S).labs,30,'Homelab','homelab'],[st.network,4,'Сети','career/network']]:
  [[ib,C.lessons.length,'Основы ИБ','ib'],[KVCDC.stats(S).done,50,'Расследования','cdc'],[st.siem,6,'Анализ журналов','career/siem']];
- skills.push([st.terminal,30,'Терминалы','hub/desk'],[st.known(role),bank.length,'Вопросы по профессии','career/interview-'+role]);
+ skills.push([st.terminal,30,'Терминалы','hub/desk']);if(focus.available&&focus.total)skills.push([focus.known,focus.total,sa?'Вопросы по профессии':'Доп. карточки ИБ · самооценка','career/interview-'+role]);
  const sorted=skills.filter(x=>x[1]).sort((a,b)=>a[0]/a[1]-b[0]/b[1]);
- const results=v.results?.[role],weak=bank.filter(q=>results?.errors?.includes(q[0])||st.state.questions?.[q[0]]?.known===false);
+ const results=v.results?.[role],weak=focusBank.filter(q=>results?.errors?.includes(q[0])||st.state.questions?.[q[0]]?.known===false);
  if(id==='skills'){
   const box=section(root,'Карта компетенций');choose(row(box));e(box,'p','Доля выполненных заданий в учебных разделах. Общие терминалы учитываются в обоих направлениях.');
+  if(!sa)e(box,'p','История полного банка ИБ: '+focus.fullKnown+'/'+focus.fullTotal+'. '+(focus.available?'Повторение: '+focus.repeatKnown+'/'+focus.repeatTotal+'; не входит в основной ориентир.':'Основной набор пока не определён — нужна полная учебная копия.'));
   for(const [done,total,name,path] of sorted){const a=tile(box,path,name,done+' из '+total+' · '+Math.round(done/total*100)+'%');a.className='meter36';const bar=e(a,'progress');bar.max=total;bar.value=done;bar.setAttribute('aria-label',name)}
   link(row(box),'Составить план','hub',true);return
  }
@@ -122,11 +123,12 @@ function render(ctx,id=''){
   const exam=id==='exam',box=section(root,exam?'Экзамен · 10 вопросов':'Пробное интервью'),session=v.session;
   if(!bank.length){e(box,'p','Банк вопросов отсутствует в копии.');link(box,'Проверить копию','ready');return}
   if(!exam){
-   choose(row(box));e(box,'p','Ответь своими словами, сравни с эталоном и оцени себя. В начале подборки идут вопросы для повторения.');
-   const list=[...weak.slice(0,1),...shuffle(weak.slice(1)),...shuffle(bank.filter(x=>!weak.includes(x)))].slice(0,5),area=div(box);let i=0,score=0;
+   choose(row(box));e(box,'p','Ответь своими словами, сравни с эталоном и оцени себя. В начале подборки идут слабые вопросы основного набора; дубликаты курса доступны в полном банке.');
+   if(!focusBank.length){e(box,'p','Нет доступных карточек основного набора. Прежняя история сохранена.');link(row(box),'Весь банк и повторение','career/interview-'+role);return}
+   const list=[...weak.slice(0,1),...shuffle(weak.slice(1)),...shuffle(focusBank.filter(x=>!weak.includes(x)))].slice(0,5),area=div(box);let i=0,score=0;
    function ask(){
     area.replaceChildren();if(i===list.length){e(area,'h3','Уверенных ответов · '+score+' из '+i);button(area,'Новая пятёрка',again);return}
-    const [key,topic,q,a,why,path]=list[i];e(area,'p',(i+1)+' / 5 · '+topic);e(area,'h3',q);const t=e(area,'textarea');t.placeholder='Твой ответ или ход рассуждений. Можно ответить вслух.';t.maxLength=2000;
+    const [key,topic,q,a,why,path]=list[i];e(area,'p',(i+1)+' / '+list.length+' · '+topic);e(area,'h3',q);const t=e(area,'textarea');t.placeholder='Твой ответ или ход рассуждений. Можно ответить вслух.';t.maxLength=2000;
     const reveal=button(area,'Сравнить с эталоном',()=>{reveal.remove();e(area,'h3',a);e(area,'p',why);const r=row(area);
      for(const ok of [true,false])button(r,ok?'Ответил уверенно':'Повторить',()=>{S.meta.career32??={};const c=S.meta.career32;c.questions??={};c.questions[key]={...c.questions[key],seen:true,known:ok};if(ok)score++;write({});i++;ask()},ok);
      link(r,'Разобрать тему',path)},true)

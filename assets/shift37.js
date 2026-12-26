@@ -200,21 +200,23 @@ function render({A,C,S,save,lessonDone},id=''){
   link(row(root),'Карточки ИБ','memory');link(row(root),'Ошибки экзамена','hub/exam');return
  }
  if(id==='career'){
-  const b=box(root,'Готовность к первой работе'),st=KVCareer.stats(S),sys=KVWork.sysStats(S);
+  const b=box(root,'Готовность к первой работе'),st=KVCareer.stats(S),sys=KVWork.sysStats(S),focus=KVCareer.focusStats(S,'ib',C);
   el(b,'p','Учебный ориентир по двум ролям. В расчёте равный вес имеют практика и твоя самооценка. Сверяй требования с конкретной вакансией.');
+  el(b,'p','История банка ИБ: '+focus.fullKnown+'/'+focus.fullTotal+' уверенных ответов; '+(focus.available?'основной набор '+focus.known+'/'+focus.total+', повторение '+focus.repeatKnown+'/'+focus.repeatTotal+'.':'основной набор пока не определён — требуется полная учебная копия.')+' Повторение не увеличивает обязательный ориентир.');
   const roles=['Junior SysAdmin','SOC L1'],requirements=[['TCP/IP, DHCP и DNS','Linux и Windows Server','AD и права доступа','Мониторинг и резервные копии'],['Сети и аутентификация','Журналы Windows и Linux','Проверка событий в SIEM','Оценка влияния и эскалация']];
   const paths=[['sysadmin/subnets','hub/desk','shift/staff','homelab'],['ib','hub/desk','career/siem','cdc']];
   const panels=div(b,'columns37');
   roles.forEach((role,i)=>{const a=div(panels,'pad37'),rating=el(a,'h3'),bar=el(a,'progress'),plan=div(a);bar.max=100;bar.setAttribute('aria-label',role);
-   const practice=i?[KVCDC.stats(S).done/50,st.siem/6,st.known('ib')/300]:[(sys.done||0)/130,(sys.labs||0)/12,st.known('sa')/300];
+   const practice=i?[KVCDC.stats(S).done/50,st.siem/6,...(focus.available&&focus.total?[focus.known/focus.total]:[])]:[(sys.done||0)/130,(sys.labs||0)/12,st.known('sa')/300];
    function update(){const missing=requirements[i].map((x,j)=>v.check?.[i+'-'+j]?null:j).filter(x=>x!=null);
-    const pct=Math.round(50*(1-missing.length/4+practice.reduce((x,y)=>x+y,0)/3));rating.textContent=role+' · '+pct+'%';bar.value=pct;plan.replaceChildren();el(plan,'p','Следующий шаг');const k=missing[0];
+    const pct=Math.round(50*(1-missing.length/4+practice.reduce((x,y)=>x+y,0)/practice.length));rating.textContent=role+' · '+pct+'%'+(i&&!focus.available?' (неполная оценка)':'');bar.value=pct;plan.replaceChildren();el(plan,'p','Следующий шаг');const k=missing[0];
     link(plan,k==null?'Проверить себя':requirements[i][k],k==null?'hub/exam':paths[i][k])
    }
    requirements[i].forEach((t,j)=>{const l=el(a,'label',null,'toggle36'),c=el(l,'input'),key=i+'-'+j;c.type='checkbox';l.append(t);c.checked=!!v.check?.[key];c.onchange=()=>{v.check??={};v.check[key]=c.checked;write();update()}});update()
   });
   const practice=box(root,'Собеседование с уточнениями'),controls=row(practice),qa=div(practice);
-  for(const [i,title] of roles.entries())btn(controls,title,()=>{const bank=KVCareer.bank(i?'ib':'sa'),q=bank[Math.floor(Math.random()*bank.length)];if(!q)return;
+  el(practice,'p','Для SOC L1 по умолчанию используются дополнительные карточки, а не дубликаты курса.');link(controls,'Весь банк ИБ и повторение','career/interview-ib');
+  for(const [i,title] of roles.entries())btn(controls,title,()=>{const full=KVCareer.bank(i?'ib':'sa'),bank=i?(focus.available?full.filter(x=>focus.ids.includes(x[0])):[]):full,q=bank[Math.floor(Math.random()*bank.length)];if(!q){qa.replaceChildren();el(qa,'p','В основном наборе нет доступных вопросов. Полный банк и повторение сохранены.');link(qa,'Открыть банк','career/interview-'+(i?'ib':'sa'));return;}
    qa.replaceChildren();el(qa,'h3',q[2]);const draft=el(qa,'textarea');draft.placeholder='Ответ своими словами. Черновик останется здесь до ухода со страницы.';
    btn(qa,'Уточнить',function(){this.remove();el(qa,'h3',draft.value.trim().length<40?'Объясни выбор. Какой факт из темы «'+q[1]+'» его подтверждает?':'Как проверишь результат и что сделаешь, если гипотеза не подтвердится?');el(qa,'textarea');btn(qa,'Разбор',function(){this.remove();el(qa,'p',q[3]+' · '+q[4]);el(qa,'p','Сверь ответ с эталоном. Назови источник данных, проверку и безопасный следующий шаг.');link(qa,'Материал',q[5])})})
   });

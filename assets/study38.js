@@ -25,6 +25,12 @@ function select(p,t,list,v,fn){const l=el(p,'label',t),s=el(l,'select');list.for
 const day=(d=new Date())=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000;
 const date=n=>new Date(n*86400000).toISOString().slice(0,10);
 const today=()=>day(),lesson=i=>media.sysadmin30?.lessons?.[syllabus[i]],name=i=>lesson(i)?.title||'Нужна полная копия';
+// The current six-month plan starts January 2027, then rolls from the
+// current local calendar month. It does not erase December activity.
+function planMonths53(now=new Date()){
+ const start=now.getFullYear()*12+now.getMonth(),first=Math.max(start,2027*12);
+ return Array.from({length:6},(_,i)=>new Date(Math.floor((first+i)/12),(first+i)%12,1));
+}
 const shuffle=x=>{const a=x.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const state=S=>S.meta?.learn38||{};
 function save38(ctx,v){ctx.S.meta??={};ctx.S.meta.learn38=v;ctx.save()}
@@ -44,12 +50,22 @@ function decorate(ctx,route){
   const hero=A.querySelector('.kv35-actions');if(hero)hero.prepend(link(hero,'Начать сегодняшний день','study',true));
   const root=A.querySelector('.academy-tracks');if(root){const a=tile(root,'IT-фундамент',Object.keys(v.done||{}).length+' / 75 · с нуля','study/base');a.className='foundation38';root.prepend(a)}
  }
- if(route==='settings'){const b=A.querySelector('#resetProgress');if(b)b.addEventListener('click',ev=>{try{if(prompt('Для сброса введи СБРОС. Сначала будет создана локальная копия.')!=='СБРОС'){ev.stopImmediatePropagation();return}snapshot(S)}catch{ev.stopImmediatePropagation();alert('Не удалось создать копию. Сброс отменён.')}},true)}
+ if(route==='settings'){const b=A.querySelector('#resetProgress');if(b)b.addEventListener('click',ev=>{try{if(window.KVProgress?.writable?.()===false||window.KVProgress?.freshFor?.(S)===false){ev.stopImmediatePropagation();alert('Прогресс изменился или хранилище недоступно. Обнови страницу перед сбросом.');return}if(prompt('Для сброса введи СБРОС. Сначала будет создана локальная копия.')!=='СБРОС'){ev.stopImmediatePropagation();return}if(window.KVProgress?.writable?.()!==true||window.KVProgress?.freshFor?.(S)!==true){ev.stopImmediatePropagation();alert('Прогресс изменился во время подтверждения. Сброс отменён.');return}snapshot(S)}catch{ev.stopImmediatePropagation();alert('Не удалось создать копию. Сброс отменён.')}},true)}
  if(route==='ready')link(A,'Проверка перед работой','study/offline',true);
  if(route==='lesson'||/^sysadmin\/lesson-/.test(path)||/^study\/read-/.test(path)||/^english\/day/.test(path)){
   const content=A.querySelector('.reader38')||A.querySelector('.sa30')||A;
   reader(ctx,content,path,state(S))
  }
+}
+// Older highlights store a paragraph index and exact quote. Compact reading
+// changes DOM order, so recover an unambiguous exact quote without rewriting
+// the stored record. Ambiguous or absent quotes are never guessed or deleted.
+function highlightTarget53(texts,index,quote){
+ if(typeof quote!=='string'||!quote)return null;
+ const matches=x=>typeof x?.textContent==='string'&&x.textContent.includes(quote);
+ if(matches(texts[index]))return texts[index];
+ const candidates=Array.from(texts).filter(matches);
+ return candidates.length===1?candidates[0]:null;
 }
 function reader(ctx,host,key,v){
  const bar=el(host,'details',null,'readbar38 card');host.prepend(bar);
@@ -69,7 +85,7 @@ function reader(ctx,host,key,v){
   while(n=walk.nextNode()){const k=n.data.indexOf(t);if(k<0||n.parentElement.closest('mark'))continue;const r=new Range();r.setStart(n,k);r.setEnd(n,k+t.length);const m=document.createElement('mark');m.style.background=['#f9d675','#80e4c2','#c6abff'][color];m.style.color='#132131';r.surroundContents(m);return true}return false
  }
  const list=()=>v.highlights?.[key]||[];
- for(const [i,t,c] of list())mark(texts[i],t,c);
+ for(const [i,t,c] of list())mark(highlightTarget53(texts,i,t),t,c);
  for(const [i,t] of ['Жёлтый','Мятный','Сиреневый'].entries())btn(tools,t,()=>{if(!mark(node,selection,i)){out.textContent='Выдели фразу внутри одного абзаца.';return}v.highlights??={};(v.highlights[key]??=[]).push([texts.indexOf(node),selection,i]);write();out.textContent='Выделение сохранено.'});
  btn(tools,'В карточки',()=>{if(!selection){out.textContent='Сначала выдели фразу в уроке.';return}const q=prompt('Вопрос для карточки',selection.slice(0,45));if(q?.trim()){v.cards??=[];v.cards.push({q:q.slice(0,200),a:selection,key});write();out.textContent='Добавлено в «Мои карточки».'}});link(tools,'Мои карточки','study/cards');
  const dict=media.glossary||[],l=key.startsWith('study/')?lesson(+key.split('-')[1]):key.startsWith('sysadmin/')?media.sysadmin30?.lessons[+key.split('-')[1]]:null;
@@ -227,8 +243,8 @@ function render(ctx,id=''){
  if(!v.light){if(!v.entry&&!nDone)tile(g,'02 · Оценка знаний','8 вопросов для подбора практики','study/entry');else if(faults.length===100)tile(g,'02 · Диагностика',faults[Math.max(0,job)][0],'study/case-'+Math.max(0,job));else tile(g,'02 · Диагностика','Нужна обновлённая защищённая копия','ready');tile(g,'03 · Видео',(picks.length?fields[weak]:name(chosen))+' · открой скачанные ролики',weak===7?'watchlist':'watchlist/sysadmin')}
  tile(g,'Повторение','Ошибки и карточки','shift/repeat');
  const plan=box(root,'Следующие шесть месяцев');el(plan,'p','Оставшиеся уроки распределяются заново при каждом открытии. Пройденные темы исключаются, пропущенные остаются в плане.');
- const pending=[chosen,...order.filter(x=>x!==chosen)].filter(x=>!done(x));for(let i=0;i<6;i++){const a=pending.slice(Math.ceil(i*pending.length/6),Math.ceil((i+1)*pending.length/6)),d=el(plan,'details'),now=new Date();el(d,'summary',new Date(now.getFullYear(),now.getMonth()+i,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'})+' · '+a.length+' тем');a.forEach(k=>tile(d,name(k),done(k)?'Зачтено':'Открыть','study/read-'+k))}
+ const pending=[chosen,...order.filter(x=>x!==chosen)].filter(x=>!done(x));const months=planMonths53();for(let i=0;i<months.length;i++){const a=pending.slice(Math.ceil(i*pending.length/6),Math.ceil((i+1)*pending.length/6)),d=el(plan,'details');el(d,'summary',months[i].toLocaleDateString('ru-RU',{month:'long',year:'numeric'})+' · '+a.length+' тем');a.forEach(k=>tile(d,name(k),done(k)?'Зачтено':'Открыть','study/read-'+k))}
  const l=box(root,'Настройка главной');select(l,'Быстрый доступ',['Все разделы','Только курсы','Курсы и статистика'],v.layout||0,x=>set('layout',x));link(row(l),'Цвет и порядок курсов','hub/style')
 }
-return {get faults(){return faults},lesson,render,index,decorate,init:m=>{media=m||{};faults=window.KVSimulations?.valid(media.simulations47)?media.simulations47.study.faults:[]}}
+return {highlightTarget53,planMonths53,get faults(){return faults},lesson,render,index,decorate,init:m=>{media=m||{};faults=window.KVSimulations?.valid(media.simulations47)?media.simulations47.study.faults:[]}}
 })();

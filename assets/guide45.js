@@ -23,7 +23,7 @@ function corePractice(m,type,i){
  return Array.isArray(rows)&&rows.length===2&&rows.every(r=>Array.isArray(r)&&r.length===2&&r.every(text))?rows:[]
 }
 function make(m,C,type,i,unit,techRef){
- const t=m.theory45,Z=t.lessons,sa=m.sysadmin30.lessons;
+ const t=m.theory45,Z=t.lessons,sa=m.sysadmin30?.lessons||[];
  const parts=[],cards=[],checks=[],tasks=[],mistakes=[],cases=[],shelves=[],tables=[],visuals=[],primaryTasks=[],primaryChecks=[],seen=new Set(),relatedLinks=[];
  const item=(a,q,r,why)=>{if(q&&r&&!a.some(x=>x[0]===q))a.push([q,r,why])};
  const add=(a,q,r,why)=>item(a,q,r,why);
@@ -31,7 +31,7 @@ function make(m,C,type,i,unit,techRef){
  const point=(k,v)=>add(cards,k,v);
  const table=(title,rows)=>{tables.push([title,rows]);rows.forEach(([a,b])=>point(a,b))};
  function read(ref){
-  if(seen.has(ref))return;seen.add(ref);const n=+ref.slice(1),d=ref[0]==='d',l=d?m.dstu27.textbook[n]:C.lessons.find(x=>x.id===n);
+  if(seen.has(ref))return;seen.add(ref);const n=+ref.slice(1),d=ref[0]==='d',l=d?m.dstu27?.textbook?.[n]:C?.lessons?.find(x=>x.id===n);
   if(l){if(type==='s'||type==='i')relatedLinks.push({title:l.title,path:d?'dstu/read/'+n+'/0':'lesson/'+n,kind:'Справочная глава'});else shelves.push([l.title,l.sections.map(s=>d?s:[s.title,[s.text]])])}
  }
  function admin(n,main=false){
@@ -53,16 +53,16 @@ function make(m,C,type,i,unit,techRef){
   if(type==='i'){
    const l=C.lessons.find(x=>x.id===i);seen.add('i'+i);explain('i'+i,l.goal);ids=t.related[i-1];
    const pairs=l.visual.nodes.map(n=>[n.title,n.sub||l.visual.title]);tables.push([l.visual.title,pairs]);visuals.push({title:l.visual.title,rows:pairs,sequence:false});
-   m.review[i-1].forEach(([a,b])=>{point(a,b);add(primaryChecks,a,b)});cases.push(['Применение',l.example]);add(tasks,l.task,l.example,l.goal);
+   (m.review?.[i-1]||[]).forEach(([a,b])=>{point(a,b);add(primaryChecks,a,b)});cases.push(['Применение',l.example]);add(tasks,l.task,l.example,l.goal);
    add(primaryTasks,l.task,l.example,'Это пример для сравнения, а не единственный допустимый ответ. '+l.goal);
    for(const [a,b] of pairs)add(primaryTasks,'Объясни роль «'+a+'» в теме.',b);
    for(const q of l.quiz){add(checks,q.q,q.options[q.correct],q.why);add(primaryChecks,q.q,q.options[q.correct],q.why)};
    ids=[...new Set([...ids,...t.neighbours[ids[0]]])].slice(0,5)
   }else ids=[i,...t.neighbours[i]];
   ids.forEach(n=>admin(n,type==='s'&&n===i));
-  const module=m.sysadmin30.modules.findIndex(x=>x[2].includes(ids[0])),lab=m.sysadmin30.labs[module];
+  const module=m.sysadmin30?.modules?.findIndex(x=>x[2].includes(ids[0]))??-1,lab=m.sysadmin30?.labs?.[module];
   if(lab)relatedLinks.unshift({title:lab.title,path:'sysadmin/lab-'+module,kind:'Практикум модуля'});
-  if(type==='s'&&m.sysadmin.lessons[i])for(const [q,r,,,why] of m.sysadmin.lessons[i].quiz){add(checks,q,r,why);add(primaryChecks,q,r,why)}
+  if(type==='s'&&m.sysadmin?.lessons?.[i])for(const [q,r,,,why] of m.sysadmin.lessons[i].quiz){add(checks,q,r,why);add(primaryChecks,q,r,why)}
  }else if(type==='d'){
   const b=m.dstu27,[title,intro,pairs]=b.lessons[i],[note,examples,qs]=b.study.notes[i];
   parts.push(['Сначала разберись в цели',intro],['Как рассуждать',note]);table('Словарь главы',pairs);
@@ -74,10 +74,11 @@ function make(m,C,type,i,unit,techRef){
   const chapter=b.study.chapters.find(([a,z])=>i>=a&&i<z);if(chapter)shelves.push([chapter[2],[['Общий принцип',chapter.slice(3).filter(x=>typeof x==='string')]]])
  }else if(type==='e'){
   explain('e'+i,'Смысл фразы');
-  const ids=[i,...Array.from({length:5},(_,j)=>Math.floor(i/5)*5+j).filter(j=>j!==i)];
+  const ids=[i];
+  for(const n of Array.from({length:5},(_,j)=>Math.floor(i/5)*5+j).filter(j=>j!==i)){const l=m.beginner?.lessons?.[n];if(l)relatedLinks.push({title:l.title,path:'english/day'+n,kind:'Повторение блока A0'})}
   for(const n of ids){
    const l=m.beginner.lessons[n],[q,r,bad,other,why]=l.quiz,[intro,ex,ask,answer]=Z['e'+n];
-   table(l.title,l.words);cases.push([l.title,ex]);mistakes.push([q+' Неверные варианты «'+bad+'», «'+other+'»',why]);
+   table(l.title,l.words);mistakes.push([q+' Неверные варианты «'+bad+'», «'+other+'»',why]);
    add(checks,q,r,why);add(checks,ask,answer,intro);add(tasks,l.say,l.phrases.map(a=>a.join(' — ')).join(' • '),l.rule[0]);
    for(const [a,b] of l.phrases){point(a,b);add(checks,'Как сказать «'+b+'»?',a,l.rule[0]);add(tasks,'Переведи «'+a+'»',b,l.rule[1])}
    if(n===i){
@@ -85,12 +86,14 @@ function make(m,C,type,i,unit,techRef){
     for(const [a,b] of l.words)add(primaryChecks,'Что значит «'+a+'»?',b);
     for(const [a,b] of l.phrases){add(primaryTasks,'Переведи на английский: «'+b+'»',a,l.rule[0]);add(primaryChecks,'Переведи «'+a+'»',b,l.rule[1])}
    }
-   if(n!==i)shelves.push([l.title,[['Правило',l.rule],['Ситуация',[intro,ex]]]])
+   // Neighboring A0 rules, examples and quiz are available in their own stable lesson.
   }
  }else if(type==='et'){
   const l=m.english?.[i];
   if(l){
    const [title,rule,text,...samples]=l.intro;
+   const grammarDays=window.KVWork?.basicOK&&!window.KVWork.basicOK(m.beginner)?[]:[[2,4],[10,11],[17],[9,8],[12,13],[20,21,23]][i]||[];
+   for(const n of grammarDays){const lesson=m.beginner?.lessons?.[n];if(lesson)relatedLinks.push({title:lesson.title,path:'english/day'+n,kind:'Основное правило · A0'})}
    parts.push([title,rule],['Как понять фразу',text]);
    samples.forEach((v,j)=>cases.push(['Пример '+(j+1),v]));
    table(title,l.words.map(([en,ru])=>[en,ru]));
@@ -111,18 +114,20 @@ function make(m,C,type,i,unit,techRef){
    add(tasks,ru,en,rule);add(checks,'Скажи по-английски. '+ru,en,rule);add(primaryTasks,'Составь предложение: '+ru,en,rule);add(primaryChecks,'Как сказать «'+ru+'»?',en,rule)
   });
   const related=[[1,2,3,5],[0,2,3,5],[0,3,8,15],[0,2,7,20],[11,12,13,22],[0,6,17,14],[7,8,14,17],[3,6,8,20],[2,6,7,15],[10,5,18,21],[9,18,21,19],[4,13,20,22],[4,13,11,22],[12,4,19,11],[6,15,16,23],[14,8,16,2],[14,7,15,6],[5,6,14,23],[10,19,0,9],[18,6,13,21],[3,7,11,21],[10,20,22,19],[11,20,21,12],[6,14,17,21]][i];
-  for(const n of [i,...related]){
+  for(const n of [i]){
    const [x,y,q,r]=Z['g'+n],[name,rule,line,ru]=unit(30+10*n);
    mistakes.push([name,rule]);add(checks,q,r,x);point(q,r);
-   if(n!==i)shelves.push([name,[['Сравни конструкции',[x,y,ru+' → '+line,rule]]]])
   }
+  for(const n of related){const u=unit(30+10*n);if(u)relatedLinks.push({title:u[0],path:'campus/en-'+(30+10*n),kind:'Сравнение конструкций'})}
  }else{
   const [topic,k]=techRef?.(i)||[i%20,Math.floor(i/20)],entry=m.englishLab?.topics?.[topic];
   if(entry&&entry[1]?.[k]){
    const [title,units]=entry,info=t.tech[topic],current=units[k];
    if(info){const [name,meaning,analysis,warning]=info;parts.push([name,meaning],['Как понять фразу «'+units[0][1]+'»',analysis],['Ловушка перевода',warning])}
    parts.push([title,current[1]+' — '+current[2]]);
-   for(const n of [k,...units.map((_,j)=>j).filter(j=>j!==k)]){
+   relatedLinks.push({title:title+' · весь словарь темы',path:'english/terms'+topic,kind:'Остальные термины и примеры'});
+   if(techRef)for(let u=0;u<113;u++){const ref=techRef(u);if(ref?.[0]===topic&&ref[1]!==k&&units[ref[1]])relatedLinks.push({title:units[ref[1]][0][0][0],path:'campus/en-'+(270+u),kind:'Другой разбор этой темы'})}
+   for(const n of [k]){
     const [pairs,line,ru]=units[n];table(title+' · '+(n+1),pairs);cases.push([pairs[0][0],line+' — '+ru]);add(tasks,line,ru,pairs.map(x=>x.join(' — ')).join(' • '));
     add(primaryTasks,'Переведи фразу на русский: '+line,ru,pairs.map(x=>x.join(' — ')).join(' • '));
     for(const [a,b] of pairs){add(checks,'Что означает «'+a+'»?',b,line+' — '+ru);add(primaryChecks,'Что означает «'+a+'»?',b,line+' — '+ru);if(n===k)add(primaryTasks,'Назови английский термин для «'+b+'»',a)}
@@ -139,10 +144,10 @@ function make(m,C,type,i,unit,techRef){
   for(const [key,meaning] of extra.flow)add(primaryChecks,'Что важно знать о «'+key+'»?',meaning);
   for(const [q,a] of extra.checkpoint){add(primaryChecks,q,a);add(primaryTasks,q,a)}
  }
- const priority=(list,main,additional)=>{const a=[];for(const [q,r,w] of [...list,...main,...additional])add(a,q,r,w);return a.slice(0,20)};
+ const priority=(list,main,additional)=>{const a=[];for(const [q,r,w] of [...list,...main,...additional])add(a,q,r,w);return a};
  const topicTasks=priority(corePractice(m,type,i),extra?.walkthrough?.map(([q,a])=>['Воспроизведи шаг: '+q,a])||[],primaryTasks);
  const topicChecks=priority(extra?.checkpoint||[],primaryChecks,[]);
- return {subnet,parts,visuals,extra,relatedLinks,sourceLinks,topicTasks,topicChecks,cards:cards.slice(0,20),checks:checks.slice(0,20),tasks:tasks.slice(0,10),mistakes:mistakes.slice(0,5),cases:cases.slice(0,5),shelves,tables:tables.slice(0,5)}
+ return {compact:true,type,subnet,parts,visuals,extra,relatedLinks,sourceLinks,topicTasks,topicChecks,cards,checks,tasks,mistakes,cases,shelves,tables}
 }
 let guideId=0;
 // All study text is supplied by the already authenticated offline course.
@@ -210,22 +215,27 @@ function recall(list){
  return render
 }
 function draw(host,data){
- const {parts,cards,checks,tasks,mistakes,cases,shelves,tables,visuals=[],extra,relatedLinks=[],sourceLinks=[],topicTasks=tasks,topicChecks=checks}=data;
+ const {compact=false,type,parts,cards,checks,tasks,mistakes,cases,shelves,tables,visuals=[],extra,relatedLinks=[],sourceLinks=[],topicTasks=tasks,topicChecks=checks}=data;
  const root=el(host,'section',null,'guide45 panel39'),id='guide45-'+(++guideId);
- const label=el(root,'h2','Пошаговый разбор','guide45-heading');label.id=id;root.setAttribute('aria-labelledby',id);
+ const label=el(root,'h2',compact?'Основное · разбор темы':'Пошаговый разбор','guide45-heading');label.id=id;root.setAttribute('aria-labelledby',id);
  const start=el(root,'button','Начать практику без подсказок','recall47-start');start.type='button';
  if(extra){
   const block=el(root,'section',null,'foundation45');
   el(block,'h3','Основы темы с нуля');el(block,'p',extra.foundation);
-  diagram(block,{title:'Ключевые элементы',rows:extra.flow,sequence:false});
-  slideDeck(block,extra.walkthrough);
-  const review=detail(block,'Проверь, что понял');extra.checkpoint.forEach(([q,a])=>{const check=detail(review,q);el(check,'strong',a)});
-  el(block,'h4',extra.misconception[0]);el(block,'p',extra.misconception[1],'example45')
+  const deep=compact?detail(block,'Подробно · схема, шаги и типичная ошибка'):block;
+  diagram(deep,{title:'Ключевые элементы',rows:extra.flow,sequence:false});
+  slideDeck(deep,extra.walkthrough);
+  const review=detail(deep,'Проверь, что понял');extra.checkpoint.forEach(([q,a])=>{const check=detail(review,q);el(check,'strong',a)});
+  el(deep,'h4',extra.misconception[0]);el(deep,'p',extra.misconception[1],'example45')
  }
- const extraReading=extra&&parts.length?detail(root,'Дополнительное объяснение (при необходимости)'):root;
- for(const [t,x] of parts){el(extraReading,'h3',t);el(extraReading,'p',x)}
+ const currentParts=compact&&!extra?(type==='et'&&relatedLinks.length?[]:parts.slice(0,1)):[];
+ for(const [t,x] of currentParts){el(root,'h3',t);el(root,'p',x)}
+ const remaining=compact?parts.slice(currentParts.length):parts;
+ const extraReading=remaining.length&&(extra||compact)?detail(root,'Подробно · дополнительное объяснение'):root;
+ for(const [t,x] of remaining){el(extraReading,'h3',t);el(extraReading,'p',x)}
+ if(compact&&type==='et'&&relatedLinks.length){const links=el(root,'div',null,'guide51-related');el(links,'p','Грамматику повторяй по основным урокам A0; здесь тренируй рабочие фразы.');for(const ref of relatedLinks){const a=el(el(links,'p'),'a',ref.title,'btn');a.href='#'+ref.path}}
  if(data.subnet){
-  const lab=el(root,'aside',null,'example45'),label=el(lab,'label','Сравни подсети для 192.168.1.77 '),m=el(label,'select'),bits=el(lab,'p'),octet=el(lab,'div',null,'bits45'),calc=el(lab,'p');
+  const lab=el(compact?detail(root,'Подробно · калькулятор подсети'):root,'aside',null,'example45'),label=el(lab,'label','Сравни подсети для 192.168.1.77 '),m=el(label,'select'),bits=el(lab,'p'),octet=el(lab,'div',null,'bits45'),calc=el(lab,'p');
   calc.setAttribute('role','status');octet.setAttribute('aria-hidden','true');
   for(let n=24;n<=30;n++)m.add(new Option('/'+n,n));m.value='28';
   m.onchange=()=>{const k=32-Number(m.value),count=2**k,lo=Math.floor(77/count)*count;
@@ -236,7 +246,7 @@ function draw(host,data){
    calc.textContent='Битов узла — '+k+'. Адресов в блоке — '+count+'. Сеть .'+lo+', широковещательный адрес .'+(lo+count-1)+'. Для устройств .'+(lo+1)+'–.'+(lo+count-2)+' ('+(count-2)+').'
   };m.onchange()
  }
- if(cases.length){const [head,text]=cases[0];el(root,'strong',head);el(root,'p',text,'example45')}
+ if(cases.length&&!compact){const [head,text]=cases[0];el(root,'strong',head);el(root,'p',text,'example45')}
  if(sourceLinks.length){const sourceBox=detail(root,'Источники технических уточнений');el(sourceBox,'p','Официальная документация и стандарты для уточнённых фактов. Ссылки открываются с интернетом; сам урок доступен офлайн.');for(const url of sourceLinks){const a=el(el(sourceBox,'p'),'a',url);a.href=url;a.target='_blank';a.rel='noopener noreferrer'}}
 
  const steps=el(root,'div',null,'tabs45');
@@ -262,15 +272,16 @@ function draw(host,data){
   }
   return index
  }
+ if(compact)tab('Основное',p=>{el(p,'p','Сначала изучи текущую тему. Схемы, подробные примеры и дополнительные задания открывай по необходимости.');if(cases.length){const [name,text]=cases[0];el(p,'h3',name);el(p,'p',text,'example45')}});
  if(visuals.length||tables.length)tab('Схемы и таблицы',p=>{
   visuals.forEach(v=>diagram(p,v));
   for(const [title,rows] of tables){const a=el(p,'table');el(a,'caption',title);const g=el(a,'tbody');for(const [x,y] of rows){const tr=el(g,'tr');el(tr,'th',x).scope='row';el(tr,'td',y)}}
  });
- tab('Примеры · '+cases.length,p=>{
+ if(cases.length)tab('Примеры · '+cases.length,p=>{
   slideDeck(p,cases);
   const all=detail(p,'Все примеры текстом');cases.forEach(([x,y],j)=>{el(all,'h4',(j+1)+'. '+x);el(all,'p',y)})
  });
- if(shelves.length||relatedLinks.length)tab('Смежные темы',p=>{
+ if(shelves.length||relatedLinks.length&&!(compact&&type==='et'))tab('Смежные темы',p=>{
   el(p,'p','Не нужно перечитывать целые соседние главы. Открой только ту тему, которая нужна для текущего задания.');
   for(const ref of relatedLinks){const row=el(p,'div',null,'guide51-related');el(row,'small',ref.kind);const a=el(row,'a',ref.title,'btn');a.href='#'+ref.path}
 
@@ -280,7 +291,7 @@ function draw(host,data){
    }
   }
  });
- tab('На что обратить внимание',p=>mistakes.forEach(([a,b])=>{el(p,'h3',a);el(p,'p',b)}));
+ if(mistakes.length)tab('На что обратить внимание',p=>mistakes.forEach(([a,b])=>{el(p,'h3',a);el(p,'p',b)}));
  function quiz(name,list){
   tab(name+' · '+list.length,p=>{
    el(p,'p','Ответь вслух или на бумаге, затем раскрой вопрос и сравни рассуждение. Здесь можно тренироваться без изменения оценок.');
@@ -288,7 +299,7 @@ function draw(host,data){
   })
  }
  const practice=topicTasks.length?tab('Практика по теме · '+topicTasks.length,recall(topicTasks),true):-1;
- quiz('Карточки',cards);
+ if(cards.length)quiz('Карточки',cards);
  if(topicChecks.length)tab('Самопроверка темы · '+topicChecks.length,recall(topicChecks),true);
  const extraQuestions=[],used=new Set([...topicTasks,...topicChecks].map(x=>x[0]));
  for(const item of [...tasks,...checks])if(!used.has(item[0])){used.add(item[0]);extraQuestions.push(item)};
@@ -332,5 +343,7 @@ function show(ctx,m,unit,techRef){
 function valid46(t){return t?.revision===1&&Object.keys(t.lessons||{}).length===38&&Array.from({length:38},(_,k)=>extended({theory46:t},'i',k+1)).every(Boolean)}
 function sys46Count(t){return t?.revision===1?Array.from({length:130},(_,i)=>extended({sysadmin46:t},'s',i)?1:0).reduce((a,b)=>a+b,0):0}
 function validSys46(t){return sys46Count(t)===130&&Object.keys(t.lessons||{}).length===130}
-return {valid,valid46,validSys46,sys46Count,show,make}
+const api=(()=>{return {valid,valid46,validSys46,sys46Count,show,make}})();
+api.hasReading53=(m,type,i)=>valid(m?.theory45)&&Boolean(extended(m,type,i));
+return api
 })();

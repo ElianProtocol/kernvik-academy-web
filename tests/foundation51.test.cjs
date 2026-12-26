@@ -37,6 +37,12 @@ test('entry point links all stable lessons and practice, filters without changin
  api.init({foundation51:bank(),knowledge49:mapping(core)});
  api.render(ctx,'soc');assert.match(A.textContent,/Рабочая база без воды/);assert.match(A.textContent,/Связанные темы покрыты/);assert.match(A.textContent,/Самостоятельная проверка/);
  assert.ok(walk(A,x=>x.tagName==='A'&&x.href==='#lesson/1').length);assert.ok(walk(A,x=>x.tagName==='A'&&x.href==='#career/network').length);
+ const review=walk(A,x=>x.tagName==='DETAILS'&&x.className==='f51-covered53')[0];
+ assert.equal(review.open,false);assert.equal(review.hidden,false);assert.match(review.textContent,/Уже покрытая теория · 1/);
+ assert.ok(walk(review,x=>x.tagName==='A'&&x.href==='#lesson/1').length);
+ assert.ok(walk(review,x=>x.tagName==='A'&&x.href==='#sysadmin/lesson-0').length,'shared theory has link to direct evidence');
+ assert.ok(walk(A,x=>x.tagName==='A'&&x.href==='#lesson/2').length);
+
  const selects=walk(A,x=>x.tagName==='SELECT');selects[1].value='gap';selects[1].onchange();
  assert.equal(walk(A,x=>x.tagName==='A'&&x.href==='#lesson/1').length,0);assert.ok(walk(A,x=>x.tagName==='A'&&x.href==='#lesson/2').length);
  assert.match(A.textContent,/Demonstrate result/);

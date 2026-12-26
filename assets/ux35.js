@@ -22,6 +22,7 @@ function focus(on){
  const b=document.getElementById('kv35-focus');
  if(b){b.setAttribute('aria-pressed',String(on));const label=b.querySelector('span');if(label)label.textContent=on?'Обычный режим':'Фокус';else b.textContent=on?'Обычный режим':'Фокус'}
  window.KVIntegrated?.syncFocusControl(on);
+ const setting=document.querySelector('.settings53-focus');if(setting){setting.setAttribute('aria-pressed',String(on));setting.textContent=on?'Фокус: включён':'Фокус: выключен'}
 }
 function toolbar(){
  if(document.getElementById('kv35-focus'))return;
@@ -36,6 +37,7 @@ function connection(a){
 function refreshConnection(){
  const a=document.querySelector('.kv35-network');if(a)connection(a);
  const panel=document.querySelector('.kv35-storage');if(panel)diagnostics(panel).catch(()=>{});
+ const info=document.querySelector('[data-settings53-network]');if(info)info.textContent=navigator.onLine?'Сеть доступна. Готовность копии не проверена.':'Сеть недоступна. Готовность копии не проверена.';
 }
 window.addEventListener('online',refreshConnection);
 window.addEventListener('offline',refreshConnection);
@@ -157,8 +159,110 @@ function storage(ctx){
  button(actions,'Открыть синхронизацию',()=>{const b=document.querySelector('.kv-account-button');b?.click()});
  diagnostics(panel).catch(()=>{out.textContent='Не удалось проверить хранилище.'});
 }
+
+// Settings is a view over the existing controls and storage. The signed
+// reset/import/export and theme callbacks stay attached to their own nodes.
+function settings53(ctx){
+ const {A,S,save}=ctx;if(A.querySelector('.settings53'))return;
+ const ids=['darkTheme','lightTheme','exportProgress','importProgress','resetProgress'];
+ const original=Object.fromEntries(ids.map(id=>[id,A.querySelector('#'+id)]));
+ if(ids.some(id=>!original[id]))return; // preserve the legacy screen if its contract changes
+ const root=document.createElement('section');root.className='settings53';root.setAttribute('aria-label','Настройки академии');
+ const hero=el(root,'header',null,'settings53-hero');el(hero,'small','KERNVIK · ЛИЧНЫЕ НАСТРОЙКИ','settings53-kicker');
+ el(hero,'h1','Настройки');el(hero,'p','Оформление, обучение, устройство и защита твоего прогресса.');
+ const version=el(hero,'span',window.KVRelease?.version?'Версия '+window.KVRelease.version:'Версия сайта','settings53-version');version.setAttribute('data-kv-release','settings');
+ const grid=el(root,'div',null,'settings53-grid');
+ function card(title,desc,icon){
+  const c=el(grid,'section',null,'card settings53-card'),h=el(c,'div',null,'settings53-card-head'),badge=el(h,'span',null,'settings53-icon');
+  badge.setAttribute('aria-hidden','true');badge.innerHTML=window.KVIntegrated?.iconForRoute(icon)||'';
+  const t=el(h,'div');el(t,'h2',title);el(t,'p',desc);return c
+ }
+ const row=p=>el(p,'div',null,'settings53-actions');
+ const message=(p,text='')=>{const n=el(p,'p',text,'settings53-status');n.setAttribute('role','status');return n};
+ function prefText(p,title,text){const n=el(p,'div',null,'settings53-note');el(n,'strong',title);el(n,'p',text);return n}
+ const look=card('Внешний вид','Базовая тема и фокус на этом устройстве; акцент и порядок курсов — в профиле обучения.','settings');
+ const themeState=message(look),themes=row(look);
+ function refreshTheme(){
+  const theme=document.documentElement.dataset.theme||S.theme||'dark';
+  original.darkTheme.setAttribute('aria-pressed',String(theme==='dark'));original.lightTheme.setAttribute('aria-pressed',String(theme==='light'));
+  themeState.textContent='Базовая тема: '+(theme==='light'?'светлая':'тёмная')+(window.KVProgress?.writable?.()===false?' · сохранение не подтверждено':'')
+ }
+ // This listener observes the legacy callback. It does not replace or invoke it itself.
+ for(const id of ['darkTheme','lightTheme']){
+  original[id].addEventListener('click',ev=>{try{const api=window.KVProgress;if(api?.freshFor?.(S)===false||api?.writable?.()===false){ev.stopImmediatePropagation();themeState.textContent='Не удалось подтвердить актуальность прогресса. Обнови страницу или сохрани копию.'}}catch{ev.stopImmediatePropagation();themeState.textContent='Не удалось проверить сохранение.'}},true);
+  original[id].addEventListener('click',refreshTheme)
+ }
+ const focusRow=row(look),focusButton=button(focusRow,'Режим концентрации',()=>{
+  const existing=document.getElementById('kv35-focus');if(existing)existing.click();refreshFocus()
+ });
+ focusButton.classList.add('settings53-focus');
+ function refreshFocus(){const on=document.body.classList.contains('kv35-focus');focusButton.setAttribute('aria-pressed',String(on));focusButton.textContent=on?'Фокус: включён':'Фокус: выключен';focusButton.disabled=!document.getElementById('kv35-focus')}
+ refreshFocus();refreshTheme();
+ link(row(look),'Акцент и порядок курсов','hub/style');link(row(look),'Темы и быстрый доступ','pro/style');
+ const learning=card('Обучение','Параметры читалки и учебного дня сохраняются вместе с прогрессом и могут синхронизироваться.','theory');
+ const prefStatus=message(learning);
+ const opts={size:[['0','16 px'],['1','19 px'],['2','22 px'],['3','25 px']],spacing:[['0','1,45'],['1','1,75'],['2','2,00']]};
+ const current=()=>S.meta?.learn38||{};
+ function canWrite(){try{return typeof save==='function'&&window.KVProgress?.writable?.()===true&&window.KVProgress?.freshFor?.(S)===true}catch{return false}}
+ function writePreference(k,value){
+  if(!['size','spacing','eco','light'].includes(k)||!canWrite()){prefStatus.textContent='Не удалось подтвердить актуальность прогресса. Обнови страницу или сначала сохрани копию.';return false}
+  const before=S.meta,prev=before?.learn38;
+  if((before!=null&&(typeof before!=='object'||Array.isArray(before)))||(prev!=null&&(typeof prev!=='object'||Array.isArray(prev)))){prefStatus.textContent='Настройки требуют проверки. Данные не изменены.';return false}
+  // Preserve all nested study records and settings; do not overwrite newer progress.
+  const next={...(prev||{}),[k]:value};
+  try{S.meta={...(before||{}),learn38:next};const result=save();
+   if(result===false||window.KVProgress.writable()!==true)throw Error('save');
+   if(k==='eco')document.body.classList.toggle('eco38',value);prefStatus.textContent='Настройка сохранена.';return true
+  }catch{S.meta=before;prefStatus.textContent='Сохранение не подтверждено. Скачай резервную копию перед перезапуском.';return false}
+ }
+ function choose(k,label){
+  const l=el(learning,'label',label,'settings53-field'),sel=el(l,'select');sel.setAttribute('aria-label',label);
+  for(const [value,name] of opts[k]){const opt=el(sel,'option',name);opt.value=value}
+  const value=()=>opts[k].some(([n])=>Number(n)===current()[k])?String(current()[k]):'1';
+  sel.value=value();sel.disabled=!(typeof window.KVProgress?.freshFor==='function'&&typeof window.KVProgress?.writable==='function');
+  sel.onchange=()=>{const v=sel.value;if(!opts[k].some(([n])=>n===v)||!writePreference(k,Number(v)))sel.value=value()};return sel
+ }
+ choose('size','Размер текста читалки');choose('spacing','Межстрочный интервал');
+ function toggle(k,title){
+  const c=button(row(learning),title,()=>{writePreference(k,!current()[k]);refresh()});
+  function refresh(){const on=current()[k]===true;c.setAttribute('aria-pressed',String(on));c.textContent=title+': '+(on?'вкл.':'выкл.');c.disabled=!(typeof window.KVProgress?.freshFor==='function'&&typeof window.KVProgress?.writable==='function')}
+  refresh()
+ }
+ toggle('eco','Экономия батареи');toggle('light','Короткий учебный день');
+ prefText(learning,'Основное и подробное','В учебных разделах начни с основного разбора. Схемы и дополнительную теорию раскрывай по необходимости.');
+ link(row(learning),'Настроить учебный день','study');link(row(learning),'Готовность к профессии','readiness50');
+ const account=card('Аккаунт и синхронизация','Локальный прогресс и облачная синхронизация.','profile');
+ const cloudStatus=message(account);
+ function accountState(){
+  const st=window.KVCloud?.state?.();
+  cloudStatus.textContent=window.KVProgress?.writable?.()===false?'Запись прогресса не подтверждена. Сохрани резервную копию.':st?.conflict?'Обнаружены разные версии. Проверь их перед выбором.':st?.failed?'Нужно проверить синхронизацию.':st?.busy?'Идёт синхронизация.':'Открой управление, чтобы проверить состояние.';
+ }
+ accountState();button(row(account),'Управление аккаунтом и синхронизацией',()=>{const b=document.querySelector('.kv-account-button');if(b)b.click();else cloudStatus.textContent='Управление пока недоступно. После загрузки страницы повтори.'});
+ prefText(account,'Важно','При конфликте сравни версии и сохрани нужную копию. Настройки не запрашивают пароль и не заменяют окно аккаунта.');
+ const offline=card('Без интернета и устройство','Подготовь курсы и видео до отключения сети.','ready');
+ const net=message(offline,navigator.onLine?'Сеть доступна. Готовность копии не проверена.':'Сеть недоступна. Готовность копии не проверена.');net.dataset.settings53Network='';
+ const steps=el(offline,'ol',null,'settings53-steps');
+ ['С интернетом обнови защищённую учебную копию.','Проверь файлы оболочки и расшифровку курсов по паролю.','Включи авиарежим и открой нужный урок и скачанное видео на этом устройстве.'].forEach(x=>el(steps,'li',x));
+ const oa=row(offline);link(oa,'Офлайн-копия','ready',true);link(oa,'Проверка перед работой','study/offline');link(row(offline),'Диагностика и автокопии','pro/device');link(row(offline),'Видеотека и загрузки','watchlist');
+ el(offline,'p','Отметки скачивания и наличие оболочки не подтверждают наличие видеофайлов или доступность каждого урока.','settings53-hint');
+ const backup=card('Прогресс и резервные копии','Переноси и восстанавливай результаты без изменения учебных материалов.','knowledge');
+ const backupRow=row(backup);
+ prefText(backup,'JSON содержит личные учебные записи','Сохрани текущий JSON перед импортом: импорт заменяет прогресс. Файл не содержит скачанные видео или зашифрованные курсы.');
+ link(row(backup),'Проверить JSON и открыть копии','hub/backup');link(row(backup),'История локальных копий','study/offline');link(row(backup),'Автоматические снимки','pro/device');
+ const danger=card('Сброс прогресса','Необратимое действие. Не используй его для исправления оформления или офлайн-копии.','settings');danger.classList.add('settings53-danger');
+ const collapse=el(danger,'details',null,'settings53-danger-box');el(collapse,'summary','Расширенные действия · полный сброс');
+ el(collapse,'p','Сброс удаляет учебные результаты, заметки и отметки в этом браузере; изменения могут синхронизироваться и затронуть другие устройства. Сначала скачай резервную копию. Будет запрошено слово СБРОС, создан локальный снимок и показано подтверждение.');const resetRow=row(collapse);
+ const about=el(root,'footer',null,'settings53-about');el(about,'strong','KERNVIK Security Academy');el(about,'p','Учебная среда. Виртуальные задания не запускают команды и не проверяют реальную инфраструктуру автоматически. Проверяй наличие офлайн-материалов перед поездкой.');
+ if(window.KVRelease?.version)el(about,'small','Версия '+window.KVRelease.version);
+ // Move only after the new layout is built: all existing listeners survive.
+ themes.append(original.darkTheme,original.lightTheme);
+ backupRow.append(original.exportProgress,original.importProgress);
+ resetRow.append(original.resetProgress);
+ A.replaceChildren(root)
+}
+
 function afterRender(ctx,route){
- try{KV36.theme(ctx.S);KV37.decorate(ctx.A,ctx.S,route);toolbar();recordRoute(location.hash.slice(1));if(route==='home')home(ctx);if(route==='ready')storage(ctx);KV38.decorate(ctx,route);KV39.decorate(ctx,route);KV44.decorate(ctx,route);if(route==='home')refineHome(ctx.A);window.KVIntegrated?.updateBreadcrumb()}catch(e){console.warn('Academy 3.5 UI:',e)}
+ try{KV36.theme(ctx.S);KV37.decorate(ctx.A,ctx.S,route);toolbar();recordRoute(location.hash.slice(1));if(route==='home')home(ctx);if(route==='ready')storage(ctx);KV38.decorate(ctx,route);KV39.decorate(ctx,route);KV44.decorate(ctx,route);if(route==='settings')settings53(ctx);if(route==='home')refineHome(ctx.A);window.KVIntegrated?.updateBreadcrumb()}catch(e){console.warn('Academy 3.5 UI:',e)}
 }
 window.KVUX35={afterRender,allowedRoute};
 })();

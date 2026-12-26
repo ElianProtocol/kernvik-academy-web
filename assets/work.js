@@ -198,16 +198,19 @@ function ready(A,backup){
  form.onsubmit=e=>{e.preventDefault();const pw=field.value;field.value='';check(pw)};
  check('');
 }
-let cases=[],terms=[],owner,englishData,englishLab,beginner;
+let cases=[],terms=[],owner,englishData,englishLab,beginner,englishReading53=false;
 function basicOK(b){
  return Array.isArray(b?.lessons)&&b.lessons.length===30&&b.lessons.every(d=>d?.words?.length===4&&d.phrases?.length===3&&d.quiz?.length===5&&d.rule?.length===2&&!!d.title&&!!d.say)&&Array.isArray(b.audio)&&b.audio.length===236&&b.audio.every(a=>typeof a==='string'&&a.length>2000&&a.startsWith('SUQz'));
 }
 function init(media){
  company31=validCompany31(media?.company31)?media.company31:null;
  course30=sysValid30(media?.sysadmin30,media?.sysadmin)?media.sysadmin30:null;books30=media?.dstu27?.textbook;
+ // Only hide duplicated reading when the route has a validated replacement.
+ saReading53=course30?{theory45:media?.theory45,sysadmin46:media?.sysadmin46}:null;
  sysCourse=sysValid(media?.sysadmin)?media.sysadmin:null;
  scenarios=valid23(media?.labs23)?media.labs23:null;
  beginner=basicOK(media?.beginner)?media.beginner:null;englishData=media?.english;englishLab=media?.englishLab;
+ englishReading53=Boolean(beginner)&&typeof window.KV45?.show==='function'&&window.KV45?.valid?.(media?.theory45)===true;
  terms=Array.isArray(media?.glossary)?media.glossary:[];
  cases=Array.isArray(media?.soc)?media.soc:[];
  owner=JSON.parse(localStorage.getItem('kv-cloud-session-v1')).user.id;
@@ -493,7 +496,12 @@ function english(A,S,save){
  function lesson(i){
   reset(home);root.dataset.unit='it'+i;
   const l=englishData[i], [title,rule,text,...samples]=l.intro;
-  el(root,'h2',title);el(root,'h3',rule);el(root,'p',text);
+  el(root,'h2',title);
+  // A validated basic course and the guide supply the canonical grammar links.
+  // Keep the original IT rule in a native disclosure and its context visible.
+  const grammar=englishReading53&&i>=0&&i<6?el(root,'details'):root;
+  if(grammar!==root)el(grammar,'summary','Подробно');
+  el(grammar,'h3',rule);el(grammar,'p',text);
   for(const sample of samples)el(root,'p',sample).className='en-example';
   const back=()=>lesson(i);
   btn(root,'Проверить правило · '+grade(i)+'/3',()=>quiz(l.quiz.map(([prompt,answer,a,b,explain],j)=>({prompt,answer,options:[answer,a,b],explain,key:'g'+i+'-'+j})),back,()=>vocab(all.filter(x=>x.i===i),back)),true);
@@ -1017,7 +1025,7 @@ function sysadmin(A,S,save,id){
 }
 
 /* Academy 3.0 adds material without changing the 2.6 lesson keys. */
-let course30=null,books30=null;
+let course30=null,books30=null,saReading53=null;
 function sysValid30(b,old){
  const str=x=>typeof x==='string'&&x.trim().length>0,arr=(x,n)=>Array.isArray(x)&&x.length===n&&x.every(str);
  const task=x=>Array.isArray(x)&&x.length===3&&str(x[0])&&Array.isArray(x[1])&&x[1].length>0&&x[1].every(str)&&str(x[2]);
@@ -1082,10 +1090,33 @@ function sysadmin30(A,S,save,id){
  if(match[1]==='lab'&&i<labs.length){const l=labs[i],h=header(l.title,l.case,['Практикум','sysadmin/labs']);note(h,'Учебный симулятор: ввод не запускает команды и не меняет устройство.');const p=meter(h,labCount(i),4,'Шаги лаборатории'),status=el(h,'p');const zone=section(root,'Сценарий');let j=l.steps.findIndex((_,k)=>S.meta?.sysLab30?.[i]?.[k]!==true);if(j<0)j=0;function draw(){zone.replaceChildren();el(zone,'h2','Шаг '+(j+1)+' из 4');practice(zone,l.steps[j],()=>{writeLab(i,j);refresh()},S.meta?.sysLab30?.[i]?.[j]);const nav=el(zone,'div');nav.className='actions';if(j>0)el(nav,'button','← Назад',()=>{j--;draw()});if(j<3)el(nav,'button','Следующий шаг →',()=>{if(S.meta?.sysLab30?.[i]?.[j]!==true){alert('Сначала выполни текущий шаг.');return}j++;draw()}).className='primary';else link(nav,'К лабораториям','sysadmin/labs');refresh()}function refresh(){const n=labCount(i);p.value=n;status.textContent=n===4?'✓ Лаборатория завершена':n+' из 4 шагов зачтено';}draw();const g=section(root,'Отработай дома на ПК');el(g,'p',l.home);guide(g,i);return}
  if(match[1]!=='lesson'||i>=lessons.length){header('Урок не найден','Вернись к курсу.',['Курс','sysadmin']);return}
  const l=lessons[i],old=i<36?sysCourse.lessons[i]:null,m=modules.findIndex(x=>x[2].includes(i)),order=stats.order.indexOf(i),keys=stats.keys(i),h=header(l.title,modules[m][0],['Модуль '+(m+1),'sysadmin/track-'+m]);const p=meter(h,0,keys.length,'Прогресс урока'),status=el(h,'p');const actions=el(h,'div');actions.className='actions';if(order>0)link(actions,'← Предыдущий','sysadmin/lesson-'+stats.order[order-1]);if(order<129)link(actions,'Следующий →','sysadmin/lesson-'+stats.order[order+1]);linkLab(actions,m);
- const reading=section(root,'Теория','sa-reading');if(old){el(reading,'p',old.goal);old.theory.slice(0,2).forEach(t=>el(reading,'p',t));el(reading,'h3','Разбор на примере');el(reading,'p',old.theory[2]);el(reading,'h3','Дополнение 3.0')}el(reading,'p',l.intro);
- const table=el(reading,'dl');table.className='sa-terms';for(const [term,def] of l.terms){el(table,'dt',term);el(table,'dd',def)}
- el(reading,'h3','Типичная ошибка');el(reading,'p',l.error[0]+'. '+l.error[1]);
- for(const ref of l.refs){const type=ref[0],n=+ref.slice(1),source=type==='d'?books30?.[n]:window.COURSE?.lessons?.find(x=>x.id===n);if(!source)continue;const d=el(reading,'details');d.className='sa-source';el(d,'summary','Подробная теория · '+source.title);for(const s of source.sections||[]){const title=Array.isArray(s)?s[0]:s.title,body=Array.isArray(s)?s[1]:String(s.text||'').split('\n\n');el(d,'h3',title);for(const t of Array.isArray(body)?body:[body])el(d,'p',t)}}
+ const lean=typeof window.KV45?.show==='function'&&window.KV45?.hasReading53?.(saReading53,'s',i)===true,reading=section(root,lean?'Основное':'Теория','sa-reading');
+ // The expanded guide is inserted after this section's H2 by KV45.show.
+ // Retain every original explanation in a native disclosure; older/offline
+ // copies without a validated guide for this lesson use unchanged full reading.
+ if(old)el(reading,'p',old.goal);
+ const summary=lean?el(reading,'details'):reading;
+ if(lean){summary.className='sa-source';el(summary,'summary','Подробно')}
+ if(old){
+  if(lean)el(summary,'h3','Первоначальная теория');
+  old.theory.slice(0,2).forEach(t=>el(summary,'p',t));
+  el(summary,'h3','Разбор на примере');el(summary,'p',old.theory[2]);
+  el(summary,'h3',lean?'Краткая теория и словарь':'Дополнение 3.0');
+ }
+ el(summary,'p',l.intro);
+ const table=el(summary,'dl');table.className='sa-terms';for(const [term,def] of l.terms){el(table,'dt',term);el(table,'dd',def)}
+ el(summary,'h3','Типичная ошибка');el(summary,'p',l.error[0]+'. '+l.error[1]);
+ let refs;
+ for(const ref of l.refs){
+  const type=ref[0],n=+ref.slice(1),source=type==='d'?books30?.[n]:window.COURSE?.lessons?.find(x=>x.id===n);if(!source)continue;
+  if(lean){
+   if(!refs){refs=el(reading,'details');refs.className='sa-source';el(refs,'summary','Связанные справочные главы');el(refs,'p','Открывай по необходимости. Теория доступна в соответствующем разделе офлайн при наличии сохраненной копии.')}
+   link(refs,source.title,type==='d'?'dstu/read/'+n+'/0':'lesson/'+n);
+  }else{
+   const d=el(reading,'details');d.className='sa-source';el(d,'summary','Подробная теория · '+source.title);
+   for(const s of source.sections||[]){const title=Array.isArray(s)?s[0]:s.title,body=Array.isArray(s)?s[1]:String(s.text||'').split('\n\n');el(d,'h3',title);for(const t of Array.isArray(body)?body:[body])el(d,'p',t)}
+  }
+ }
  const read=el(reading,'button','Отметить теорию изученной',()=>{write(i,'read');redraw()});read.className='primary';
  const lab=section(root,'Практика с проверкой');note(lab,'Симуляция: команда не запускается в настоящей ОС.');if(old){el(lab,'h3','Базовое задание');practice(lab,old.practice,()=>{write(i,'practice');redraw()},stats.marks(i).practice);el(lab,'h3','Дополнительная задача');practice(lab,l.practice,()=>{write(i,'practice30');redraw()},stats.marks(i).practice30)}else practice(lab,l.practice,()=>{write(i,'practice');redraw()},stats.marks(i).practice);
  const solo=section(root,'Самостоятельная практика');function exercise(x){el(solo,'p',x[0]);const hint=el(solo,'details');el(hint,'summary','Сверить решение');el(hint,'p',x[1])}if(old)exercise(old.independent);exercise(l.independent);linkLab(solo,m);guide(solo,m);
