@@ -46,7 +46,7 @@ function render(ctx,id=''){
  clearInterval(clock);
  const {A,C,S,save,lessonDone,exportProgress}=ctx;
  A.replaceChildren();const root=div(A,'dash20 hub36'),head=div(root,'card box36');
- e(head,'div','KERNVIK  /  3.6','eyebrow');e(head,'h1','Мой маршрут');
+ e(head,'div','KERNVIK  /  3.7','eyebrow');e(head,'h1','Мой маршрут');
  const nav=row(head);for(const [key,name] of pages)link(nav,name,'hub'+(key?'/'+key:''),id===key);
  const warn=e(head,'p','','warn36');warn.setAttribute('role','status');
  const v=prefs(S),write=patch=>{S.meta??={};Object.assign(v,patch);S.meta.hub36=v;save();if(window.KVProgress?.writable?.()===false)warn.textContent='Не удалось сохранить. Сделай резервную копию.';theme(S)};
