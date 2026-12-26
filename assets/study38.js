@@ -176,7 +176,7 @@ function reader(ctx,host,key,v){
  link(bar,'Справочник','shift/book');
  btn(tools,'Объясни проще',()=>{const ib=ctx.C.lessons.find(x=>'lesson/'+x.id===key);out.textContent=l?l.terms.slice(0,3).map(x=>x.join(' — ')).join('. ')+'. Пример. '+l.practice[2]:ib?.example||texts[0]?.textContent||'Открой справочник'});
  btn(tools,'Озвучить',()=>{const ss=window.speechSynthesis,voice=ss?.getVoices().find(x=>x.localService&&x.lang.startsWith('ru'));if(!voice){out.textContent='Локальный русский голос не найден. Проверь настройки синтеза речи устройства.';return}ss.cancel();for(const t of words.match(/.{1,170}(?:\s|$)/gu)||[]){const u=new SpeechSynthesisUtterance(t);u.voice=voice;u.lang=voice.lang;ss.speak(u)}});
- btn(tools,'Стоп',()=>window.speechSynthesis?.cancel());
+ btn(tools,'Режим книги',()=>KV39.book(host));btn(tools,'Стоп',()=>window.speechSynthesis?.cancel());
  const posKey='kv-position38:'+owner()+':'+key;
  const fraction=()=>Math.min(1,scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight));
  let last=+localStorage.getItem(posKey)||0;
@@ -190,7 +190,7 @@ const tracks=['Help Desk','Junior SysAdmin','SOC L1','Сети','Linux','Windows
 function render(ctx,id=''){
  const {A,S}=ctx;A.replaceChildren();const root=div(A,'dash20 hub36 pro37 learn38'),head=div(root,'card pad37'),v=state(S),write=()=>save38(ctx,v);
  const idx=+id.split('-')[1],go=t=>location.hash='study'+(t?'/'+t:''),refresh=()=>render(ctx,id);
- el(head,'div','KERNVIK   /   3.8','eyebrow');el(head,'h1','Учебный центр');const nav=row(head);
+ el(head,'div','KERNVIK   /   3.9','eyebrow');el(head,'h1','Учебный центр');const nav=row(head);
  for(const [k,t] of pages)link(nav,t,'study'+(k?'/'+k:''),id===k);
  const done=i=>!!v.done?.[i],solved=i=>v.cases?.[i]?.pass,nDone=syllabus.filter((_,i)=>done(i)).length;
  function set(k,x){v[k]=x;write()}
@@ -265,7 +265,7 @@ function render(ctx,id=''){
   }
   function certificate(p,k,result){btn(p,'Сертификат · печать / PDF',()=>{
    const person=prompt('Имя в учебном сертификате',S.profile?.name||'');if(!person?.trim())return;
-   const page=div(document.body,'cert38');el(page,'h3','KERNVIK ACADEMY   /   3.8');el(page,'h1','Учебный сертификат');el(page,'h2',person);el(page,'p','Завершён внутренний экзамен «'+tracks[k]+'»');el(page,'h2',result.score+' / '+result.total);el(page,'p',date(result.when)+' · Самостоятельное обучение');window.addEventListener('afterprint',()=>page.remove(),{once:true});try{window.print()}finally{setTimeout(()=>page.remove(),60000)}
+   const page=div(document.body,'cert38');el(page,'h3','KERNVIK ACADEMY   /   3.9');el(page,'h1','Учебный сертификат');el(page,'h2',person);el(page,'p','Завершён внутренний экзамен «'+tracks[k]+'»');el(page,'h2',result.score+' / '+result.total);el(page,'p',date(result.when)+' · Самостоятельное обучение');window.addEventListener('afterprint',()=>page.remove(),{once:true});try{window.print()}finally{setTimeout(()=>page.remove(),60000)}
   })}
   if(entry)quiz(0);else{el(run,'p','Проходной балл — 80%. По 10 вопросов, в итоговом экзамене — 21. Для PDF выбери «Сохранить как PDF» в диалоге печати.');
    tracks.forEach((t,k)=>{const a=div(menu,'card pad37'),r=v.exams?.[k];el(a,'h3',t);el(a,'p',r?r.score+' / '+r.total:'Без попыток');btn(a,'Начать',()=>quiz(k),true);if(v.passed?.[k])certificate(a,k,v.passed[k])})}
@@ -297,7 +297,7 @@ function render(ctx,id=''){
   el(p,'p',nDone===75?'IT-фундамент завершён':speed?'Прогноз завершения IT-фундамента по темпу за 28 дней · '+date(now+Math.ceil((75-nDone)*28/speed)):'Для прогноза пройди первую тему IT-фундамента.');link(p,'Полная аналитика ИБ','insights');return
  }
  if(id==='offline'){
-  const b=box(root,'Проверка перед работой'),info=el(b,'p'),msg=el(b,'p');msg.setAttribute('role','status');
+  link(row(root),'Автокопии и состояние устройства','pro/device');const b=box(root,'Проверка перед работой'),info=el(b,'p'),msg=el(b,'p');msg.setAttribute('role','status');
   navigator.storage?.estimate?.().then(d=>info.textContent='Данные сайта · '+Math.round(d.usage/1048576)+' МБ. Лимит браузера · '+Math.round(d.quota/1048576)+' МБ. Внешние видео не входят.').catch(()=>{});
   async function check(repair){
    const sw=navigator.serviceWorker?.controller;if(!sw){msg.textContent='Оболочка пока не активна. Перезапусти приложение с интернетом.';return}

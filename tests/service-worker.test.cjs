@@ -29,3 +29,10 @@ test('failed integrity check never activates and never deletes existing user dat
  await assert.rejects(x.dispatch('install'),/Incomplete shell/);
  assert.equal(x.skipped(),false);assert.equal(x.maps.has(prefix+version),false);assert.ok(x.maps.has(prefix+'old'));assert.ok(x.maps.has('termux-data'));
 });
+test('offline check detects corrupt shell asset and repairs only that asset',async()=>{
+ const x=env();await x.dispatch('install');const url=scope+'assets/pro39.js';
+ await x.cache(prefix+version).put(url,new Response('damaged'));x.fetched.length=0;
+ let reply;const check=repair=>x.dispatch('message',{data:{type:'KV_CHECK',repair},ports:[{postMessage(v){reply=v}}]});
+ await check(false);assert.equal(reply.count,files.length-1);assert.equal(x.fetched.length,0);
+ await check(true);assert.equal(reply.count,files.length);assert.equal(reply.fixed,1);assert.deepEqual(x.fetched,[url]);
+});

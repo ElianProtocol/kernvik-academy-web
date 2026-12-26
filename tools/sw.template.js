@@ -47,7 +47,10 @@ self.addEventListener('message',event=>{
  event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);
   let fixed=0;
-  const hits=await Promise.all(URLS.map(async(url,i)=>{
+  const hits=[];
+  for(let offset=0;offset<URLS.length;offset+=4){
+   const batch=await Promise.all(URLS.slice(offset,offset+4).map(async(url,j)=>{
+   const i=offset+j;
    try{
     if(await intact(await cache.match(url),i))return true;
     if(event.data.repair!==true)return false;
@@ -56,6 +59,8 @@ self.addEventListener('message',event=>{
     await cache.put(url,fresh);fixed++;return true;
    }catch{return false}
   }));
+   hits.push(...batch);
+  }
   event.ports[0].postMessage({fixed,total:hits.length,count:hits.filter(Boolean).length,version:VERSION});
  })());
 });
