@@ -1,7 +1,24 @@
 (()=>{'use strict';
 let ready,records,byPath,byName,query='',folder='',returnTo='#notes',renderId=0;
 const digest='ebd484d451e7bba567513d7ed5825b6baf433839fcfad293a6f3f937041d4b07';
-async function unpack(data,checkOnly=false){
+const checkLines=s=>String(s).split('\n').map(l=>/^\s*- \[([ xX])\] /.exec(l)?.[1]).filter(x=>x!==undefined);
+const noteLinks=s=>[...String(s).matchAll(/\[\[([^\]]+)\]\]/g)].map(m=>m[1]);
+const sameList=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+function validAudit52(pack){
+ if(pack?.revision!==1||!Array.isArray(pack.entries)||pack.entries.length<1||pack.entries.length>186)return false;
+ const seen=new Set();for(const e of pack.entries){
+  if(!e||!Number.isInteger(e.id)||e.id<1||e.id>186||seen.has(e.id)||typeof e.path!=='string'||e.path.length>500||
+   typeof e.expected!=='string'||e.expected.length>50000||typeof e.value!=='string'||e.value.length>50000||e.expected===e.value||
+   typeof e.source!=='string'||e.source.length>500||!/^https:\/\/[^\s]+$/.test(e.source)||!sameList(checkLines(e.expected),checkLines(e.value))||!sameList(noteLinks(e.expected),noteLinks(e.value)))return false;seen.add(e.id)
+ }return true
+}
+function applyAudit52(list,pack){
+ if(!validAudit52(pack)||!Array.isArray(list)||list.length!==186)return false;
+ const changed=[];for(const e of pack.entries){const n=list[e.id-1];if(n?.path!==e.path||n.body!==e.expected&&n.body!==e.value)return false;if(n.body!==e.value)changed.push([n,e.value])}
+ // Exact archive guards all passed. Never modify path, ID, checkbox or wiki-link identities.
+ for(const [n,value] of changed)n.body=value;return true
+}
+async function unpack(data,checkOnly=false,pack){
  if(!data)throw Error('Нет копии');
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data));
  if(Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')!==digest)throw Error('Содержимое не подтверждено');
@@ -9,14 +26,15 @@ async function unpack(data,checkOnly=false){
  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
  const list=JSON.parse(await new Response(stream).text());
  if(!Array.isArray(list)||list.length!==186)throw Error('Неполная копия');
+ if(pack!=null&&!applyAudit52(list,pack))throw Error('Не удалось проверить точные исправления конспектов');
  if(checkOnly)return list.length;
  records=list.map((n,i)=>({...n,id:i+1,group:n.path.split('/')[0],name:n.path.split('/').pop(),incoming:new Set(),out:new Set()}));
  byPath=new Map(records.map(n=>[n.path,n]));byName=new Map();
  for(const n of records)for(const k of [n.title,n.name,n.title.replace(/^\d+ · /,'')])byName.set(k.toLowerCase(),n);
 }
-function init(data){
+function init(data,pack){
  const style=document.createElement('link');style.rel='stylesheet';style.href='assets/notes.css';document.head.append(style);
- ready=()=>unpack(data);
+ ready=()=>unpack(data,false,pack);
 }
 const key=n=>n.lesson?'lesson:'+n.lesson:n.group.startsWith('03')?'lab:'+n.module:'vault:'+n.id;
 const resolve=name=>byPath.get(name)||byName.get(name.toLowerCase());
@@ -106,5 +124,5 @@ async function render(ctx){
   host.querySelectorAll('[data-file]').forEach(x=>x.onclick=()=>download(x.dataset.file,C.datasets[x.dataset.file]))
  }
 }
-window.KVNotes={catalog25:async()=>{try{await (loading??=ready());return records||[]}catch{return []}},check:data=>unpack(data,true).catch(()=>0),init,render,title:id=>records?.[id-1]?.title};
+window.KVNotes={catalog25:async()=>{try{await (loading??=ready());return records||[]}catch{return []}},check:(data,pack)=>unpack(data,true,pack).catch(()=>0),validAudit52,applyAudit52,init,render,title:id=>records?.[id-1]?.title};
 })();

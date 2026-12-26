@@ -4,7 +4,7 @@ const ownRoot=path.resolve(__dirname,'..');
 const ROOT=fs.existsSync(path.join(ownRoot,'assets/gate.js'))?ownRoot:path.resolve(__dirname,'../../academy50');
 const get=p=>fs.readFileSync(path.join(ROOT,p),'utf8'),asset=p=>get('assets/'+p);
 const routes={repeat50:'KVRepeat50',interview50:'KVInterview50',portfolio50:'KVPortfolio50',workshift50:'KVWorkshift50',readiness50:'KVReadiness50'};
-const privateFields=['interview50','portfolio50','workshift50','coreAudit51','foundation51','socskills51'];
+const privateFields=['interview50','portfolio50','workshift50','coreAudit51','foundation51','socskills51','vaultAudit52'];
 const validators={...routes,coreAudit51:'KVCoreAudit51',foundation51:'KVFoundation51',socskills51:'KVSocSkills51'};
 test('all five 5.0 modules are present in both byte-identical gate documents, before gate.js, with offline hash-verified assets',()=>{
  const index=get('index.html'),watchlist=get('watchlist.html');assert.equal(index,watchlist);
@@ -32,7 +32,7 @@ function walk(dir,base=''){const out=[];for(const e of fs.readdirSync(dir,{withF
 test('private banks and credentials are not accidentally staged in the public tree',()=>{
  const files=walk(ROOT);
  for(const name of files){
-  assert(!/(?:^|\/)[^/]*(?:interview50|portfolio50|workshift50|coreaudit51|foundation51|socskills51|simulations47|exam49|academy-content|academy-data)[^/]*\.json$/i.test(name),'private data-shaped JSON must not be in public tree: '+name);
+  assert(!/(?:^|\/)[^/]*(?:interview50|portfolio50|workshift50|coreaudit51|foundation51|socskills51|vaultaudit52|simulations47|exam49|academy-content|academy-data)[^/]*\.json$/i.test(name),'private data-shaped JSON must not be in public tree: '+name);
   assert(!/(?:^|\/)(?:\.env(?:\.[^/]+)?|[^/]+\.sql)$/i.test(name),'private or server data file in public tree: '+name);
   if(!name.startsWith('assets/')||!name.endsWith('.js'))continue;
   const s=get(name);assert(!/sb_secret_[A-Za-z0-9_-]{20,}/.test(s),'secret key pattern in '+name);
@@ -50,7 +50,7 @@ const payload=media=>({format:'kernvik-protected-content',pages:{academy:'<html>
 function mockGate({fresh=fixtureMedia(true),cached=fixtureMedia(false),missingValidator}={}){
  let saved=0,cleared=0,loads=0,stored=JSON.stringify(session);
  const elements=new Map(),node=()=>({hidden:true,value:'',type:'password',classList:{toggle(){}},setAttribute(){}}),get=s=>{if(!elements.has(s))elements.set(s,node());return elements.get(s)};
- const yes=()=>true,window={KVPrivateCache:{exists:async()=>true,load:async()=>{loads++;return JSON.stringify(payload(cached))},save:async()=>{saved++},clear:async()=>{cleared++}},addEventListener(){},KVNotes:{check:async()=>186}};
+ const yes=()=>true,window={KVPrivateCache:{exists:async()=>true,load:async()=>{loads++;return JSON.stringify(payload(cached))},save:async()=>{saved++},clear:async()=>{cleared++}},addEventListener(){},KVNotes:{check:async()=>186,validAudit52:x=>x?.fixtureValid===true}};
  const context={window,document:{querySelector:get,querySelectorAll:()=>[]},localStorage:{getItem:k=>k==='kv-cloud-session-v1'?stored:null,setItem:(k,v)=>{if(k==='kv-cloud-session-v1')stored=v},removeItem:()=>{stored=null}},navigator:{onLine:true,locks:{request:async(n,f)=>f()}},fetch:async(url)=>({ok:true,status:200,text:async()=>{
   if(url.includes('grant_type=password'))return JSON.stringify({...session,expires_in:3600});
   if(url.includes('academy_media?'))return JSON.stringify([{bundle:fresh}]);
@@ -58,8 +58,8 @@ function mockGate({fresh=fixtureMedia(true),cached=fixtureMedia(false),missingVa
   if(url.includes('academy-content.json'))return JSON.stringify(payload(fresh));
   throw Error('unapproved fixture endpoint')
  }}),AbortController,setTimeout,clearTimeout,TextEncoder,crypto:{subtle:{digest:async()=>Uint8Array.from(Buffer.from(HASH,'hex')).buffer}},location:{reload(){}},confirm:()=>true,
- KV45:{valid:yes,valid46:yes,validSys46:yes,sys46Count:()=>130},KVCDC:{valid:yes},KVHomelab:{valid:yes},KVCareer:{valid:yes},KVWork:{validCompany31:yes,validVideos31:yes,sysValid30:yes,sysValid:yes,valid23:yes,basicOK:yes},KVDstu:{valid:yes,readable:yes},KVNotes:{check:async()=>186}};
- for(const field of privateFields){const key=validators[field];if(key!==missingValidator)window[key]={valid:x=>x?.fixtureValid===true}}
+ KV45:{valid:yes,valid46:yes,validSys46:yes,sys46Count:()=>130},KVCDC:{valid:yes},KVHomelab:{valid:yes},KVCareer:{valid:yes},KVWork:{validCompany31:yes,validVideos31:yes,sysValid30:yes,sysValid:yes,valid23:yes,basicOK:yes},KVDstu:{valid:yes,readable:yes},KVNotes:{check:async()=>186,validAudit52:x=>x?.fixtureValid===true}};
+ for(const field of privateFields){if(field==='vaultAudit52')continue;const key=validators[field];if(key!==missingValidator)window[key]={valid:x=>x?.fixtureValid===true}}
  const src=asset('gate.js'),hooked=src.replace(/resume\(\);\s*\}\)\(\);\s*$/,"window.__test={content,markOpened:()=>{opened=true}};\n})();");assert.notEqual(hooked,src,'gate hook');vm.runInNewContext(hooked,context);
  return {window,stats:()=>({saved,cleared,loads})}
 }

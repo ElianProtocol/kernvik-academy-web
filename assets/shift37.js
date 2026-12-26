@@ -33,10 +33,11 @@ function jobs(){
 const tabs=[['','Обзор'],['queue','Заявки'],['lab','Инфраструктура'],['staff','Сотрудники'],['book','Справочник'],['repeat','Повторение'],['career','Карьера']];
 let tips=[];
 const completed=v=>Object.values(v.tickets||{}).filter(x=>x.done).length;
+const configStats=v=>({ever:configs.filter((_,i)=>v.solved?.[i]===true).length,healthy:configs.filter((_,i)=>v.solved?.[i]===true&&v.fault?.[i]!==true).length,total:configs.length});
 function home(root,S){
  const v=S.meta?.shift37||{};if(v.hide)return;
  const a=div(root,'widget37');root.querySelector('.academy-tracks')?.after(a);
- tile(a,'Стажировка',completed(v)+' заявок закрыто','shift');tile(a,'На повторение',due(v).length+' сегодня','shift/repeat');tile(a,'Инфраструктура',Object.keys(v.solved||{}).length+' / 20 настроек','shift/lab')
+ tile(a,'Стажировка',completed(v)+' заявок закрыто','shift');tile(a,'На повторение',due(v).length+' сегодня','shift/repeat');tile(a,'Инфраструктура',configStats(v).healthy+' / '+(configStats(v).total||20)+' подтверждено сейчас · '+configStats(v).ever+' когда-либо','shift/lab')
 }
 function due(v){return Object.entries(v.reviews||{}).filter(([,x])=>x.due<=day()).map(([k])=>k)}
 function decorate(A,S,route){
@@ -76,7 +77,7 @@ function render({A,C,S,save,lessonDone},id=''){
   const dial=el(lead,'a',null,'dial20');dial.href='#shift/queue';dial.style.setProperty('--arc',Math.round(100*count/(list.length||1))+'%');const a=el(dial,'span');el(a,'b',count);a.append('из '+list.length);
   const panel=box(root,'Режим работы');
   select(panel,'Сложность новых заявок',levels37,mode,n=>{set('level',n);again()});
-  el(panel,'p',['Подсказки перед каждым действием и разбор выбора.','Частичная подсказка по запросу.','Самостоятельное решение с разбором после попытки.','На этап даётся 90 секунд. Просрочка увеличивает время решения.'][mode]);
+  el(panel,'p',['Подсказки перед каждым действием и разбор выбора.','Частичная подсказка по запросу.','Самостоятельное решение с разбором после попытки.','На этап даётся 90 реальных секунд. Таймер не останавливается при выходе или офлайн-перерыве; просрочка увеличивает время решения. Для учебного времени без таймера выбери Рабочую смену 5.0.'][mode]);
   for(const [k,t] of [['still','Отключить анимации'],['hide','Убрать виджеты стажировки с главной']]){const l=el(panel,'label',null,'toggle36'),c=el(l,'input');c.type='checkbox';c.checked=!!v[k];l.append(t);c.onchange=()=>{set(k,c.checked);document.body.classList.toggle('still37',!!v.still)}}
   const b=box(root,'Закрытые заявки по сменам');chart(b);const g=grid(b);
   tile(g,'Справочник',words().length+' терминов','shift/book');tile(g,'Разбор ошибок',due(v).length+' на сегодня','shift/repeat');tile(g,'Центр карьеры','Резюме и интервью','shift/career');
@@ -132,8 +133,9 @@ function render({A,C,S,save,lessonDone},id=''){
  }
  if(id==='lab'||id.startsWith('config-')){
   full(root);const b=box(root,'Серверная · учебная сеть');
-  el(b,'p','Выбери узел или задачу. Изменения действуют только в модели.');const net=div(b,'net37');
-  const info=div(b,'info37'),rack=div(b,'rack37'),hosts=media.company31?.hosts||[];
+  el(b,'p','Выбери узел или задачу. Изменения действуют только в модели. Исторический зачёт не снимается при новой ошибке.');const stats=el(b,'p');const showStats=()=>{const x=configStats(v);stats.textContent='Подтверждено сейчас: '+x.healthy+'/'+x.total+'; когда-либо решено: '+x.ever+'/'+x.total};showStats();const net=div(b,'net37');
+  const info=div(b,'info37'),rack=div(b,'rack37'),hosts=media.company31?.hosts||[],configTiles={};
+  const configLabel=i=>(v.fault?.[i]?'⚠ ':v.solved?.[i]?'✓ ':'')+configs[i][1];
   function hostView(h){info.replaceChildren();el(info,'h3',h.id+' · '+h.ip);el(info,'p',h.role+' · '+h.os+' · зависимости '+(h.depends||'нет'));const r=row(info);configs.forEach((x,i)=>{if(x[1]===h.id)link(r,x[2],'shift/config-'+i)});list.forEach((x,i)=>{if(x[0]===h.id&&i<10)link(r,'Заявка #'+(i+1),path(i))})}
   for(const [label,target] of [['Шлюз','shift/config-10'],['Коммутатор','hub/desk'],['Серверы','shift/lab'],['50 ПК','shift/staff'],['Принтер','shift/config-0']])link(net,label,target);
   for(const h of hosts){const a=btn(rack,h.id,()=>hostView(h));a.title=h.role;a.classList.toggle('fault37',configs.some((x,i)=>x[1]===h.id&&v.fault?.[i]))}
@@ -141,12 +143,12 @@ function render({A,C,S,save,lessonDone},id=''){
    const [app,host,title,k,raw,ok,why]=configs[idx],setbox=box(root,apps[app]+' · '+host),opts=raw.split('|');
    el(setbox,'h3',title);const field=select(setbox,k,opts,v.settings?.[idx]??0,()=>{}),out=el(setbox,'p');out.setAttribute('role','status');
    if(mode===0)el(setbox,'p',why);
-   btn(row(setbox),'Применить и проверить',()=>{const good=+field.value===ok;v.settings??={};v.settings[idx]=+field.value;v.fault??={};v.fault[idx]=!good;v.solved??={};if(good)v.solved[idx]=true;else schedule('config-'+idx,false);write();out.textContent=(good?'✓ Проверка пройдена. ':'⚠ Конфигурация не соответствует заданию. ')+why;
+   btn(row(setbox),'Применить и проверить',()=>{const good=+field.value===ok;v.settings??={};v.settings[idx]=+field.value;v.fault??={};v.fault[idx]=!good;v.solved??={};if(good)v.solved[idx]=true;else schedule('config-'+idx,false);write();showStats();if(configTiles[idx])configTiles[idx].textContent=configLabel(idx);out.textContent=(good?'✓ Проверка пройдена. ':'⚠ Конфигурация не соответствует заданию. ')+why;
     [...rack.children].forEach((a,i)=>a.classList.toggle('fault37',configs.some((x,j)=>x[1]===hosts[i].id&&v.fault?.[j])))},true);
    if(app===1)link(row(setbox),'Учётные записи','shift/staff');if([3,4,7].includes(app))link(row(setbox),'Команды и журналы','hub/desk')
    root.insertBefore(setbox,b)
   }
-  const g=grid(root);apps.forEach((name,n)=>{const a=div(g,'pad37 card');el(a,'h3',name);configs.forEach((x,i)=>{if(x[0]===n)tile(a,(v.fault?.[i]?'⚠ ':v.solved?.[i]?'✓ ':'')+x[1],x[2],'shift/config-'+i)})});link(row(root),'Конструктор сети','career/network');return
+  const g=grid(root);apps.forEach((name,n)=>{const a=div(g,'pad37 card');el(a,'h3',name);configs.forEach((x,i)=>{if(x[0]===n)configTiles[i]=tile(a,configLabel(i),x[2],'shift/config-'+i).querySelector('strong')})});link(row(root),'Конструктор сети','career/network');return
  }
  if(id==='book'||id.startsWith('term-')){
   const entries=words(),b=box(root,'Справочник · '+entries.length+' терминов');

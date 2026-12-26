@@ -72,3 +72,5 @@
 #dstu .bookoffline{display:none}
 body:has(.kv-status[data-mode=offline]:not([hidden])) #dstu .bookoffline{display:inline}
 body:has(#dstu .reader) .kv-status[data-mode=offline]{display:none}
+.dstu-intake-status{border-inline-start:4px solid var(--accent,#69ddd3);margin:12px 0}
+.dstu-intake-status p{margin:8px 0 0;line-height:1.55}.dstu-intake-status a{overflow-wrap:anywhere}
