@@ -39,7 +39,7 @@ async function archive(record){
 }
 function measure(s){
  const sys=KVWork.sysStats(s),career=KVCareer.stats(s),m=s.meta||{},shift=Object.values(m.shift37?.tickets||{}).filter(x=>x.done).length;
- return {sys:sys.done||0,ib:Object.values(s.lessons||{}).filter(x=>x.pass===true).length,shift,network:career.network,terminal:career.terminal,logs:career.siem,lab:KVHomelab.stats(s).labs,soc:KVCDC.stats(s).done,fix:Object.values(m.learn38?.cases||{}).filter(x=>x.pass).length}
+ return {sys:sys.done||0,ib:Array.from({length:38},(_,k)=>s.lessons?.[k+1]).filter(x=>x?.pass===true).length,shift,network:career.network,terminal:career.terminal,logs:career.siem,lab:KVHomelab.stats(s).labs,soc:KVCDC.stats(s).done,fix:Object.values(m.learn38?.cases||{}).filter(x=>x.pass).length}
 }
 async function backup(){
  clearTimeout(queued);queued=null;
@@ -82,7 +82,7 @@ function art(p,kind){
   path('M40 43 50 24 60 43 M44 36H56 M69 26V43 M69 32Q84 25 80 40Q77 45 69 42')
  }
 }
-const widgets=[['Кабинет','pro'],['Первая работа','pro/jobs'],['Серверная','pro/rack'],['Офлайн','pro/device'],['Портфолио','hub/portfolio'],['Мои карточки','study/cards'],['Видео ИБ','watchlist'],['Видео IT','watchlist/sysadmin']];
+const widgets=[['Кабинет','pro'],['Первая работа','pro/jobs'],['Серверная','pro/rack'],['Офлайн','pro/device'],['Портфолио','hub/portfolio'],['Мои карточки','study/cards'],['Видео ИБ','watchlist'],['Видео IT','watchlist/sysadmin'],['Граф знаний','knowledge49'],['Единый IT-стенд','infra49'],['Квалификационный экзамен','exam49']];
 const chosen=()=>Array.isArray(prefs().shortcuts)?prefs().shortcuts.filter(n=>widgets[n]):[0,1,2,3];
 function home(A){
  const root=A.querySelector('.academy-home');if(!root)return;

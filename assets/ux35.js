@@ -76,7 +76,7 @@ function home(ctx){
  const title=track==='lesson'?C.lessons.find(l=>String(l.id)===unit)?.title:track==='study'&&unit.startsWith('read-')?window.KV38?.lesson(+unit.slice(5))?.title:null;
  const number=unit.match(/^(lesson-|lab-|case-|day|it|read-|en-|)(\d+)$/);
  const detail=number&&({lesson:'Урок',lab:'Лабораторная','lesson-':'Урок','lab-':'Лабораторная','case-':'Практическое задание',day:'День',it:'Технический урок','read-':'Урок','en-':'Английский'})[number[1]||track];
- el(left,'small','KERNVIK ACADEMY  /  4.5','kv35-kicker');
+ el(left,'small','KERNVIK ACADEMY  /  '+(window.KVRelease?.version||''),'kv35-kicker');
  el(left,'h1',title||course);
  el(left,'p',title?course:detail?detail+' '+(+number[2]+(['sysadmin','study','campus','english'].includes(track)?1:0)):resume?'Последний открытый раздел':'Выбери тему для занятий');
  const actions=el(left,'div',null,'kv35-actions');
@@ -91,7 +91,7 @@ function home(ctx){
   if(total){const bar=el(a,'progress');bar.max=total;bar.value=done;bar.setAttribute('aria-label',name)}
  }
  const row=el(panel,'div',null,'kv35-shortcuts');
- for(const [title,sub,path] of [['Готовность к работе','SOC и системное администрирование','career/ready'],['Повторение','Ошибки и интервальные карточки','memory'],['Моя база знаний','Закладки и конспекты','knowledge']]){
+ for(const [title,sub,path] of [['Готовность к работе','SOC и системное администрирование','career/ready'],['Повторение','Ошибки и интервальные карточки','memory'],['Моя база знаний','Закладки и конспекты','knowledge'],['Граф знаний','Пробелы и общий зачёт','knowledge49']]){
   const a=el(row,'a',null,'kv35-shortcut');a.href='#'+path;el(a,'strong',title);el(a,'small',sub);
  }
  header.replaceWith(panel);KV36.home(root,S,panel,row);KV37.home(root,S);
@@ -114,7 +114,7 @@ function refineHome(A){
   const grid=shared.querySelector('.academy-quick');if(grid){
    const links=[...grid.querySelectorAll('a[href]')],used=new Set();
    const h=shared.querySelector('h2');if(h)h.textContent='Все разделы';
-   for(const [title,ids] of [['Практика',['cdc','homelab','career','company']],['Материалы',['dstu','watchlist','knowledge','notes']],['Организация',['calendar','ready','search','settings']]]){
+   for(const [title,ids] of [['Практика',['infra49','exam49','cdc','homelab','career','company']],['Материалы',['dstu','watchlist','knowledge','notes']],['Организация',['calendar','ready','search','settings']]]){
     const list=links.filter(a=>ids.includes(a.hash.slice(1)));if(!list.length)continue;
     const section=el(shared,'section',null,'kv-home-tool-group');el(section,'h3',title);const g=el(section,'div',null,'academy-quick');list.forEach(a=>{used.add(a);g.append(a)})
    }

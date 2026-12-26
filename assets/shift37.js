@@ -52,7 +52,7 @@ function full(p){
 function render({A,C,S,save,lessonDone},id=''){
  clearInterval(timer);A.replaceChildren();const root=div(A,'dash20 hub36 pro37'),head=div(root,'pad37 card');
  const v=S.meta?.shift37||{},list=jobs(),mode=v.level||0;
- el(head,'div','KERNVIK   /   4.5    ·    IT OPERATIONS','eyebrow');el(head,'h1','Стажировка');
+ el(head,'div','KERNVIK   /   '+(window.KVRelease?.version||'')+'    ·    IT OPERATIONS','eyebrow');el(head,'h1','Стажировка');
  const nav=row(head);for(const [k,t] of tabs)link(nav,t,'shift'+(k?'/'+k:''),id===k);
  const warn=el(head,'p','','warn36');warn.setAttribute('role','status');
  if((configs.length!==20||staff.length!==50||list.length!==100)&&!(id==='book'||id.startsWith('term-')||id==='career'||id==='repeat')){const b=box(root,'Нужна защищённая копия стажировки');el(b,'p','Прежние заявки, настройки и прогресс сохранены. Обнови офлайн-копию с интернетом.');link(b,'Без интернета','ready',true);return;}

@@ -1,0 +1,69 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const M=require('../assets/company49.js');
+function fixture(){
+ const flags={base:'Base link',other:'Other setting'},initial={base:true,other:true},nodes=[],tickets=[];
+ for(let i=0;i<8;i++){
+  const flag='f'+i,n='n'+i,t='t'+i;
+  flags[flag]='Flag '+i;initial[flag]=false;
+  nodes.push({id:n,name:'Node '+i,platform:'Lab',description:'Synthetic',requires:i?['n'+(i-1)]:[],checks:[flag]});
+  tickets.push({id:t,title:'Ticket '+i,role:'Operator',priority:'P2',request:'Synthetic',nodes:[n],requires:i?['t'+(i-1)]:[],checks:[flag],success:'Verified',
+   evidence:[{id:'e1',label:'Evidence 1',result:'Result',explain:'Explanation'},{id:'e2',label:'Evidence 2',result:'Result',explain:'Explanation'}],
+   actions:[{id:'fix',label:'Repair',changes:{[flag]:true},feedback:'Repaired'},{id:'bad',label:'Regress',changes:{f0:false},feedback:'Regressed'}]});
+ }
+ return {revision:1,name:'Synthetic',intro:'Synthetic',flags,initial,nodes,tickets};
+}
+const step=(d,s,t,k,v)=>M.transition(d,s,t,k,v).state;
+function solve(d,s,i){
+ const t='t'+i;s=step(d,s,t,'evidence','e1');s=step(d,s,t,'evidence','e2');
+ s=step(d,s,t,'action','fix');return step(d,s,t,'verify');
+}
+test('validated connected model keeps dependent tickets locked until evidence+verification',()=>{
+ const d=fixture();assert.equal(M.valid(d),true);let s=M.initial(d);
+ assert.equal(M.status(d,s).tickets.t1.status,'locked');
+ assert.equal(M.transition(d,s,'t1','action','fix').changed,false);
+ s=step(d,s,'t0','action','fix');assert.equal(M.status(d,s).nodes.n0.status,'healthy');
+ assert.equal(M.status(d,s).tickets.t1.status,'locked');
+ assert.equal(M.transition(d,s,'t0','verify').ok,false);
+ s=solve(d,s,0);assert.equal(M.status(d,s).tickets.t1.status,'open');
+ for(let i=1;i<8;i++)s=solve(d,s,i);
+ assert.equal(M.status(d,s).verified,8);assert.equal(M.status(d,s).healthy,8);
+});
+test('incorrect action propagates dependency regression; undo restores values but requires verification',()=>{
+ const d=fixture();let s=M.initial(d);for(let i=0;i<8;i++)s=solve(d,s,i);
+ const bad=M.transition(d,s,'t7','action','bad');assert.equal(bad.ok,true);s=bad.state;
+ assert.equal(M.status(d,s).healthy,0);assert.equal(M.status(d,s).verified,0);
+ assert.equal(M.status(d,s).tickets.t0.regression,true);assert.equal(Object.keys(s.everVerified).length,8);
+ s=M.undo(d,s).state;assert.equal(M.status(d,s).healthy,8);assert.equal(M.status(d,s).verified,0);
+ assert.equal(s.evidence.t0.e1,true);assert.ok(s.journal.some(e=>e.kind==='regression'));
+});
+test('checkpoint restores only simulation values/evidence/verified, retaining history and historical completion',()=>{
+ const d=fixture();let s=solve(d,M.initial(d),0);s=M.checkpoint(d,s).state;
+ s=solve(d,s,1);s=step(d,s,'t1','action','bad');
+ const before=s.journal.length,restored=M.restore(d,s).state;
+ assert.equal(restored.values.f0,true);assert.equal(restored.values.f1,false);assert.equal(M.status(d,restored).verified,1);
+ assert.equal(restored.everVerified.t1,true);assert.equal(restored.journal.length,before+1);
+ assert.equal(M.stateValid(d,JSON.parse(JSON.stringify(restored))),true);
+});
+test('conditional actions require evidence and a prior flag; invalid scenarios do not mutate state',()=>{
+ const d=fixture();d.tickets[0].actions[0].requiresEvidence=true;d.tickets[0].actions[0].requires=['other'];
+ let s=M.initial(d);assert.equal(M.transition(d,s,'t0','action','fix').changed,false);
+ s=step(d,s,'t0','evidence','e1');s=step(d,s,'t0','evidence','e2');s.values.other=false;
+ assert.equal(M.transition(d,s,'t0','action','fix').changed,false);
+ const broken=fixture();broken.nodes[0].requires=['n7'];assert.equal(M.valid(broken),false);
+ const old={revision:99};assert.equal(M.transition(d,old,'t0','evidence','e1').state,old);
+});
+function mockDOM(){
+ const nodes=[];
+ function el(tag){return {tag,children:[],textContent:'',className:'',append(...x){for(const node of x){if(node?.parent){const old=node.parent.children;old.splice(old.indexOf(node),1)}node.parent=this;this.children.push(node)}},replaceChildren(){this.children=[]},setAttribute(){}}}
+ global.document={createElement(tag){const n=el(tag);nodes.push(n);return n}};return {nodes,A:el('main')};
+}
+test('render uses existing save adapter and preserves other progress without writing on open or missing media',()=>{
+ const d=fixture(),{A,nodes}=mockDOM(),S={meta:{company31:{tickets:{legacy:true}},shift37:{done:3},notes:{one:'keep'}},lessons:{1:{pass:true}}};let saves=0;
+ M.init({});M.render({A,S,save(){saves++}},'');assert.equal(saves,0);assert.equal(S.meta.company49,undefined);
+ M.init({infrastructure49:d});M.render({A,S,save(){saves++}},'ticket-t0');assert.equal(saves,0);
+ const b=nodes.find(x=>x.tag==='button'&&x.textContent==='Evidence 1');assert.ok(b);b.onclick();
+ assert.equal(saves,1);assert.equal(S.meta.company49.evidence.t0.e1,true);
+ assert.equal(S.meta.company31.tickets.legacy,true);assert.equal(S.meta.shift37.done,3);assert.equal(S.lessons[1].pass,true);
+ delete global.document;
+});

@@ -21,7 +21,7 @@ function read(k,d){try{return JSON.parse(localStorage.getItem(local(k)))??d}catc
 function put(k,d){try{localStorage.setItem(local(k),JSON.stringify(d));return true}catch{alert('Не хватает места для сохранения стенда.');return false}}
 const tabs=[['','Обзор'],['os','KERNVIK OS'],['net','Сети'],['career','Кампания'],['projects','Проекты'],['en','English'],['menu','Меню']];
 const areas=[['Учёба','study','IT-фундамент','sysadmin','Сисадминство','ib','ИБ','campus/en','Английский'],['Практика','campus/os','Компьютер','campus/net','Полигон','homelab','Homelab','study/fix','Диагностика'],['Стажировка','campus/career','Кампания','shift','Смены','company','Компания','cdc','SOC'],['Медиа','watchlist','Видео ИБ','watchlist/sysadmin','Видео IT','ready','Загрузки'],['Повторение','memory','Память','study/cards','Карточки','study/exam','Экзамены'],['Карьера','campus/projects','Дипломы','pro/jobs','Первая работа','shift/career','Резюме'],['Аналитика','pro','Профиль','study/stats','Динамика','calendar','Время'],['Устройство','pro/device','Автокопии','pro/style','Стиль','campus/menu','Навигация','search','Поиск']];
-const navs=[['sysadmin','Сисадмин'],['ib','ИБ'],['english','Английский'],['campus','Академия'],['campus/os','ОС'],['campus/net','Сети'],['campus/en','Англ. практика'],['campus/career','Кампания'],['watchlist','Видео'],['study','Сегодня'],['pro','Профиль']];
+const navs=[['sysadmin','Сисадмин'],['ib','ИБ'],['english','Английский'],['campus','Академия'],['campus/os','ОС'],['campus/net','Сети'],['campus/en','Англ. практика'],['campus/career','Кампания'],['watchlist','Видео'],['study','Сегодня'],['pro','Профиль'],['knowledge49','Граф знаний'],['infra49','IT-стенд'],['exam49','Экзамен']];
 let projects=[],verbs=[],patterns=[],labInstructions=[],campaignBriefs=[],analogies=[],verbOverrides={};
 const stages=[['Поддержка',20],['Help Desk',25],['Junior SysAdmin',30],['SysAdmin',30],['Стажёр ИБ',25],['SOC L1',30]];
 function campaign(S){
@@ -202,7 +202,7 @@ function tutor(ctx,route){
 }
 function render(ctx,id=''){
  const {A,S,save}=ctx;A.replaceChildren();const root=div(A,'pro39 campus44'),head=div(root,'header39'),v=S.meta?.campus44||{},store=()=>{S.meta??={};S.meta.campus44=v;save()};
- el(head,'small','KERNVIK   /   4.5','tag39');el(head,'h1','Академия');const nav=row(head);
+ el(head,'small','KERNVIK   /   '+(window.KVRelease?.version||''),'tag39');el(head,'h1','Академия');const nav=row(head);
  for(const [k,t] of tabs)link(nav,t,'campus'+(k?'/'+k:''),id.split('-')[0]===k);
  if(id==='os')return desktop(root);
  if(id==='net'||id.startsWith('lab-'))return network(root,id,v,store);
