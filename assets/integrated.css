@@ -387,3 +387,9 @@ a.step24:hover{color:var(--accent)}
  .academy-home .kv35-metric .kv-route-icon{grid-column:1;grid-row:auto;width:28px;height:28px}
  .academy-home .kv35-metric :is(strong,small){grid-column:1}
 }
+
+/* 5.0 career family: persistent navigation without a new global menu. */
+.kv50-routebar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:0 0 15px;min-width:0}
+.kv50-routebar .btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;text-align:center;white-space:normal;overflow-wrap:anywhere;max-width:100%;font-size:13px}
+@media(max-width:540px){.kv50-routebar{gap:5px}.kv50-routebar .btn{flex:1 1 43%;padding:8px}}
+.kv50-routebar>small{flex:1 1 100%;color:var(--muted);font-size:12px}

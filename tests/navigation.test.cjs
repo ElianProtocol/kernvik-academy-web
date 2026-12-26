@@ -93,3 +93,27 @@ test('recent lesson navigation includes IT foundation and campus without changin
  const {allowedRoute}=window.KVUX35;for(const r of ['lesson/2','sysadmin/lesson-129','study/read-10','study/case-99','campus/en-382','campus/lab-49','english/day10','dstu/read/15/1'])assert.ok(allowedRoute(r),r);
  assert.equal(allowedRoute('https://outside.example'),false);
 });
+
+test('5.0 navigation includes all five new destinations and nested route handling without aliasing legacy sections',()=>{
+ const {api,env,nav}=context();for(const id of ['home','career','memory','hub','shift','exam49']){const a=make('a');a.className='navlink';a.href='#'+id;a.textContent=id;nav.append(a)}
+ const ids=['readiness50','repeat50','interview50','portfolio50','workshift50'];
+ env.location.hash='#interview50/soc-01';api.groupMenu('interview50');
+ const destinations=nav.querySelectorAll('a.navlink').map(a=>a.href);
+ for(const id of ids){assert.equal(destinations.filter(x=>x==='#'+id).length,1);assert.equal(api.pickRoute(ids,'#'+id+'/example'),id)}
+ assert.equal(nav.querySelectorAll('a.navlink').find(a=>a.getAttribute('aria-current')==='page').href,'#interview50');
+ const group=nav.children.find(x=>x.dataset.navGroup==='career50');assert.ok(group?.open);
+ const A=make('div');api.decorateProfession50(A,'portfolio50');assert.equal(A.querySelectorAll('a').length,5);api.decorateProfession50(A,'portfolio50');assert.equal(A.querySelectorAll('a').length,5);
+ const B=make('div');api.decorateProfession50(B,'memory');assert.equal(B.querySelectorAll('a')[0].href,'#repeat50');
+ const patched=api.patchAcademy('const routes={home:renderHome,other:renderOther,};');
+ for(const id of ids)assert.ok(patched.includes(id+':id=>'));
+});
+
+test('freshFor checks normalized persisted progress before new writers; device theme and last route are irrelevant',()=>{
+ const {api}=context(),window={KVSyncCore:require('../assets/sync-core')};let stored={version:6,theme:'dark',last:1,meta:{legacy:1},lessons:{}};
+ const env={window,localStorage:{getItem:()=>JSON.stringify(stored)},storageOK:true,KEY:'fixture',validated:v=>({...v}),syncSnapshot:v=>{const x={...v};delete x.theme;delete x.last;return x}};
+ vm.runInNewContext(api.patchAcademy("window.KVProgress={section:'academy'};"),env);
+ const s={...stored,theme:'light',last:2,meta:{legacy:1}};
+ assert.equal(window.KVProgress.freshFor(s),true);
+ stored={...stored,meta:{legacy:2}};assert.equal(window.KVProgress.freshFor(s),false);
+ env.storageOK=false;assert.equal(window.KVProgress.freshFor(stored),false);
+});
