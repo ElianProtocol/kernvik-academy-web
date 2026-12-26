@@ -39,7 +39,7 @@ async function video(progress){
  return tickets.length;
 }
 function ready(A,backup){
- A.innerHTML=`<section class="card"><div class="eyebrow">Академия 2.5 · Хранилище</div>
+ A.innerHTML=`<section class="card"><div class="eyebrow">Академия 2.6 · Хранилище</div>
  <h1>Без интернета</h1><h2 role="status">Проверяем…</h2>
  <div id="kv-results"></div>
  <p>Для полной проверки введи пароль от офлайн-копии. Он используется только на этом устройстве.</p>
@@ -121,6 +121,7 @@ function ready(A,backup){
    else if(!password)row('Уроки',false,'Копия найдена. Проверь пароль ниже.');
    else{
     row('Уроки',true,'Копия открылась, целостность курса и видеотеки подтверждена.');
+    row('Системное администрирование',data.sysadmin,data.sysadmin?'36 уроков · 108 вопросов · 36 симуляций':'Обнови копию в меню облака.');
     row('Лаборатории',data.studio,data.studio?'5 сценариев · 21 шаг':'Обнови копию в меню облака.');
     row('Конспекты',!!data.notes,data.notes?data.notes+' шт.':'Обнови копию.',true);
     row('Магистратура ДГТУ 2027',data.dstu,data.dstu?'75 полных уроков · 1375 вопросов и задач · 7 тренажёров':'Обнови копию в меню облака.');
@@ -147,6 +148,7 @@ function basicOK(b){
  return Array.isArray(b?.lessons)&&b.lessons.length===30&&b.lessons.every(d=>d?.words?.length===4&&d.phrases?.length===3&&d.quiz?.length===5&&d.rule?.length===2&&!!d.title&&!!d.say)&&Array.isArray(b.audio)&&b.audio.length===236&&b.audio.every(a=>typeof a==='string'&&a.length>2000&&a.startsWith('SUQz'));
 }
 function init(media){
+ sysCourse=sysValid(media?.sysadmin)?media.sysadmin:null;
  scenarios=valid23(media?.labs23)?media.labs23:null;
  beginner=basicOK(media?.beginner)?media.beginner:null;englishData=media?.english;englishLab=media?.englishLab;
  terms=Array.isArray(media?.glossary)?media.glossary:[];
@@ -734,7 +736,7 @@ function valid23(s){
  return Array.isArray(s)&&s.length===5&&s.every((x,i)=>Array.isArray(x)&&x.length===4&&x.slice(0,2).every(t=>typeof t==='string')&&x.slice(2).every(a=>Array.isArray(a)&&a.length===(i<2?6:3)&&a.every(t=>typeof t==='string'&&t)));
 }
 function studio(A,S,save,route){
- A.innerHTML='<section class="studio23 card"><div class="eyebrow">KERNVIK 2.5 · Практикум</div></section>';
+ A.innerHTML='<section class="studio23 card"><div class="eyebrow">KERNVIK 2.6 · Практикум</div></section>';
  const box=A.firstChild,id=Number(route),scores=S.meta.studio23||{};
  const add=(t,s,where=box)=>el(where,t,s);
  function link(h,t,where=box){const a=add('a',t,where);a.href='#'+h;a.className='btn';return a}
@@ -877,5 +879,56 @@ function studio(A,S,save,route){
  draw()
 }
 
-window.KVWork={studio,valid23,basicOK,ready,init,soc,work,stop,english};
+let sysCourse=null;
+function sysValid(b){
+ const str=x=>typeof x==='string'&&x.trim().length>0,arr=(x,n)=>Array.isArray(x)&&x.length===n&&x.every(str);
+ return b?.revision===1&&Array.isArray(b.modules)&&b.modules.length===9&&b.modules.every(m=>arr(m,2))&&Array.isArray(b.lessons)&&b.lessons.length===36&&b.lessons.every(l=>str(l.title)&&str(l.goal)&&arr(l.theory,3)&&Array.isArray(l.practice)&&l.practice.length===3&&str(l.practice[0])&&Array.isArray(l.practice[1])&&l.practice[1].length>0&&l.practice[1].every(str)&&str(l.practice[2])&&Array.isArray(l.quiz)&&l.quiz.length===3&&l.quiz.every(q=>arr(q,5)&&new Set(q.slice(1,4)).size===3)&&arr(l.independent,2));
+}
+const saKeys=['read','practice','q0','q1','q2'];
+function sysStats(S){
+ const marks=i=>S.meta?.sysadmin?.[i]||{},done=i=>saKeys.every(k=>marks(i)[k]===true);
+ const count=Array.from({length:36},(_,i)=>i).filter(done).length;
+ const next=Array.from({length:36},(_,i)=>i).find(i=>!done(i));
+ return {ready:!!sysCourse,total:36,done:count,next:next??0,marks,complete:done};
+}
+function sysadmin(A,S,save,id){
+ A.replaceChildren();const root=el(A,'div');root.className='sa-page';
+ const link=(host,label,path,primary=false)=>{const a=el(host,'a',label);a.href='#'+path;a.className='btn'+(primary?' primary':'');return a};
+ const header=(title,desc,back)=>{const h=el(root,'section');h.className='card sa-header';if(back)link(h,'← '+back[0],back[1]);el(h,'h1',title);el(h,'p',desc);return h};
+ const note=(host,text)=>el(host,'p',text).className='muted';
+ const section=(host,title)=>{const c=el(host,'section');c.className='card sa-section';el(c,'h2',title);return c};
+ const stats=sysStats(S);
+ if(!stats.ready){const h=header('Системное администрирование','Новый курс не входит в эту старую офлайн-копию. Старые материалы и прогресс сохранены.');link(h,'Обновить офлайн-копию','ready',true);link(h,'Все направления','home');return}
+ const {modules,lessons}=sysCourse;
+ const moduleDone=m=>lessons.slice(m*4,m*4+4).filter((_,j)=>stats.complete(m*4+j)).length;
+ const metric=(host,a,b)=>{const d=el(host,'div');d.className='sa-metric';el(d,'strong',String(a));el(d,'small',b)};
+ const meter=(host,value,max,label)=>{const p=el(host,'progress');p.value=value;p.max=max;p.setAttribute('aria-label',label);return p};
+ const mark=(i,k)=>{if(!S.meta.sysadmin)S.meta.sysadmin={};if(!S.meta.sysadmin[i])S.meta.sysadmin[i]={};S.meta.sysadmin[i][k]=true;save()};
+ const lessonList=(host,m)=>{for(let j=0;j<4;j++){const i=m*4+j,d=el(host,'a');d.className='sa-lesson-link';d.href='#sysadmin/lesson-'+i;const name=el(d,'div');el(name,'small','Урок '+(i+1));el(name,'strong',lessons[i].title);el(d,'span',stats.complete(i)?'Пройден':saKeys.filter(k=>stats.marks(i)[k]).length+'/5')}};
+ if(!id){const h=header('Системное администрирование с нуля','От первого компьютера до инфраструктурной поддержки. Изучи основы, реши задания, потренируй диагностику и подготовь домашнюю лабораторию.',['Все направления','home']);const row=el(h,'div');row.className='sa-metrics';metric(row,stats.done+' / 36','Уроков пройдено');metric(row,'9','Модулей');metric(row,'108','Контрольных вопросов');meter(h,stats.done,36,'Прогресс курса');const actions=el(h,'div');actions.className='actions';link(actions,stats.done===36?'Повторить курс':stats.done?'Продолжить':'Начать обучение','sysadmin/lesson-'+stats.next,true);link(actions,'Проверить офлайн','ready');note(h,'В каждом уроке: теория, разобранный пример, симулятор, самостоятельная практика и проверка знаний. Реальные команды выполняй только в учебной ВМ на своем ПК.');const grid=el(root,'div');grid.className='sa-module-grid';modules.forEach(([name,desc],m)=>{const c=el(grid,'a');c.className='card sa-module';c.href='#sysadmin/module-'+m;el(c,'small','Модуль '+(m+1)+' · '+moduleDone(m)+'/4');el(c,'h2',name);el(c,'p',desc);meter(c,moduleDone(m),4,name);el(c,'span','Открыть модуль →')});return}
+ const match=/^(module|lesson)-(\d+)$/.exec(id);
+ if(!match){header('Раздел не найден','Вернись к списку уроков.',['Сисадминство','sysadmin']);return}
+ const i=+match[2];if(match[1]==='module'&&i<modules.length){const h=header(modules[i][0],modules[i][1],['Сисадминство','sysadmin']);meter(h,moduleDone(i),4,'Прогресс модуля');const c=section(root,'Уроки модуля');lessonList(c,i);return}
+ if(match[1]!=='lesson'||i>=lessons.length){header('Урок не найден','Вернись к списку уроков.',['Сисадминство','sysadmin']);return}
+ const l=lessons[i],m=Math.floor(i/4),h=header(l.title,l.goal,['Модуль '+(m+1),'sysadmin/module-'+m]);
+ const trail=el(h,'p');trail.className='muted';const p=meter(h,0,5,'Прогресс урока');
+ const controls=el(h,'div');controls.className='actions';if(i>0)link(controls,'← Предыдущий','sysadmin/lesson-'+(i-1));if(i<35)link(controls,'Следующий →','sysadmin/lesson-'+(i+1));
+ const reading=section(root,'Теория');reading.classList.add('sa-reading');l.theory.slice(0,2).forEach(t=>el(reading,'p',t));el(reading,'h3','Разбор на примере');el(reading,'p',l.theory[2]);
+ const read=el(reading,'button','',()=>record('read'));read.className='primary';
+ const lab=section(root,'Интерактивная практика');note(lab,'Симуляция: команда не выполняется на реальном устройстве.');el(lab,'p',l.practice[0]);
+ const form=el(lab,'form');const field=el(form,'input');field.type='text';field.placeholder='Введи команду или ответ';field.setAttribute('aria-label','Ответ на практическое задание');field.autocomplete='off';field.autocapitalize='none';field.spellcheck=false;field.maxLength=500;
+ const submit=el(form,'button','Проверить');submit.type='submit';submit.className='primary';const output=el(lab,'p','');output.setAttribute('role','status');
+ const norm=x=>{let v=String(x).trim().replace(/;$/,'').replace(/\s+/g,' ').replace(/\s*\|\s*/g,' | ').replace(/\s*=\s*/g,'=');if(![8,10,11,16,17,20,24,26,27,29,30].includes(i))v=v.toLowerCase();return v};
+ form.onsubmit=e=>{e.preventDefault();const ok=l.practice[1].some(v=>norm(v)===norm(field.value));output.textContent=ok?l.practice[2]:'Не совпало с ожидаемым ответом. Проверь синтаксис и условия задания.';output.className=ok?'sa-correct':'sa-wrong';if(ok)record('practice')};
+ const answer=el(lab,'details');el(answer,'summary','Показать пример ответа');el(answer,'code',l.practice[1][0]);el(answer,'p',l.practice[2]);
+ const solo=section(root,'Самостоятельная практика');el(solo,'p',l.independent[0]);const hint=el(solo,'details');el(hint,'summary','Сверить решение');el(hint,'p',l.independent[1]);
+ const quiz=section(root,'Проверка знаний');note(quiz,'Ответь на все три вопроса. Можно повторять без штрафа.');const labels=[];
+ l.quiz.forEach(([q,a,b,c,ex],j)=>{const box=el(quiz,'div');box.className='sa-question';el(box,'h3',(j+1)+'. '+q);const label=el(box,'small');labels.push(label);const opts=[a,b,c],offset=(i+j)%3;const row=el(box,'div');row.className='sa-answers';const f=el(box,'p');f.setAttribute('role','status');for(let k=0;k<3;k++){const v=opts[(k+offset)%3];el(row,'button',v,()=>{Array.from(row.children).forEach(b=>b.removeAttribute('aria-pressed'));eventless(v);});function eventless(choice){const button=Array.from(row.children).find(b=>b.textContent===choice);button?.setAttribute('aria-pressed','true');f.textContent=(choice===a?'Верно. ':'Не совсем. ')+ex;f.className=choice===a?'sa-correct':'sa-wrong';if(choice===a)record('q'+j)}}});
+ const foot=section(root,'Продолжить обучение');const completion=el(foot,'p');link(foot,i===35?'К списку модулей':'Следующий урок →',i===35?'sysadmin':'sysadmin/lesson-'+(i+1),true);link(foot,'Все модули','sysadmin');
+ function redraw(){const n=saKeys.filter(k=>stats.marks(i)[k]===true).length;p.value=n;trail.textContent='Урок '+(i+1)+' из 36 · '+n+'/5';read.textContent=stats.marks(i).read?'✓ Теория изучена':'Отметить теорию изученной';labels.forEach((v,j)=>v.textContent=stats.marks(i)['q'+j]?'✓ Ответ зачтён':'');completion.textContent=n===5?(window.KVProgress?.writable?.()===false?'Урок завершён, но сохранение не подтверждено.':'✓ Урок завершён. Прогресс сохранён.'):'Для завершения отметь теорию, выполни симуляцию и ответь на три вопроса.'}
+ function record(key){mark(i,key);redraw()}
+ redraw();
+}
+
+window.KVWork={sysadmin,sysStats,sysValid,studio,valid23,basicOK,ready,init,soc,work,stop,english};
 })();

@@ -89,16 +89,16 @@ frame=document.createElement('iframe');frame.title='Видеотека KERNVIK';
 function route(r){currentRoute=r;if(window.KVProgress?.writable?.()===false)storageNotice(false);
  document.body.classList.toggle('reading20',r==='lesson');
  const toggle=document.getElementById('fold20');
- if(toggle)toggle.setAttribute('aria-expanded',String(!document.body.classList.contains('fold20')));const open=r==='watchlist';document.body.classList.toggle('kv-library-active',open);library.hidden=!open;closeMenu();const active=({lesson:'theory',lab:'theory',videos:'watchlist'})[r]||r;for(const link of bar.querySelectorAll('a')){const yes=link.hash==='#'+active;link.classList.toggle('active',yes);if(yes)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
+ if(toggle)toggle.setAttribute('aria-expanded',String(!document.body.classList.contains('fold20')));const open=r==='watchlist';document.body.classList.toggle('kv-library-active',open);library.hidden=!open;closeMenu();const active=(['map','theory','practice','tools','studio','soc','exams','exam','work','skills','insights','memory','cards','adaptive','mistakes','mastery','lesson','lab'].includes(r)?'ib':r);for(const link of bar.querySelectorAll('a')){const yes=link.hash==='#'+active;link.classList.toggle('active',yes);if(yes)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
  if(open){document.querySelector('#crumb').textContent='Видеотека';try{mount()}catch{library.dataset.error='true'}window.KVIntegrated.theme();}else {if(dialog?.open)dialog.close();document.querySelector('#kv-file-player[open]')?.close()}}
 function theme(){try{if(frame)frame.contentDocument.documentElement.dataset.theme=document.documentElement.dataset.theme||'dark'}catch{}}
-function setup(raw,media){source=raw;supplement=media;KVWork.init(media);KVDstu.init(media);document.body.classList.add('kv-academy-shell');const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=asset('integrated.css');document.head.append(sheet);
+function setup(raw,media){const progressLabel=document.getElementById('sidePct')?.previousElementSibling;if(progressLabel)progressLabel.textContent='Прогресс ИБ';source=raw;supplement=media;KVWork.init(media);KVDstu.init(media);document.body.classList.add('kv-academy-shell');const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=asset('integrated.css');document.head.append(sheet);
 library=document.createElement('section');library.id='kv-integrated-library';library.hidden=true;library.innerHTML='<p class="kv-library-error">Не удалось загрузить видеотеку. <button type="button">Повторить</button></p>';library.querySelector('button').onclick=()=>{frame?.remove();frame=null;delete library.dataset.error;mount()};document.querySelector('.main').append(library);
 const fold=document.createElement('button');fold.id='fold20';fold.className='ghost';fold.textContent='☰';fold.title='Свернуть или раскрыть меню';fold.setAttribute('aria-label',fold.title);fold.setAttribute('aria-controls','sidebar');
  document.body.classList.toggle('fold20',localStorage.getItem('kv-fold20')==='1');
  fold.onclick=()=>{const hide=document.body.classList.toggle('fold20');localStorage.setItem('kv-fold20',hide?'1':'0');fold.setAttribute('aria-expanded',String(!hide))};
  document.getElementById('crumb').before(fold);
- bar=document.createElement('nav');bar.className='kv-mobile-nav';bar.setAttribute('aria-label','Быстрая навигация');for(const [id,label] of [['home','Главная'],['map','Карта'],['theory','Теория'],['watchlist','Видео']]){const a=document.createElement('a');a.href='#'+id;a.innerHTML=icons[id]+'<span>'+label+'</span>';bar.append(a);}const menu=document.createElement('button');menu.type='button';menu.dataset.menu='';menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-controls','sidebar');menu.innerHTML=icons.menu+'<span>Меню</span>';menu.onclick=showMenu;bar.append(menu);document.body.append(bar);
+ bar=document.createElement('nav');bar.className='kv-mobile-nav';bar.setAttribute('aria-label','Быстрая навигация');for(const [id,label] of [['home','Главная'],['sysadmin','Сисадмин'],['ib','ИБ'],['english','Английский']]){const a=document.createElement('a');a.href='#'+id;a.innerHTML=(icons[id]||icons[({sysadmin:'map',ib:'theory',english:'theory'})[id]])+'<span>'+label+'</span>';bar.append(a);}const menu=document.createElement('button');menu.type='button';menu.dataset.menu='';menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-controls','sidebar');menu.innerHTML=icons.menu+'<span>Меню</span>';menu.onclick=showMenu;bar.append(menu);document.body.append(bar);
 backdrop=document.createElement('button');backdrop.className='kv-menu-backdrop';backdrop.type='button';backdrop.setAttribute('aria-label','Закрыть меню');backdrop.hidden=true;backdrop.onclick=closeMenu;document.body.append(backdrop);
 for(const [id,label,name] of [['searchBtn','Поиск','search'],['themeBtn','Переключить тему','theme']]){const b=document.getElementById(id);b.setAttribute('aria-label',label);b.innerHTML=icons[name]+'<span>'+ (name==='search'?'Поиск':'Тема')+'</span>'}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});document.querySelector('#sidebar').addEventListener('click',e=>{if(e.target.closest('a'))closeMenu()});new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
@@ -169,7 +169,7 @@ function insights21(period){
  });
  const max=Math.max(1,...forecast.map(x=>x.n));
  const first=batch[0];
- A.innerHTML=pageTitle('Академия 2.5 · Курс ИБ','Повторение и аналитика','Карточки, результаты проверок и время из учебного календаря.')+memNav()+
+ A.innerHTML=pageTitle('Академия 2.6 · Курс ИБ','Повторение и аналитика','Карточки, результаты проверок и время из учебного календаря.')+memNav()+
  `<div class="smart21"><section class="card">
  <div class="eyebrow">${esc(mode.name)} · до ${mode.limit} карточек в день</div>
  <h2>${batch.length?'Повторить сегодня · '+batch.length:due.length?'Лимит на сегодня выполнен':deck.length?'На сегодня всё':'Собери первую подборку'}</h2>
@@ -243,7 +243,7 @@ function skills24(raw){
  const task=picked.tasks.find(t=>!t[1]);
  const card=n=>`<a href="#skills/${n.id}" class="node24 ${n.done?'won24':''}" ${n===picked?'aria-current="true"':''}><small>${n.done?'Освоено':n===next?'Следующий шаг':'Этап '+(order.indexOf(n.id)+1)}</small><b>${short[n.id-1]}</b><progress value="${n.count}" max="${n.tasks.length}"></progress><small>${n.count} из ${n.tasks.length}</small></a>`;
  const extra=nodes.filter(n=>!order.includes(n.id));
- A.innerHTML=`<section class="tree24"><div class="eyebrow">KERNVIK 2.5.1 · Курс ИБ</div><h1>Дерево навыков</h1>
+ A.innerHTML=`<section class="tree24"><div class="eyebrow">KERNVIK 2.6 · Курс ИБ</div><h1>Дерево навыков</h1>
  <section class="card rank24"><div><small>Игровой ранг</small><h2>${esc(r.cur.name)} · ${r.xp} XP</h2>${bar(r.progress)}<p>${r.next?'До ранга «'+esc(r.next.name)+'» ещё '+(r.next.min-r.xp)+' XP':'Высший ранг достигнут'}</p></div>
  <div><small>Серия · дней</small><b>${streakCount()}</b><small>Рекорд · ${longestStreak()}</small></div>
  <a href="#inventory"><small>Знаки 2.4</small><b>${earned} / 7</b><small>Инвентарь →</small></a></section>
@@ -274,7 +274,7 @@ function overview20(){
  const d=document.createElement('div');d.className='dash20';
  const count=C.lessons.filter(lessonDone).length,weak=memStats().weak;
  const tile=(id,title,sub)=>'<a href="#'+id+'"><strong>'+title+'</strong><small>'+sub+'</small></a>';
- d.innerHTML=`<section class="lead20"><div><div class="eyebrow">KERNVIK 2.5.1 · ${new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</div>
+ d.innerHTML=`<section class="lead20"><div><div class="eyebrow">KERNVIK 2.6 · ${new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</div>
  <h1>${esc(n.title)}</h1><p>${esc(n.goal)}</p><div class="actions">${link('lesson/'+n.id,count===C.lessons.length?'Повторить урок':n===last?'Продолжить урок':'Начать урок',true)}${link('map','Карта курса')}</div></div>
  <a href="#map" class="dial20" aria-label="Прогресс курса ИБ ${pct()}%"><span><b>${pct()}%</b>Курс ИБ</span></a></section>
  <div class="strip20">${tile('theory','Уроки ИБ',count+' из '+C.lessons.length)}${tile('calendar','За 7 дней',timeLabel(sum(7)))}${tile('calendar','За 30 дней',timeLabel(sum(30)))}${tile('ready','Офлайн','Копия и загрузки')}</div>
@@ -298,6 +298,31 @@ function overview20(){
  A.querySelector('.hero')?.remove();
  A.prepend(d);
 }
+function academyHomeSA(){
+ const sys=KVWork.sysStats(S),en=S.meta.english||{},enDone=Array.from({length:30},(_,i)=>i).filter(i=>Array.from({length:8},(_,j)=>en['basic'+i+'_'+j]).every(x=>x===1)).length,ibDone=C.lessons.filter(lessonDone).length;
+ const tile=(key,title,desc,done,total,count,action)=>`<a class="academy-track track-${key}" href="#${key}"><span class="track-symbol" aria-hidden="true">${key==='ib'?'ИБ':key==='sysadmin'?'IT':'EN'}</span><div class="track-content"><h2>${title}</h2><p>${desc}</p><small>${count} · ${done} из ${total} уроков</small><progress max="${total}" value="${done}" aria-label="Прогресс — ${title}"></progress><strong>${action} →</strong></div></a>`;
+ A.innerHTML=`<div class="academy-home"><header class="academy-welcome"><div class="eyebrow">KERNVIK ACADEMY · 2.6</div><h1>Твои направления</h1><p>Выбери курс, чтобы продолжить обучение.</p></header><div class="academy-tracks">
+ ${tile('sysadmin','Системное администрирование','Компьютеры, сети, Linux, Windows, серверы и практика поддержки.',sys.done,sys.total,'9 модулей',sys.ready?'Открыть курс':'Обновить копию')}
+ ${tile('ib','Информационная безопасность','Техническая ИБ, защита инфраструктуры, SOC, расследования и повторение.',ibDone,C.lessons.length,'Теория и лаборатории','Открыть курс')}
+ ${tile('english','Английский','Английский с нуля, аудио, базовая грамматика и профессиональная лексика.',enDone,30,'30 базовых уроков','Открыть курс')}
+ </div><section class="card academy-shared"><h2>Учебные инструменты</h2><div class="academy-quick">
+ ${[['dstu','Магистратура ДГТУ 2027','75 тем'],['watchlist','Видеотека','Видео и загрузки'],['knowledge','Моя база знаний','Записи, закладки и выделения'],['calendar','Календарь','Время занятий'],['ready','Без интернета','Офлайн-копия и проверки'],['notes','Конспекты','Учебная библиотека'],['search','Глобальный поиск','По всем материалам'],['settings','Настройки','Прогресс и экспорт']].map(([id,title,sub])=>`<a href="#${id}"><strong>${title}</strong><small>${sub}</small></a>`).join('')}
+ </div></section></div>`;
+}
+function groupMenu(active){
+ const nav=document.querySelector('#nav');if(!nav)return;
+ const remaining=new Map(Array.from(nav.querySelectorAll('a.navlink')).map(a=>[a.getAttribute('href').replace(/^#/,''),a]));
+ nav.replaceChildren();const make=(parent,tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;parent.append(e);return e};
+ const primary=make(nav,'div');primary.className='academy-nav-primary';
+ for(const id of ['home','sysadmin','ib','english']){const a=remaining.get(id);if(!a)continue;remaining.delete(id);a.classList.add('academy-nav-track','nav-track-'+id);primary.append(a);if(id===active)a.setAttribute('aria-current','page')}
+ function group(title,ids){const d=make(nav,'details');d.className='academy-nav-group';make(d,'summary',title);let selected=false;for(const id of ids){const a=remaining.get(id);if(!a)continue;remaining.delete(id);d.append(a);if(id===active){selected=true;a.setAttribute('aria-current','page')}}d.open=selected;if(d.querySelectorAll('a').length===0)d.remove()}
+ group('ИБ · обучение и практика',['map','theory','practice','tools','studio','soc','exams','work','skills','insights','memory','cards','adaptive','mistakes','mastery']);
+ group('Мой прогресс',['calendar','profile','bosses','achievements','inventory']);
+ group('Материалы и подготовка',['dstu','watchlist','videos','knowledge','notes','resources','thesis']);
+ group('Хранилище и настройки',['ready','settings']);
+ if(remaining.size)group('Дополнительно',Array.from(remaining.keys()));
+}
+
 let detach25=()=>{},jump25='',query25='',filter25='Все',index25;
 function library25({A,C,S,save,noteTitle,exportProgress,storage},page){
  detach25();detach25=()=>{};
@@ -337,7 +362,7 @@ function library25({A,C,S,save,noteTitle,exportProgress,storage},page){
  const route=location.hash.slice(1);
  if(page!=='search'&&page!=='knowledge'){
   const english=page==='english';
-  const selector=page==='lesson'?'.reading':page==='lab'?'#app':page==='dstu'&&route.startsWith('dstu/read/')?'#booktext':page==='dstu'&&route.startsWith('dstu/lesson/')?'#dstu':page==='notes'&&/^notes\/n\d+$/.test(route)?'.kn-reader article':english?'#en-body':null;
+  const selector=page==='sysadmin'&&route.startsWith('sysadmin/lesson-')?'.sa-reading':page==='lesson'?'.reading':page==='lab'?'#app':page==='dstu'&&route.startsWith('dstu/read/')?'#booktext':page==='dstu'&&route.startsWith('dstu/lesson/')?'#dstu':page==='notes'&&/^notes\/n\d+$/.test(route)?'.kn-reader article':english?'#en-body':null;
   if(!selector)return;
   let previous,englishKey='',bar,tools,current,stop=()=>{};
   const observe=new MutationObserver(attach);
@@ -413,7 +438,7 @@ function library25({A,C,S,save,noteTitle,exportProgress,storage},page){
  }
  const search=page==='search';
  A.replaceChildren();const root=make(A,'section');root.className='hub25';
- make(root,'div','KERNVIK 2.5.1').className='eyebrow';
+ make(root,'div','KERNVIK 2.6').className='eyebrow';
  make(root,'h1',search?'Поиск по академии':'Личная база знаний');
  const controls=make(root,'div');controls.className='actions';
  link25(controls,search?'Моя база':'По всей академии',search?'knowledge':'search');
@@ -480,6 +505,7 @@ function library25({A,C,S,save,noteTitle,exportProgress,storage},page){
    for(const p of C.labs)add('Практика',p.title,'lab/'+p.id,Object.values(p));
    const m=supplement||{};
    m.dstu27?.textbook?.forEach((t,i)=>t.sections.forEach(([h,v],j)=>add('ДГТУ',t.title+' · '+h,'dstu/read/'+i+'/'+j,v)));
+   m.sysadmin?.lessons?.forEach((l,i)=>add('Сисадминство',l.title,'sysadmin/lesson-'+i,[l.goal,l.theory,l.practice[0],l.independent[0]]));
    m.beginner?.lessons?.forEach((l,i)=>add('Английский',l.title,'english/day'+i,[l.rule,l.words,l.phrases,l.say]));
    m.english?.forEach((l,i)=>add('Английский для ИБ',l.intro[0],'english/it'+i,[l.intro,l.words]));
    m.englishLab?.topics?.forEach(([title,groups],i)=>add('Термины',title,'english/terms'+i,groups));
@@ -510,16 +536,17 @@ function patchAcademy(code){code=expandPractice(code)
 
  .replace('const calcXP=()=>C.lessons','const calcXP=()=>bonus24()+C.lessons')
  .replace("['first','◇','Первый шаг'", "...badges24(),['first','◇','Первый шаг'")
- .replace('function renderHome()',()=>[steps24,bonus24,badges24,skills24,rank21,spread21,insights21,overview20].join('\n')+'\nfunction renderHome()')
+ .replace('function renderHome()',()=>[steps24,bonus24,badges24,skills24,rank21,spread21,insights21,overview20,academyHomeSA].join('\n')+'\nfunction renderHome()')
  .replace("['calendar','Календарь','notes'],['profile'", "['calendar','Календарь','notes']]],['Мой прогресс',[['profile'")
  .replace("['inventory','Инвентарь','tool'],['theory'", "['inventory','Инвентарь','tool']]],['Курс ИБ',[['theory'")
- .replace("['home','Обзор']", "['home','Обзор'],['knowledge','Моя база','notes'],['skills','Дерево навыков','map'],['studio','Лаборатории','lab'],['dstu','Магистратура ДГТУ 2027','book'],['ready','Без интернета','exam'],['soc','Виртуальный SOC','lab'],['english','Английский','book'],['work','На работе','book']")
+ .replace("['home','Обзор']", "['home','Обзор'],['sysadmin','Системное администрирование','tool'],['ib','Информационная безопасность','book'],['knowledge','Моя база','notes'],['skills','Дерево навыков','map'],['studio','Лаборатории','lab'],['dstu','Магистратура ДГТУ 2027','book'],['ready','Без интернета','exam'],['soc','Виртуальный SOC','lab'],['english','Английский','book'],['work','На работе','book']")
  .replace(/function memDue\(\)\{[^\n]*?\}/, 'function memDue(){return spread21(memPool().filter(q=>memCard(q).due<=todayKey()))}')
  .replace("['memory','План на сегодня','home']", "['insights','Аналитика ИБ','map'],['memory','План на сегодня','home']")
  .replace("['memory','Сегодня']", "['insights','Аналитика'],['memory','Сегодня']")
  .replace("['adaptive','exam','errors']", "['adaptive','exam','errors','weekly']")
  .replace("errors:'Ошибки'", "errors:'Ошибки',weekly:'Проверка недели'")
- .replace('home:renderHome,','home:overview20,skills:skills24,studio:id=>KVWork.studio(A,S,save,id),insights:insights21,dstu:()=>KVDstu.render(A,S,save),ready:()=>KVWork.ready(A,exportProgress),soc:()=>KVWork.soc(A),english:()=>KVWork.english(A,S,save),work:()=>KVWork.work({A,C,S,MEM_BANK,memStats,memEnroll,labOf,nextLesson,lessonDone,labDone,examDone}),');if(code.includes('function render(){const [r,id]=location.hash')){code=code.replace('function noteTitle(k){','function noteTitle(k){if(k.startsWith("vault:"))return window.KVNotes?.title(+k.slice(6))||k;').replace('notes:renderNotes,', 'notes:window.KVNotes?()=>window.KVNotes.render({A,C,S,save,lessonDone,moduleDone,labDone,examDone,lessonsOf,labOf,renderNotes,download,exportProgress,bindCommon,esc,noteTitle}):renderNotes,').replaceAll('href="watchlist.html"','href="#watchlist"').replace('class="navlink" href="#watchlist"', "class=\"navlink ${active==='watchlist'?'active':''}\" href=\"#watchlist\"").replace('fn(id);bindCommon();updateSide();window.scrollTo(0,0)',"KVDstu.stop();KVWork.stop();if(route!=='watchlist'){fn(id);bindCommon();}updateSide();window.KVIntegrated.route(route);window.KVIntegrated.library25({A,C,S,save,noteTitle,exportProgress,storage:()=>storageOK},route);window.scrollTo(0,0)").replace('if(!enabled||document.hidden||time-last<33)return','if(!enabled||document.hidden||document.body.classList.contains("kv-library-active")||document.querySelector(".kv-player-dialog[open]")||time-last<(innerWidth<821?65:33))return');}if(code.includes('function bindLessonVideos(){'))code=code.replace("const opening=player.hidden;", "if(window.KVIntegrated.embedURL(video.url)&&navigator.onLine){window.KVIntegrated.play(video.url,video.title,()=>{const check=[...section.querySelectorAll('[data-lv-check]')].find(x=>x.dataset.lvCheck===video.id);if(check&&!check.checked){check.checked=true;check.dispatchEvent(new Event('change',{bubbles:true}));}},button);return;}const opening=player.hidden;");return code;}
+ .replace('nav(active);','nav(active);window.KVIntegrated.groupMenu(active);')
+ .replace('home:renderHome,','home:academyHomeSA,ib:overview20,sysadmin:id=>KVWork.sysadmin(A,S,save,id),skills:skills24,studio:id=>KVWork.studio(A,S,save,id),insights:insights21,dstu:()=>KVDstu.render(A,S,save),ready:()=>KVWork.ready(A,exportProgress),soc:()=>KVWork.soc(A),english:()=>KVWork.english(A,S,save),work:()=>KVWork.work({A,C,S,MEM_BANK,memStats,memEnroll,labOf,nextLesson,lessonDone,labDone,examDone}),');if(code.includes('function render(){const [r,id]=location.hash')){code=code.replace('function noteTitle(k){','function noteTitle(k){if(k.startsWith("vault:"))return window.KVNotes?.title(+k.slice(6))||k;').replace('notes:renderNotes,', 'notes:window.KVNotes?()=>window.KVNotes.render({A,C,S,save,lessonDone,moduleDone,labDone,examDone,lessonsOf,labOf,renderNotes,download,exportProgress,bindCommon,esc,noteTitle}):renderNotes,').replaceAll('href="watchlist.html"','href="#watchlist"').replace('class="navlink" href="#watchlist"', "class=\"navlink ${active==='watchlist'?'active':''}\" href=\"#watchlist\"").replace('fn(id);bindCommon();updateSide();window.scrollTo(0,0)',"KVDstu.stop();KVWork.stop();if(route!=='watchlist'){fn(id);bindCommon();}updateSide();window.KVIntegrated.route(route);window.KVIntegrated.library25({A,C,S,save,noteTitle,exportProgress,storage:()=>storageOK},route);window.scrollTo(0,0)").replace('if(!enabled||document.hidden||time-last<33)return','if(!enabled||document.hidden||document.body.classList.contains("kv-library-active")||document.querySelector(".kv-player-dialog[open]")||time-last<(innerWidth<821?65:33))return');}if(code.includes('function bindLessonVideos(){'))code=code.replace("const opening=player.hidden;", "if(window.KVIntegrated.embedURL(video.url)&&navigator.onLine){window.KVIntegrated.play(video.url,video.title,()=>{const check=[...section.querySelectorAll('[data-lv-check]')].find(x=>x.dataset.lvCheck===video.id);if(check&&!check.checked){check.checked=true;check.dispatchEvent(new Event('change',{bubbles:true}));}},button);return;}const opening=player.hidden;");return code;}
 function storageNotice(ok){
  let n=document.getElementById('kv-write-warning');
  if(ok){n?.remove();return}
@@ -529,5 +556,5 @@ function storageNotice(ok){
  const a=document.createElement('a');a.textContent='Экспорт прогресса';a.href='#settings';n.append(a);
  document.body.prepend(n)
 }
-window.KVIntegrated={storageNotice,library25,reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
+window.KVIntegrated={groupMenu,storageNotice,library25,reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
 })();
