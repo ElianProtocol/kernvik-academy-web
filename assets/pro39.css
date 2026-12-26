@@ -73,3 +73,16 @@ body.reading39[data-look] .book39 :is(pre,code){color:#174c42!important;backgrou
 body:has(.pro39) .kv-status[data-mode=offline]{position:static;margin:10px auto 90px}
 body:has(.pro39) .kv-status[data-mode=offline][hidden]{display:none}
 .pro39 summary{min-height:44px;padding-block:10px}
+.grid44,.pair44{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+.tile44{background:var(--panel2);padding:16px;border:1px solid var(--border);border-radius:14px;display:grid;gap:8px;color:var(--text);text-decoration:none!important}
+.tile44:hover{border-color:var(--accent)}.campus44 details,.tutor44{margin:12px 0;padding:16px;border-radius:14px;border:1px solid var(--border)}
+.campus44 summary,.tutor44 summary{cursor:pointer;font-weight:700}
+:is(.campus44,.tutor44) :is(input,textarea,select){display:block;width:100%;max-width:100%;padding:10px;min-height:44px;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:10px}
+:is(.campus44,.tutor44) label{min-width:0;max-width:100%}.desk44{min-height:300px;background:radial-gradient(ellipse at top right,#18425a,#0c1726);padding:16px;border-radius:16px;color:#effaff;overflow-wrap:anywhere}
+.desk44 pre{white-space:pre-wrap;overflow:auto;max-height:300px;background:#071321;color:#87edd3;padding:14px}
+.desk44 .line39,.campus44 .desk44 p{color:#d5ecff}.map44{position:relative;background:radial-gradient(#29435f 1px,transparent 1px) 0 0/18px 18px,#0b192c;border-radius:16px;height:285px;margin-bottom:14px}
+.map44 svg{width:100%;height:100%}.map44 line{stroke:#71adc9;stroke-width:3}.map44 button{position:absolute;transform:translate(-50%,-50%);touch-action:none;font-size:13px;padding:8px}
+.flow44 line{stroke:#7dfadd;stroke-dasharray:10 6;animation:travel44 .8s linear infinite}
+@keyframes travel44{to{stroke-dashoffset:-32}}
+.tutor44 .actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.pair44>*{min-width:0;overflow:auto;max-height:68vh}.campus44 .header39{background:linear-gradient(125deg,var(--panel),color-mix(in srgb,var(--accent) 15%,var(--panel)))}
+@media(max-width:600px){.campus44 .actions .btn,.campus44 button{font-size:13px}.campus44 .panel39{padding:12px}.map44 button{min-width:48px}}

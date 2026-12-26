@@ -80,7 +80,7 @@ function full(p){
 function render({A,C,S,save,lessonDone},id=''){
  clearInterval(timer);A.replaceChildren();const root=div(A,'dash20 hub36 pro37'),head=div(root,'pad37 card');
  const v=S.meta?.shift37||{},list=jobs(),mode=v.level||0;
- el(head,'div','KERNVIK   /   3.9    ·    IT OPERATIONS','eyebrow');el(head,'h1','Стажировка');
+ el(head,'div','KERNVIK   /   4.4    ·    IT OPERATIONS','eyebrow');el(head,'h1','Стажировка');
  const nav=row(head);for(const [k,t] of tabs)link(nav,t,'shift'+(k?'/'+k:''),id===k);
  const warn=el(head,'p','','warn36');warn.setAttribute('role','status');
  function write(){S.meta??={};S.meta.shift37=v;save();if(window.KVProgress?.writable?.()===false)warn.textContent='Не удалось сохранить. Проверь место на устройстве.'}
@@ -252,5 +252,5 @@ function render({A,C,S,save,lessonDone},id=''){
  link(root,'Вернуться','shift')
 }
 function index(add){words().forEach(([t,d],i)=>add('Справочник',t,'shift/term-'+i,[d]));jobs().forEach(([h,t,d],i)=>add('Стажировка',t,'shift/job-'+i,[h,d]));tips.forEach(([t,d])=>add('Шпаргалки',t,'shift/book',[d]))}
-return {render,home,index,decorate,faults:S=>configs.flatMap((x,i)=>S.meta?.shift37?.fault?.[i]?[[x[1],x[2],i]]:[]),init:m=>{media=m||{};dict=queue=null}}
+return {jobs,render,home,index,decorate,faults:S=>configs.flatMap((x,i)=>S.meta?.shift37?.fault?.[i]?[[x[1],x[2],i]]:[]),init:m=>{media=m||{};dict=queue=null}}
 })();
