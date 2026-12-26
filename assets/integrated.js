@@ -27,6 +27,12 @@ function expandMedia(parsed,data){
  const entries=()=>[...parsed.querySelectorAll('.entry')];
  const original=entries();
  if(!original.length)return;
+ const tabs=parsed.querySelector('.tabs');
+ for(const [id,title,before] of [['all','Все видео','queue'],['recent','Недавние','sources']]){
+  const b=parsed.createElement('button');b.type='button';b.className='tab';b.dataset.tab=id;b.setAttribute('role','tab');b.setAttribute('aria-selected','false');b.textContent=title;
+  tabs.insertBefore(b,tabs.querySelector('[data-tab="'+before+'"]'));
+ }
+ const recent=parsed.createElement('section');recent.id='recentPanel';recent.hidden=true;parsed.querySelector('#sourcesPanel').after(recent);
  original.forEach(c=>c.dataset.track='ib');
  const valid=id=>/^[a-f0-9]{32}$/.test(id);
  const rutube=id=>'https://rutube.ru/video/'+id+'/';
@@ -99,6 +105,10 @@ function expandMedia(parsed,data){
  }
 }
 function patchVideo31(code){return code
+ .replace("['queue','archive','sources'].includes(next)","['all','queue','archive','recent','sources'].includes(next)")
+ .replace("catalog.hidden=view==='sources';sourcesPanel.hidden=view!=='sources';","catalog.hidden=view==='sources'||view==='recent';sourcesPanel.hidden=view!=='sources';document.querySelector('#recentPanel').hidden=view!=='recent';")
+ .replace("(view==='archive'?done:!done)","(view==='all'||(view==='archive'?done:!done))")
+ .replace("window.KVProgress={section:'watchlist'","window.KVVideoView={render,view:()=>view};window.KVProgress={section:'watchlist'")
  .replace('const archived=cards.filter(c=>seen[c.dataset.id]).length;', 'const activeCards=cards.filter(c=>!c.hasAttribute("data-track-excluded"));const archived=activeCards.filter(c=>seen[c.dataset.id]).length;')
  .replace('cards.length-archived','activeCards.filter(c=>!seen[c.dataset.id]&&!c.hasAttribute("data-local-copy")).length')
  .replace("+' из '+cards.length","+' из '+activeCards.length")

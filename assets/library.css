@@ -100,3 +100,15 @@ html[data-theme=light] .kv-alternatives h2{color:#16685b}
 .kv-track31 button{padding:14px 12px;min-height:54px;font:inherit;font-weight:700;white-space:normal;color:inherit;cursor:pointer;background:transparent;border:1px solid #7996aa66;border-radius:12px}
 .kv-track31 button[aria-pressed=true]{background:#68dabc;color:#082721;border-color:#68dabc}
 .kv-track-note{font-size:13px;opacity:.8;margin:0 0 12px}.entry[data-track-excluded]{display:none!important}
+/* One catalogue UI for both tracks. Device-only recent history and channel index. */
+body.kv-show-local :is(#recentPanel){display:none!important}
+#recentPanel input[type=search],#sourcesPanel input[type=search],.kv-tools input[type=search]{width:100%;min-width:0;box-sizing:border-box;font:inherit;min-height:44px;background:transparent;color:inherit;border:1px solid #7996aa66;border-radius:10px;padding:10px 12px;margin:9px 0}
+#recentPanel,.kv-channel-list{min-width:0}
+.kv-recent-list{display:grid;gap:12px;margin:10px 0}.kv-recent-list article{border:1px solid #7996aa55;border-radius:14px;padding:16px;min-width:0;overflow-wrap:anywhere}
+.kv-recent-list article h3{margin:0 0 8px}.kv-recent-list article small{opacity:.82}.kv-recent-list article div{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.kv-recent-list button,.kv-channel-list button{font:inherit;min-height:44px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.kv-channel-list button.source{display:flex;flex-direction:column;justify-content:center;gap:6px;min-height:82px;width:100%;color:inherit;text-decoration:none}
+#sourcesPanel details{border:1px solid #7996aa55;border-radius:12px;padding:10px 14px;margin:12px 0}#sourcesPanel details summary{cursor:pointer;font-weight:650}
+.kv-local-bar button:disabled{opacity:.45;cursor:default}
+.kv-tools input[type=search]{flex:1 1 100%;margin:4px 0}
+@media(min-width:821px){.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}.tabs .tab{justify-content:center;white-space:normal;min-height:44px;padding:8px 6px}}

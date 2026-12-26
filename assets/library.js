@@ -7,7 +7,7 @@ window.KVPrivateReload=()=>parent.location.reload();
 const head=document.querySelector('header');head.querySelector('.kv-back')?.remove();head.querySelector('.brand')?.remove();
 const h=head.querySelector('h1');h.textContent='Видеотека';
 const link=document.createElement('button');link.type='button';link.className='kv-lesson-link';link.textContent='Видео к урокам →';link.onclick=()=>app.go('videos');head.insertBefore(link,head.querySelector('.kv-account-dock'));
-for(const card of document.querySelectorAll('.entry')){const a=card.querySelector('.actions a');if(!a||!app.embedURL(a.href))continue;const button=document.createElement('button');button.type='button';button.className='kv-play';button.textContent='▶ Смотреть';button.onclick=()=>{const mark=card.querySelector('[data-watch]');if(!navigator.onLine){document.querySelector('#status').textContent='Для просмотра видео нужен интернет.';return;}if(!app.play(card.dataset.mirror?card.querySelector('.kv-alt').href:a.href,card.querySelector('h3').textContent,card.classList.contains('done')?null:()=>{if(!card.classList.contains('done'))mark.click()},button)){a.click()}};a.before(button);a.classList.add('kv-original');}
+for(const card of document.querySelectorAll('.entry')){const a=card.querySelector('.actions a');if(!a||!app.embedURL(a.href))continue;const button=document.createElement('button');button.type='button';button.className='kv-play';button.textContent='▶ Смотреть';button.onclick=()=>{const mark=card.querySelector('[data-watch]');if(!navigator.onLine){document.querySelector('#status').textContent='Для просмотра видео нужен интернет.';return;}if(app.play(card.dataset.mirror?card.querySelector('.kv-alt').href:a.href,card.querySelector('h3').textContent,card.classList.contains('done')?null:()=>{if(!card.classList.contains('done'))mark.click()},button)){window.KVVideoRecent?.touch(card.dataset.id,'opened')}else{a.click()}};a.before(button);a.classList.add('kv-original');}
 app.guard(document);app.theme();
 })();
 
@@ -66,8 +66,8 @@ function paint(){
   b.title=files.get(id)?.streamURL?'Смотреть с планшета':on?'Снять отметку без удаления файла':'Отметить локальную копию';
   b.setAttribute('aria-pressed',String(on));
  }
- document.querySelector('#q').dispatchEvent(new Event('input'));
- updateQueue();refreshOffline();
+ window.KVVideoView?.render();
+ updateQueue();refreshOffline();renderRecent();
 }
 function commit(message){
  try{localStorage.setItem(key,JSON.stringify([...saved]));note.textContent=message}
@@ -90,7 +90,7 @@ for(const card of document.querySelectorAll('.entry')){
   commit(remove?'Отметка снята. Файл остался на устройстве.':'Отмечено в этом браузере. Нажми «Скачано», чтобы снять отметку.');
  };
 }
-filter.onclick=()=>setOffline(true);
+filter.onclick=()=>{subset.value='all';setOffline(true)};
 const doc=parent.document;
 function el(tag,host,text){
  const node=host.ownerDocument.createElement(tag);host.append(node);
@@ -130,14 +130,14 @@ platform.onchange=()=>{
  paint();
 };
 const quality=select(bar,'Качество загрузки',[360,480,720,1080].map(h=>[h,'До '+h+'p']),'720');
-const send=button(bar,''),clear=button(bar,'Сбросить выбор');
+const send=button(bar,''),clear=button(bar,'Сбросить выбор раздела');
 const addAlternatives=button(bar,''),addTrack=button(bar,'');
 const activeQueue=()=>[...queue].filter(id=>trackMatch(rows.get(id)?.card));
 const canQueue=()=>[...rows].filter(([id,r])=>trackMatch(r.card)&&!r.card.classList.contains('done')&&!saved.has(id)&&!queue.has(id));
 addTrack.onclick=()=>{for(const [id] of canQueue())queue.add(id);updateQueue()};
 
 function availableAlternatives(){
- return [...rows].filter(([id,r])=>trackMatch(r.card)&&r.card.dataset.alternative&&!r.card.dataset.vk&&!r.card.classList.contains('done')&&!saved.has(id)&&!queue.has(id)&&!r.card.hidden);
+ return [...rows].filter(([id,r])=>trackMatch(r.card)&&r.card.dataset.alternative&&!r.card.dataset.vk&&!r.card.classList.contains('done')&&!saved.has(id)&&!queue.has(id));
 }
 addAlternatives.onclick=()=>{
  for(const [id] of availableAlternatives())queue.add(id);
@@ -185,7 +185,7 @@ function updateQueue(){
  for(const id of saved)queue.delete(id);
  draw22();
  updateQueueCount();
- const n=activeQueue().length;send.textContent='В Termux · '+n;send.disabled=!n;clear.hidden=!n;
+ const n=activeQueue().length;send.textContent='В Termux · '+n;send.disabled=!n;clear.disabled=!n;
  fallback.hidden=true;
  for(const [id,r] of rows){
   r.add.disabled=saved.has(id);r.add.setAttribute('aria-pressed',String(queue.has(id)));
@@ -211,7 +211,7 @@ tab.className='tab';tab.setAttribute('role','tab');tab.setAttribute('aria-select
 const offline=el('div',document.querySelector('#catalog').parentElement);
 offline.className='kv-offline';offline.hidden=true;
 const offlinePick=button(offline,'Выбрать файлы по имени');
-el('p',offline,'Без Termux можно открыть файлы вручную. Termux показывает видео из Download/KERNVIK. Без совпадения с каталогом они появятся ниже отдельным списком.');
+el('p',offline,'Без Termux можно открыть файлы вручную. Termux показывает видео из Download/KERNVIK. Файлы без совпадения с каталогом доступны через кнопку «Непривязанные» в обоих разделах.');
 const info=el('small',offline);info.setAttribute('role','status');
 const list=el('div',offline);
 const normal=[...document.querySelectorAll('[data-tab]')];
@@ -315,6 +315,7 @@ function track(v,id,message,mark){
 function openVideo(id,upcoming=[]){
  const file=files.get(id)||extraFiles.get(id),card=rows.get(id)?.card;
  if(!file)return choose(id);
+ if(card)touchRecent(card.dataset.id,'opened');
  const dialog=el('dialog',doc.body);dialog.id='kv-file-player';dialog.className='kv-player-dialog';
  const head=el('header',dialog);el('h2',head,card?.querySelector('h3').textContent||file.title);
  button(head,'Закрыть').onclick=()=>dialog.close();
@@ -390,7 +391,7 @@ const warning=el('p',dashboard);warning.setAttribute('role','status');
 const log=el('details',dashboard),caption=el('summary',log),errors=el('div',log);
 const historyBox=el('details',dashboard);
 const summaryStats=el('summary',historyBox);
-el('p',historyBox,'Учитываем воспроизведение в офлайн-плеере на этом устройстве. Повторы увеличивают время занятий. Каждый отрезок ролика учитывается в объёме материала один раз. При 90% ставим отметку просмотра.');
+el('p',historyBox,'Общая статистика устройства. Учитываем воспроизведение в офлайн-плеере на этом устройстве. Повторы увеличивают время занятий. Каждый отрезок ролика учитывается в объёме материала один раз. При 90% ставим отметку просмотра.');
 const daysBox=el('div',historyBox);
 button(historyBox,'Обнулить статистику').onclick=()=>{
  if(!parent.confirm('Обнулить время занятий, историю по дням и данные о просмотренных отрезках на этом устройстве? Файлы, закладки, позиции и отметки останутся.'))return;
@@ -400,7 +401,7 @@ button(historyBox,'Обнулить статистику').onclick=()=>{
 };
 function showHistory(){
  const days=Object.entries(playback.days).sort(([a],[b])=>b.localeCompare(a));
- summaryStats.textContent='Время занятий · '+clock(days.reduce((n,[,t])=>n+t,0))+' · История по дням';
+ summaryStats.textContent='Время занятий (оба раздела) · '+clock(days.reduce((n,[,t])=>n+t,0))+' · История по дням';
  daysBox.replaceChildren();
  if(!days.length)el('p',daysBox,'Просмотров пока нет.');
  for(const [day,t] of days)el('p',daysBox,day.split('-').reverse().join('.')+' · '+clock(t));
@@ -432,12 +433,14 @@ playSet.onclick=()=>{
  if(ids.length)openVideo(ids[0],ids.slice(1));else suggest.click();
 };
 const tools=el('div',dashboard);tools.className='kv-tools';
-const subset=select(tools,'Показать',[['all','Все файлы'],['resume','Продолжить просмотр'],['done','Просмотренные'],['copies','Возможные дубликаты']],'all');
+const subset=select(tools,'Показать',[['all','Все файлы раздела'],['resume','Продолжить просмотр'],['done','Просмотренные'],['copies','Возможные дубликаты'],['unlinked','Непривязанные · общие']],'all');
+const sharedButton=button(tools,'Непривязанные · 0');sharedButton.onclick=()=>{subset.value=subset.value==='unlinked'?'all':'unlinked';subset.onchange()};
+const offlineSearch=el('input',tools);offlineSearch.type='search';offlineSearch.placeholder='Поиск по скачанным';offlineSearch.setAttribute('aria-label','Поиск по скачанным');offlineSearch.oninput=()=>{chosen=[];playSet.hidden=true;description.textContent='';refreshOffline()};
 const order=select(tools,'Сортировка',[['date','Сначала новые'],['size','Сначала большие'],['duration','Сначала длинные'],['name','По названию']],'date');
 const flip=button(tools,'↓');flip.title='Изменить порядок';flip.setAttribute('aria-label',flip.title);
 let direction=1;
 flip.onclick=()=>{direction*=-1;flip.textContent=direction===1?'↓':'↑';refreshOffline()};
-order.onchange=subset.onchange=refreshOffline;
+order.onchange=refreshOffline;subset.onchange=()=>{chosen=[];playSet.hidden=true;description.textContent='';refreshOffline()};
 function volume(n){return n>=1073741824?(n/1073741824).toFixed(1)+' ГиБ':(n/1048576).toFixed(1)+' МиБ'}
 function clock(n){n=Math.floor(n);return Math.floor(n/3600)+':'+String(Math.floor(n/60)%60).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
 function metric(label,value){
@@ -451,9 +454,11 @@ function duration(id,file){
 function displayReport(){
  log.hidden=!report?.items?.length;errors.replaceChildren();
  if(log.hidden)return;
- const failed=report.items.filter(x=>x[1]==='failed');
- const count=s=>report.items.filter(x=>x[1]===s).length;
- caption.textContent='Последняя очередь · '+report.items.length+'/'+report.count+' · ошибок '+failed.length;
+ const relevant=report.items.filter(x=>trackMatch(rows.get(mirrors.get(x[0])||x[0])?.card));
+ log.hidden=!relevant.length;if(log.hidden)return;
+ const failed=relevant.filter(x=>x[1]==='failed');
+ const count=s=>relevant.filter(x=>x[1]===s).length;
+ caption.textContent='Последняя очередь · '+relevant.length+' в разделе · ошибок '+failed.length;
  el('p',errors,new Date(report.time*1000).toLocaleString('ru')+' · загружено '+count('ok')+' · пропущено '+count('skip'));
  for(const [id,,reason] of failed){
   const row=rows.get(mirrors.get(id)||id);
@@ -479,7 +484,8 @@ function refreshOffline(){
   const card=rows.get(id)?.card,file=files.get(id)||extraFiles.get(id);
   if(!card&&!file)continue;
   if(card&&!trackMatch(card))continue;
-  if(!card&&activeTrack!=='ib')continue;
+  if(!card&&!['unlinked','copies'].includes(subset.value))continue;
+  if(card&&subset.value==='unlinked')continue;
   const done=checked(id);
   const title=card?.querySelector('h3').textContent||file?.title;
   const seconds=duration(id,file);
@@ -487,12 +493,17 @@ function refreshOffline(){
    mediaId:file?.name?.match(/\[([a-f0-9]{32}|[\w-]{11})\]\.[^.]+$/i)?.[1]});
  }
  const local=entries.filter(x=>x.file);
- pool=local;
- const known=local.filter(x=>x.seconds>0);
+ const shared=extraFiles.size;
+ sharedButton.textContent=(subset.value==='unlinked'?'К файлам раздела':'Непривязанные · '+shared);
+ sharedButton.setAttribute('aria-pressed',String(subset.value==='unlinked'));
+ const term=offlineSearch.value.toLowerCase().trim();
+ pool=local.filter(x=>!term||x.title.toLowerCase().includes(term));
+ const scopedLocal=subset.value==='unlinked'?local:local.filter(x=>catalogCard(x.id));
+ const known=scopedLocal.filter(x=>x.seconds>0);
  const total=known.reduce((n,x)=>n+x.seconds,0);
  const watched=known.reduce((n,x)=>n+(Math.min(coverage(x.id),x.seconds)),0);
  stats.replaceChildren();
- metric('Файлов',local.length);metric('Объём',volume(local.reduce((n,x)=>n+x.size,0)));
+ metric('Файлов',scopedLocal.length);metric('Объём',volume(scopedLocal.reduce((n,x)=>n+x.size,0)));
  metric('Свободно',disk?volume(disk.free):'—');
  metric('Длительность',known.length?clock(total):'—');
  showHistory();
@@ -501,18 +512,19 @@ function refreshOffline(){
  const low=disk&&disk.free<disk.warn;
  warning.classList.toggle('kv-low',!!low);
  warning.textContent=(low?'Мало места! Осталось меньше 10 ГиБ. ':'')+
- (known.length<local.length?'Длительность известна для '+known.length+' из '+local.length+'. ':'')+
+ (known.length<scopedLocal.length?'Длительность известна для '+known.length+' из '+scopedLocal.length+'. ':'')+
  (disk?'Отметки и перемотка не добавляют времени.':'Для полной статистики подключи обновлённый Termux.');
  displayReport();
- const candidates=local.filter(x=>local.some(y=>x!==y&&((x.mediaId&&x.mediaId===y.mediaId)||(x.file.sample&&x.file.sample===y.file.sample)||(x.title===y.title&&x.size===y.size))));
- const shown=entries.filter(x=>subset.value==='resume'?x.t>0&&!x.done:subset.value==='done'?x.done:subset.value==='copies'?candidates.includes(x):true);
+ const allLocal=[...files,...extraFiles].map(([id,f])=>({id,file:f,title:catalogCard(id)?.querySelector('h3').textContent||f.title,size:f.size,mediaId:f.name?.match(/\[([a-f0-9]{32}|[\w-]{11})\]\.[^.]+$/i)?.[1]}));
+ const candidates=local.filter(x=>allLocal.some(y=>x.id!==y.id&&((x.mediaId&&x.mediaId===y.mediaId)||(x.file.sample&&x.file.sample===y.file.sample)||(x.title===y.title&&x.size===y.size))));
+ const shown=entries.filter(x=>(!term||x.title.toLowerCase().includes(term))&&(subset.value==='resume'?x.t>0&&!x.done:subset.value==='done'?x.done:subset.value==='copies'?candidates.includes(x):true));
  shown.sort((a,b)=>direction*(order.value==='name'?a.title.localeCompare(b.title,'ru'):order.value==='duration'?b.seconds-a.seconds:b[order.value]-a[order.value]));
  list.replaceChildren();
- if(subset.value==='copies')el('p',list,'Сравни имена и размеры. Совпадает ID, часть содержимого или название и размер. Это могут быть разные версии.');
+ if(subset.value==='copies')el('p',list,'Показаны совпадения с файлами всего устройства. Сравни имена и размеры. Совпадает ID, часть содержимого или название и размер. Это могут быть разные версии.');
  for(const x of shown){
   const {id,file,title,done,seconds,t,date}=x;
   const row=el('article',list);el('h3',row,title);
-  el('small',row,[done?'Просмотрено':file?'Скачано':'Нет доступа к файлу',fileInfo(file),seconds?clock(seconds):'',date?new Date(date).toLocaleDateString('ru'):''].filter(Boolean).join(' · '));
+  el('small',row,[!catalogCard(id)?'Общий файл':'',done?'Просмотрено':file?'Скачано':'Нет доступа к файлу',fileInfo(file),seconds?clock(seconds):'',date?new Date(date).toLocaleDateString('ru'):''].filter(Boolean).join(' · '));
   if(t>0&&!done)el('p',row,'Продолжить с '+clock(t));
   if(file?.name){const detail=el('details',row);el('summary',detail,'Имя файла');el('small',detail,file.name)}
   const actions=el('div',row);
@@ -529,7 +541,7 @@ function refreshOffline(){
     const link=el('details',row);
     el('summary',link,'Привязать к каталогу');
     el('p',link,'Ролик исчезнет из «К просмотру». Отметка просмотра не изменится.');
-    const candidates=[...rows].filter(([key])=>!files.has(key)).map(([key,r])=>[key,r.card.querySelector('h3').textContent]);
+    const candidates=[...rows].filter(([key])=>!files.has(key)).map(([key,r])=>[key,((r.card.dataset.track==='ib'?'ИБ':'Сисадминство')+' · '+r.card.querySelector('h3').textContent)]);
     const match=select(link,'Карточка для привязки',[['','Выбери ролик'],...candidates],'');
     button(link,'Привязать').onclick=()=>{if(match.value)bindFile(id,match.value)};
     }
@@ -548,7 +560,7 @@ function refreshOffline(){
   if(file&&!file.streamURL)button(actions,'Заменить файл').onclick=()=>choose(id);
   if(!file?.streamURL)button(actions,'Отвязать файл').onclick=()=>{saved.delete(id);commit('Файл остался на устройстве.')};
  }
- filter.textContent='Скачанные · '+entries.length;tab.textContent='Офлайн · '+entries.length;
+ const trackDownloads=[...saved].filter(id=>trackMatch(rows.get(id)?.card)).length;filter.textContent='Скачанные · '+trackDownloads;tab.textContent='Офлайн · '+trackDownloads;
  if(!shown.length)el('p',list,'В этой подборке пока нет видео.');
 }
 let target=null;
@@ -591,12 +603,13 @@ for(const [id,r] of rows){
  r.add.onclick=()=>{if(!queue.delete(id))queue.add(id);updateQueue()};
  button(box,'Привязать файл').onclick=()=>choose(id);
 }
-new MutationObserver(changes=>{if(changes.some(c=>c.target.dataset.alternative))updateQueueCount()}).observe(document.querySelector('#catalog'),{subtree:true,attributes:true,attributeFilter:['hidden']});
+let redrawPending=false;
+new MutationObserver(changes=>{if(!redrawPending&&changes.some(c=>c.target.classList.contains('entry')&&c.attributeName==='class')){redrawPending=true;queueMicrotask(()=>{redrawPending=false;updateQueueCount();refreshOffline();renderRecent()})}}).observe(document.querySelector('#catalog'),{subtree:true,attributes:true,attributeFilter:['class']});
 function updateQueueCount(){
  const count=availableAlternatives().length;
- addAlternatives.hidden=!count;
+ addAlternatives.disabled=!count;
  addAlternatives.textContent='+ Замены с RUTUBE · '+count;
- const n=canQueue().length;addTrack.hidden=!n||activeTrack!=='sysadmin';addTrack.textContent='+ Все новые в очередь · '+n;
+ const n=canQueue().length;addTrack.disabled=!n;addTrack.textContent='+ Все к просмотру в очередь · '+n;
 }
 const localBase='http://127.0.0.1:38671';
 const authKey='kv-tablet-key-v1',autoKey='kv-tablet-files-v1';
@@ -733,8 +746,62 @@ parent.addEventListener('focus',checkActive);
 parent.addEventListener('hashchange',checkActive);
 document.addEventListener('visibilitychange',checkActive);
 setInterval(checkActive,15000);
-scanFolder();
 
+const recentKey='kv-video-recent-v1',recentPanel=document.querySelector('#recentPanel'),sourcesPanel=document.querySelector('#sourcesPanel');
+const allCards=[...document.querySelectorAll('.entry')],byCardId=new Map(allCards.map(c=>[c.dataset.id,c]));
+let recent=[];
+try{const old=JSON.parse(localStorage.getItem(recentKey)||'[]');if(Array.isArray(old))recent=old.filter(x=>x&&typeof x.id==='string'&&Number.isFinite(x.time)&&['opened','marked'].includes(x.kind)).slice(0,300)}catch{}
+const recentSearch=el('input',recentPanel);recentSearch.type='search';recentSearch.placeholder='Поиск в истории';recentSearch.setAttribute('aria-label','Поиск в истории');
+const recentList=el('div',recentPanel);recentList.className='kv-recent-list';recentSearch.oninput=renderRecent;
+el('p',recentPanel,'Недавние открытия и отметки просмотра на этом устройстве. Для старых просмотров без даты используй вкладку «Просмотренные».');
+function touchRecent(id,kind){
+ if(!byCardId.has(id))return;
+ recent=[{id,time:Date.now(),kind},...recent.filter(x=>x.id!==id)].slice(0,300);
+ try{localStorage.setItem(recentKey,JSON.stringify(recent))}catch{note.textContent='История не сохранена: хранилище недоступно.'}
+ renderRecent();
+}
+window.KVVideoRecent={touch:touchRecent};
+function showCard(card){
+ normal.find(t=>t.dataset.tab==='all')?.click();platform.value='';platform.onchange();const q=document.querySelector('#q');
+ q.value=card.querySelector('h3').textContent;q.dispatchEvent(new Event('input'));
+ requestAnimationFrame(()=>card.scrollIntoView({block:'center'}));
+}
+function renderRecent(){
+ if(!recentPanel||recentPanel.hidden)return;
+ recentList.replaceChildren();
+ const q=recentSearch.value.trim().toLowerCase(),items=recent.filter(x=>trackMatch(byCardId.get(x.id))&&(!q||byCardId.get(x.id).textContent.toLowerCase().includes(q)));
+ if(!items.length){el('p',recentList,'В этом разделе пока нет недавних видео.');return}
+ for(const x of items){const card=byCardId.get(x.id),row=el('article',recentList);el('h3',row,card.querySelector('h3').textContent);
+  const local=[...rows].find(([,r])=>r.card===card);const id=local?.[0],file=id&&(files.get(id)||extraFiles.get(id));
+  el('small',row,[new Date(x.time).toLocaleString('ru'),x.kind==='marked'?'Отмечено':'Открыто',card.classList.contains('done')?'Просмотрено':saved.has(id)?'Скачано':'К просмотру'].join(' · '));
+  const controls=el('div',row);if(id&&saved.has(id))button(controls,file?'▶ Продолжить офлайн':'Открыть файл').onclick=()=>openVideo(id);
+  const play=card.querySelector('.kv-play');if(play)button(controls,'▶ Смотреть онлайн').onclick=()=>play.click();
+  else button(controls,'Открыть источник').onclick=()=>card.querySelector('.actions a')?.click();
+  button(controls,'В каталоге').onclick=()=>showCard(card);
+ }
+}
+for(const card of allCards){
+ card.querySelector('[data-watch]')?.addEventListener('click',()=>{if(!card.classList.contains('done'))touchRecent(card.dataset.id,'marked')},true);
+ for(const a of card.querySelectorAll('.actions a,.kv-alt'))a.addEventListener('click',()=>{if(navigator.onLine)touchRecent(card.dataset.id,'opened')});
+}
+normal.find(t=>t.dataset.tab==='recent')?.addEventListener('click',renderRecent);
+const originalSources=sourcesPanel.querySelector('.sources');
+const official=el('details',sourcesPanel);el('summary',official,'Дополнительные ссылки на каналы и серии');if(originalSources)official.append(originalSources);
+const channelList=el('div',sourcesPanel);channelList.className='sources kv-channel-list';
+const channelSearch=el('input',sourcesPanel);channelSearch.type='search';channelSearch.placeholder='Найти канал';channelSearch.setAttribute('aria-label','Поиск каналов');channelList.before(channelSearch);channelSearch.oninput=renderChannels;
+function renderChannels(){
+ channelList.replaceChildren();const groups=new Map();
+ for(const c of allCards.filter(trackMatch)){const author=c.querySelector('.meta span')?.textContent?.trim()||'Другие источники';if(!groups.has(author))groups.set(author,[]);groups.get(author).push(c)}
+ const tab=normal.find(t=>t.dataset.tab==='sources');tab.textContent='Каналы · '+groups.size;
+ official.hidden=activeTrack!=='ib'||!originalSources;
+ for(const [name,cards] of [...groups].sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0],'ru'))){
+  if(!name.toLowerCase().includes(channelSearch.value.toLowerCase().trim()))continue;
+  const row=el('button',channelList);row.type='button';row.className='source';el('strong',row,name);el('small',row,cards.length+' материалов · '+cards.filter(c=>c.classList.contains('done')).length+' просмотрено');
+  row.onclick=()=>{normal.find(t=>t.dataset.tab==='all')?.click();platform.value='';platform.onchange();const q=document.querySelector('#q');q.value=name;q.dispatchEvent(new Event('input'))};
+ }
+ if(!channelList.children.length)el('p',channelList,'Каналы не найдены.');
+}
+normal.find(t=>t.dataset.tab==='sources')?.addEventListener('click',renderChannels);
 function selectTrack(track,force=false){
  if(!trackButtons.has(track)||(!force&&track===activeTrack))return;
  activeTrack=track;const cards=[...document.querySelectorAll('.entry')],active=cards.filter(trackMatch);
@@ -743,11 +810,13 @@ function selectTrack(track,force=false){
  const group=document.querySelector('#group');group.replaceChildren();el('option',group,'Все категории').value='';
  for(const name of new Set(active.map(c=>c.dataset.group)))el('option',group,name).value=name;
  const q=document.querySelector('#q');q.value='';platform.value='';for(const card of cards)card.removeAttribute('data-excluded');
+ for(const option of platform.options)option.disabled=!!option.value&&!active.some(c=>c.dataset.sources.split(' ').includes(option.value));
+ recentSearch.value='';channelSearch.value='';offlineSearch.value='';subset.value='all';
  const stats=document.querySelectorAll('.stats b');if(stats.length>=2){stats[0].textContent=active.length;stats[0].nextElementSibling.textContent='материалов в разделе';stats[1].textContent=active.filter(c=>c.dataset.new==='1').length}
- const desc=document.querySelector('header p');if(desc)desc.textContent=track==='ib'?'Интервью, расследования и материалы по информационной безопасности.':'100 видео по системному администрированию: Windows, Linux, сети, серверы, автоматизация и поддержка.';
- trackNote.textContent=track==='sysadmin'&&!active.length?'Обнови офлайн-копию в разделе «Без интернета», чтобы получить новый каталог.':track==='ib'?'Непривязанные файлы Termux остаются доступными здесь во вкладке «Офлайн».':'Выбери качество и добавь ролики в очередь. Файлы загружаются через Termux, когда доступна сеть.';
- chosen=[];playSet.hidden=true;description.textContent='';if(offline.hidden)normal.find(t=>t.dataset.tab==='queue')?.click();paint();
+ const desc=document.querySelector('header p');if(desc)desc.textContent=track==='ib'?'Видео и подкасты по информационной безопасности.':'Видео по системному администрированию: Windows, Linux, сети, серверы, автоматизация и поддержка.';
+ trackNote.textContent=track==='sysadmin'&&!active.length?'Обнови офлайн-копию в разделе «Без интернета», чтобы получить каталог.':'Выбирай видео, качество загрузки и очередь. Непривязанные файлы Termux доступны в «Офлайн» обоих разделов.';
+ chosen=[];playSet.hidden=true;description.textContent='';if(offline.hidden)normal.find(t=>t.dataset.tab===window.KVVideoView?.view())?.click();paint();renderChannels();renderRecent();
 }
 window.KVTrack31={select:selectTrack};
-selectTrack(activeTrack,true);focusQueue22();
+selectTrack(activeTrack,true);focusQueue22();scanFolder();
 })();
