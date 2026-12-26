@@ -55,3 +55,15 @@ test('watchlist iframe inherits offline-only state and does not reload parent in
  const x=env(()=>{throw Error('must not request')},{reauth:true},true,true);
  await assert.rejects(x.token(),/Офлайн/);assert.equal(x.state().reloads,0);assert.equal(x.state().writes,0);
 });
+
+test('oversized cloud update fails without remote write or local data mutation',async()=>{
+ const code=source.slice(source.indexOf('const cloudSizeMessage='),source.indexOf('function baseSave('));
+ let requests=0;const ctx={TextEncoder,A:{section:'academy'},sameUser:()=>true,filters:()=>'/rest/v1/learning_progress?user_id=eq.fixture',request:async()=>{requests++;return [{revision:1}]}};
+ vm.runInNewContext(code,ctx);
+ const payload={meta:{portfolio50:{projects:{p:{draft:'я'.repeat(530000)}}}}},before=JSON.stringify(payload);
+ await assert.rejects(ctx.cloudWrite({user:{id:'fixture'}},null,payload),e=>e.code==='KV_PROGRESS_LIMIT');
+ assert.equal(requests,0);assert.equal(JSON.stringify(payload),before);
+ const small={meta:{portfolio50:{projects:{p:{draft:'test'}}}}};assert.equal((await ctx.cloudWrite({user:{id:'fixture'}},null,small)).revision,1);
+ ctx.request=async()=>{throw Object.assign(Error('constraint'),{status:400,code:'23514'})};
+ await assert.rejects(ctx.cloudWrite({user:{id:'fixture'}},{revision:1},small),e=>e.code==='KV_PROGRESS_LIMIT');
+});

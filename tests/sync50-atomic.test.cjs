@@ -1,0 +1,47 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {merge}=require('../assets/sync-core');
+const json=x=>JSON.parse(JSON.stringify(x));
+const baseFor=(section,map,first={status:'draft',seq:0})=>({meta:{legacyPass:{soc:true},[section]:{revision:1,[map]:{r1:first}}},lessons:{1:{pass:true}}});
+const clone=x=>JSON.parse(JSON.stringify(x));
+test('disjoint stable 5.0 IDs merge independently without touching legacy data',()=>{
+ for(const [section,map] of [['repeat50','items'],['portfolio50','projects'],['workshift50','shifts']]){
+  const b=baseFor(section,map),l=clone(b),r=clone(b);
+  l.meta[section][map].r2={status:'local',seq:1};
+  r.meta[section][map].r3={status:'remote',seq:2};
+  const m=merge(b,l,r);assert.deepEqual(m.conflicts,[]);assert.deepEqual(json(m.value.meta[section][map]),{r1:{status:'draft',seq:0},r2:{status:'local',seq:1},r3:{status:'remote',seq:2}});assert.equal(m.value.meta.legacyPass.soc,true);assert.equal(m.value.lessons[1].pass,true)
+ }
+});
+test('simultaneous different field edits on same repeat schedule report one atomic record conflict',()=>{
+ const b=baseFor('repeat50','items',{due:'2026-12-27',stage:1,reviews:1,rating:'good'}),l=clone(b),r=clone(b);
+ l.meta.repeat50.items.r1.due='2026-12-30';l.meta.repeat50.items.r1.stage=2;
+ r.meta.repeat50.items.r1.reviews=2;r.meta.repeat50.items.r1.rating='again';
+ const m=merge(b,l,r);assert.deepEqual(m.conflicts,['meta.repeat50.items.r1']);assert.deepEqual(json(m.value.meta.repeat50.items.r1),l.meta.repeat50.items.r1)
+});
+test('portfolio report/finished flag and workshift clock/journal must not hybridize',()=>{
+ for(const [section,map,old,left,right] of [
+  ['portfolio50','projects',{finished:false,report:'draft'},{finished:false,report:'local edited'},{finished:true,report:'draft'}],
+  ['workshift50','shifts',{time:0,cases:{},journal:[]},{time:12,cases:{},journal:[]},{time:0,cases:{},journal:[{at:0,mark:'remote'}]}]]){
+  const b=baseFor(section,map,old),l=clone(b),r=clone(b);l.meta[section][map].r1=left;r.meta[section][map].r1=right;
+  const m=merge(b,l,r);assert.deepEqual(m.conflicts,['meta.'+section+'.'+map+'.r1']);assert.deepEqual(json(m.value.meta[section][map].r1),left)
+ }
+});
+test('identical edits, remote-only edits, and independent namespaces still merge without conflict',()=>{
+ const b=baseFor('repeat50','items'),l=clone(b),r=clone(b);
+ l.meta.repeat50.items.r1.seq=2;r.meta.repeat50.items.r1.seq=2;r.meta.portfolio50={revision:1,projects:{r3:{status:'done'}}};
+ const m=merge(b,l,r);assert.deepEqual(m.conflicts,[]);assert.equal(m.value.meta.repeat50.items.r1.seq,2);assert.equal(m.value.meta.portfolio50.projects.r3.status,'done');
+ const remote=merge(b,b,r);assert.deepEqual(remote.conflicts,[]);assert.equal(remote.value.meta.repeat50.items.r1.seq,2)
+});
+test('delete-vs-edit conflict does not resurrect or blend the divergent record',()=>{
+ const b=baseFor('workshift50','shifts'),l=clone(b),r=clone(b);delete l.meta.workshift50.shifts.r1;r.meta.workshift50.shifts.r1.seq=5;
+ const m=merge(b,l,r);assert.deepEqual(m.conflicts,['meta.workshift50.shifts.r1']);assert.equal(Object.hasOwn(m.value.meta.workshift50.shifts,'r1'),false);
+});
+test('interview records are atomic per role and question; disjoint question IDs merge',()=>{
+ const b={meta:{interview50:{version:1,roles:{soc:{'soc-01':{mode:'oral',revealed:false,reviewed:false,marks:{}}},sa:{}}}}};const l=clone(b),r=clone(b);
+ l.meta.interview50.roles.soc['soc-01'].revealed=true;r.meta.interview50.roles.soc['soc-01'].marks={safe:true};l.meta.interview50.roles.soc['soc-02']={reviewed:true};r.meta.interview50.roles.sa['sa-01']={reviewed:true};
+ const m=merge(b,l,r);assert.deepEqual(m.conflicts,['meta.interview50.roles.soc.soc-01']);assert.deepEqual(json(m.value.meta.interview50.roles.soc['soc-01']),l.meta.interview50.roles.soc['soc-01']);assert(m.value.meta.interview50.roles.soc['soc-02'].reviewed);assert(m.value.meta.interview50.roles.sa['sa-01'].reviewed)
+});
+test('same new interview item collision does not create a combined attempt',()=>{
+ const b={meta:{}},l={meta:{interview50:{version:1,roles:{soc:{'soc-01':{revealed:true}}}}}},r={meta:{interview50:{version:1,roles:{soc:{'soc-01':{reviewed:true}}}}}};
+ const m=merge(b,l,r);assert.deepEqual(m.conflicts,['meta.interview50.roles.soc.soc-01']);assert.deepEqual(json(m.value.meta.interview50.roles.soc['soc-01']),{revealed:true})
+});

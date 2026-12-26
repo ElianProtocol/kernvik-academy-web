@@ -4,9 +4,9 @@ const src=fs.readFileSync(require.resolve('../assets/gate.js'),'utf8');
 const KEY='kv-cloud-session-v1',A={id:'owner-a',email:'a@example.invalid'},B={id:'owner-b',email:'b@example.invalid'};
 const digest='6a78db7d37f767c9a12c44814e4f273468c5d04f4e45d83fa407f83662e39190';
 const session=(user=A,extra={})=>({user,access_token:'access',refresh_token:'refresh',expires_at:Math.floor(Date.now()/1000)+3600,...extra});
-const freshMedia={label:'fresh',simulations47:{valid:true},english:Array.from({length:6},()=>({words:[]})),englishLab:{topics:[1]},soc:Array(6),glossary:Array(312),review:Array.from({length:38},()=>Array(7)),corePractice47:{revision:1,lessons:Object.fromEntries(Array.from({length:38},(_,k)=>['i'+(k+1),[['q','a'],['q2','a2']]]))}};
+const freshMedia={label:'fresh',interview50:{valid:true},portfolio50:{valid:true},workshift50:{valid:true},simulations47:{valid:true},english:Array.from({length:6},()=>({words:[]})),englishLab:{topics:[1]},soc:Array(6),glossary:Array(312),review:Array.from({length:38},()=>Array(7)),corePractice47:{revision:1,lessons:Object.fromEntries(Array.from({length:38},(_,k)=>['i'+(k+1),[['q','a'],['q2','a2']]]))}};
 const payload=(media={label:'old',simulations47:{valid:true}})=>({format:'kernvik-protected-content',pages:{academy:'<html>fixture</html>',watchlist:'<html>fixture</html>'},media,vault:'fake-notes'});
-function boot({initial=session(),online=true,selected=false,failImport=false,network='ok',cacheRaw=JSON.stringify(payload()),cacheLoad,prepare,capture=true}={}){
+function boot({initial=session(),online=true,selected=false,failImport=false,network='ok',cacheRaw=JSON.stringify(payload()),cacheLoad,prepare,capture=true,media=freshMedia}={}){
  const els=new Map(), listeners=new Map(), store=new Map(initial?[[KEY,JSON.stringify(initial)]]:[]), stats={fetches:[],saves:[],loads:0,clear:0,reloads:0,marks:[],opened:[],apply:0};
  let selectedFile=selected, cancel;
  function elt(){return {hidden:false,value:'',checked:true,type:'password',readOnly:false,disabled:false,textContent:'',classList:{toggle(){}},setAttribute(){},addEventListener(){},after(x){cancel=x},querySelector(q){return get(q)}}}
@@ -15,13 +15,13 @@ function boot({initial=session(),online=true,selected=false,failImport=false,net
  const CACHE={clear:async()=>stats.clear++,exists:async()=>true,load:async()=>{stats.loads++;return cacheLoad?cacheLoad(stats.loads):cacheRaw},save:async(owner,pw,raw)=>stats.saves.push({owner,pw,raw})};
  const v=()=>true;
  const context={window:null,document:{querySelector:get,querySelectorAll:()=>[],createElement:()=>elt()},localStorage,navigator:{onLine:online,locks:{request:async(n,f)=>f()},serviceWorker:{controller:{postMessage:m=>stats.marks.push(m.type)}}},location:{reload:()=>stats.reloads++,pathname:'/academy/'},confirm:()=>true,AbortController,TextEncoder,crypto:{subtle:{digest:async()=>Uint8Array.from(Buffer.from(digest,'hex')).buffer}},setTimeout,clearTimeout,console,
-  KVPrivateCache:CACHE,KVSimulations:{valid:x=>x?.valid===true,prepare:prepare|| (async x=>x)},KV45:{valid:v,valid46:v,validSys46:v},KVCDC:{valid:v},KVHomelab:{valid:v},KVCareer:{valid:v},KVWork:{validCompany31:v,validVideos31:v,sysValid30:v,sysValid:v,valid23:v,basicOK:v},KVDstu:{valid:v,readable:v},KVNotes:{check:async()=>186},
+  KVPrivateCache:CACHE,KVInterview50:{valid:x=>x?.valid===true},KVPortfolio50:{valid:x=>x?.valid===true},KVWorkshift50:{valid:x=>x?.valid===true},KVSimulations:{valid:x=>x?.valid===true,prepare:prepare|| (async x=>x)},KV45:{valid:v,valid46:v,validSys46:v},KVCDC:{valid:v},KVHomelab:{valid:v},KVCareer:{valid:v},KVWork:{validCompany31:v,validVideos31:v,sysValid30:v,sysValid:v,valid23:v,basicOK:v},KVDstu:{valid:v,readable:v},KVNotes:{check:async()=>186},
   KVMigration:{hasSelected:()=>selectedFile,renderImport(){},applySelected:async()=>{stats.apply++;if(failImport)throw Error('wrong archive');selectedFile=false;return {keys:1,snapshots:0}}},
   addEventListener:(name,f)=>listeners.set(name,[...(listeners.get(name)||[]),f]),
   fetch:async(url)=>{stats.fetches.push(url);if(network==='down')throw new TypeError('no network');let data;
     if(url.includes('grant_type=password'))data={user:A,access_token:'new-access',refresh_token:'new-refresh',expires_in:3600};
     else if(url.includes('/auth/v1/settings'))data={disable_signup:true};
-    else if(url.includes('academy_media?'))data=[{bundle:freshMedia}];
+    else if(url.includes('academy_media?'))data=[{bundle:media}];
     else if(url.includes('academy_vault?'))data=[{bundle:'fresh-notes'}];
     else if(url.includes('academy-content.json'))data=payload();
     else return {ok:false,status:401};
@@ -74,4 +74,11 @@ test('legacy migration does not overwrite encrypted copy updated concurrently',a
  const t=boot({initial:{user:A,reauth:true},online:false,cacheLoad:n=>n===1?raw:newer,prepare:async m=>({...m,simulations47:{valid:true}})});
  t.get('#gate-offline-password').value='old password';await t.get('#gate-unlock').onsubmit(submit());
  assert.equal(t.stats.opened.length,1);assert.equal(t.stats.saves.length,0);assert.equal(t.stats.marks.length,0);assert.equal(t.stats.loads,2);
+});
+
+test('incomplete 5.0 private modules never replace 4.9.1 encrypted material',async()=>{
+ const t=boot({media:{...freshMedia,portfolio50:undefined}});await t.get('#gate-unlock').onsubmit(submit());assert.equal(t.stats.opened.length,1);assert.equal(t.stats.opened[0].payload.media.label,'old');assert.equal(t.stats.saves.length,0);assert.equal(t.stats.clear,0);
+});
+test('new private validators are required before encrypting fresh material',async()=>{
+ const t=boot({initial:null});delete t.context.KVInterview50;t.get('#gate-email').value=A.email;t.get('#gate-password').value='fixture password';await t.get('#gate-form').onsubmit(submit());assert.equal(t.stats.saves.length,0);assert.equal(t.stats.clear,0);
 });

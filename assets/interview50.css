@@ -1,0 +1,22 @@
+/* Interview practice, scoped and usable with touch/keyboard at narrow widths. */
+.interview50{display:grid;gap:14px;max-width:1100px;margin:auto}
+.interview50-panel{min-width:0;padding:clamp(14px,2.1vw,24px)}
+.interview50-panel h2,.interview50-panel h3{line-height:1.35;overflow-wrap:anywhere}
+.interview50-panel p,.interview50-panel small,.interview50-panel label,.interview50-panel span{line-height:1.55;overflow-wrap:anywhere}
+.interview50-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.interview50-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+.interview50-actions a,.interview50-actions button,.interview50-question-link{min-height:44px;white-space:normal;overflow-wrap:anywhere;line-height:1.4;max-width:100%}
+.interview50-panel progress{display:block;width:100%;height:10px;margin:12px 0}
+.interview50-note,.interview50-scenario,.interview50-hint,.interview50-owned-answer,.interview50-model,.interview50-review{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid currentColor;border-radius:10px;margin:12px 0}
+.interview50 textarea{display:block;width:100%;max-width:100%;min-height:145px;margin:9px 0;padding:12px;box-sizing:border-box;font:inherit;line-height:1.45;color:inherit;background:transparent;border:1px solid currentColor;border-radius:10px;resize:vertical}
+.interview50 textarea:focus-visible,.interview50 button:focus-visible,.interview50 a:focus-visible,.interview50 input:focus-visible{outline:3px solid #78b9ff;outline-offset:3px}
+.interview50-criteria{margin:16px 0;padding:14px;border:1px solid currentColor;border-radius:10px}
+.interview50-check{display:flex;gap:12px;align-items:flex-start;min-height:44px;padding:8px 0;cursor:pointer}
+.interview50-check input{flex:0 0 22px;width:22px;height:22px;accent-color:#349dc0;margin-top:3px}
+.interview50-check span{flex:1;min-width:0}
+.interview50-record{display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:12px 0;border-bottom:1px solid color-mix(in srgb,currentColor 22%,transparent)}
+.interview50-record:last-child{border-bottom:0}.interview50-question-link{text-align:left;justify-content:flex-start;display:flex;align-items:center}
+.interview50-score{font-variant-numeric:tabular-nums;font-weight:600}.interview50-status{min-height:1.4em}
+.interview50-warn{font-weight:600;border-left:3px solid #f3a043;padding-left:9px}
+@media(max-width:600px){.interview50-panel{padding:12px}.interview50-actions{gap:7px}.interview50-actions a,.interview50-actions button{flex:1 1 100%;text-align:center}.interview50-record{gap:5px}}
+@media(prefers-reduced-motion:reduce){.interview50 *{scroll-behavior:auto!important;transition:none!important}}

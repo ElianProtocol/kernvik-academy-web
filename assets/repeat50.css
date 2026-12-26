@@ -1,0 +1,16 @@
+/* Scoped to repeat50; uses existing light/dark theme variables. */
+.repeat50{display:grid;gap:14px;max-width:1000px;margin:0 auto;width:100%;min-width:0}
+.repeat50 h1,.repeat50 h2,.repeat50 h3,.repeat50 p{margin:0;overflow-wrap:anywhere}
+.repeat50 h1{font-size:clamp(1.5rem,4vw,2.1rem)}
+.repeat50-eyebrow{font-size:.77rem;letter-spacing:.07em;color:var(--muted,#94a3b8);font-weight:700}
+.repeat50 .card{padding:clamp(12px,3vw,20px);min-width:0;display:grid;gap:12px;align-content:start}
+.repeat50-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.repeat50-metrics .card{gap:4px;padding:12px}.repeat50-metrics strong{font-size:clamp(1.2rem,4vw,2rem);font-variant-numeric:tabular-nums}.repeat50-metrics small{font-size:.85rem;color:var(--muted,#94a3b8)}
+.repeat50-actions{display:flex;flex-wrap:wrap;gap:9px;align-items:center}.repeat50-actions>button,.repeat50-actions>a{min-height:44px;max-width:100%;white-space:normal;text-align:center}
+.repeat50-plan{display:grid;gap:0;margin:0;padding:0;list-style-position:inside}.repeat50-plan li{border-top:1px solid var(--border,#53607455);padding:10px 0;overflow-wrap:anywhere}.repeat50-plan li strong{font-size:.95rem}.repeat50-plan li small{display:block;color:var(--muted,#94a3b8);padding-top:4px}
+.repeat50-card>small{font-size:.9rem;color:var(--muted,#94a3b8)}.repeat50-card h2{line-height:1.45;font-size:clamp(1.15rem,3vw,1.5rem)}
+.repeat50-card textarea{min-width:0;width:100%;box-sizing:border-box;min-height:100px;font:inherit;color:inherit;background:var(--card,#64748b0b);border:1px solid var(--border,#64748b80);padding:12px;border-radius:10px;resize:vertical}
+.repeat50-model,.repeat50-notice{display:grid;gap:9px;padding:13px;border-radius:10px;background:var(--accent-soft,#64748b15);border:1px solid var(--border,#64748b70);overflow-wrap:anywhere}.repeat50-model .repeat50-actions{margin-top:5px}
+.repeat50 :focus-visible{outline:2px solid var(--accent,#60a5fa);outline-offset:3px}.repeat50 textarea:read-only{opacity:.9}.repeat50 a.btn{justify-self:start}
+@media (max-width:480px){.repeat50{gap:10px}.repeat50-metrics{gap:6px}.repeat50-metrics .card{padding:9px}.repeat50-metrics small{font-size:.72rem}.repeat50-actions{gap:6px}.repeat50-actions>button,.repeat50-actions>a{flex:1 1 auto}.repeat50-card textarea{font-size:16px}}
+@media (prefers-reduced-motion:reduce){.repeat50 *{scroll-behavior:auto!important;transition:none!important}}
