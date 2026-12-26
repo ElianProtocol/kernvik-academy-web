@@ -91,8 +91,12 @@ function render(A,S,save){
  const inTopic=Number.isInteger(t)&&t>=0&&t<75;
  const tabs=[['','Обзор'],['topics','Темы'],['plan','Календарь'],['tests','Экзамены'],['errors','Ошибки · '+bad.length]];
  if(rich)tabs.splice(2,0,['labs','Тренажёры']);
- const head='<div class="eyebrow">09.04.02 · Подготовка к поступлению</div><h1>'+base+'</h1>'+
- '<nav>'+tabs.map(([p,s])=>link(p,s,(page||'')===p?'primary':'')).join('')+'</nav>';
+ const intakeURL='https://donstu.ru/abitur/priemnaya-kampaniya-na-2027-2028-uchebnyy-god/magistr/';
+ const programURL='https://donstu.ru/abiturient/master/entrance-programs/';
+ const officialLink=(url,label)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>';
+ const status='<aside class="card dstu-intake-status" role="note"><strong>Предварительная подготовка · проверено 27.12.2026</strong><p>Официальная программа и перечень вступительных испытаний на 2027–28 ещё не опубликованы на странице ДГТУ. Формат, сроки, проходные баллы и полный список тем не подтверждены. Курс — авторская тренировка, а не утверждённые задания вуза. '+officialLink(intakeURL,'Приёмная кампания 2027–28')+'</p></aside>';
+ const head='<div class="eyebrow">ИТ-магистратура · предварительная подготовка</div><h1>'+base+'</h1>'+
+ '<nav>'+tabs.map(([p,s])=>link(p,s,(page||'')===p?'primary':'')).join('')+'</nav>'+status;
  const count=L.filter((_,i)=>done(i)).length;
  const exams=d.history.filter(h=>h.kind==='exam');
  const streak=d.series??Math.min(5,exams.findIndex(h=>h.score<90)<0?exams.length:exams.findIndex(h=>h.score<90));
@@ -360,7 +364,7 @@ const stats=names.map((name,m)=>{
  row((!diag&&!d.run?btn('diag','Начать диагностику','primary'):'')+link(next<0?'tests':'lesson/'+next,next<0?'К пробникам':'К теме '+(next+1),diag?'primary':'')+link('plan','План занятий')))+
  '<div class="dgrid">'+card('<div class="eyebrow">Курс</div><h2>'+count+' / 75 тем</h2>'+bar(count,75)+'<p>'+(book?'Теория с нуля · 75 уроков</p><p>':'')+'Знаю карточек · '+Object.values(d.known).filter(Boolean).length+' / 750</p><p>Банк · 750 карточек, 250 расчётных задач'+(rich?' и 375 вопросов по ситуациям. Практика · '+Object.keys(d.solved||{}).length+' / 375':'')+'</p>')+card(series)+'</div>'+
  card('<h2>Пять модулей</h2>'+stats.map(({name,m,n,len})=>'<a class="dtopic" href="#dstu/topics/'+m+'"><strong>'+fmt(m+1)+' · '+name+'</strong><small>'+n+' / '+len+'</small>'+bar(n,len)+'</a>').join(''))+
- card('<h3>Об экзамене</h3><p>Авторская подготовка по опубликованной программе ДГТУ. Вопросы, таймер и критерий готовности тренировочные. Условия приёма 2027 года нужно сверить отдельно.</p><p>Для первого запуска без сети обнови офлайн-копию в меню облака и проверь её с паролем.</p>'+row(link('ready','Проверить копию')+'<a href="https://donstu.ru/abiturient/master/entrance-programs/" target="_blank" rel="noopener noreferrer">Программы ДГТУ ↗</a>')));
+ card('<h3>Что подтверждено и чего пока не хватает</h3><p>Этот курс из 75 тем составлен как предварительная IT-подготовка. Не считай его полной программой 09.04.01 или 09.04.02 на 2027 год. Документ ДГТУ прошлых лет служит только ориентиром; счёт тренировок не является проходным баллом конкурса.</p><h4>Дополнительные темы по опубликованному ранее ориентиру 09.04.01</h4><ul><li>Операционные системы: планирование, память, синхронизация, взаимные блокировки, файловые системы.</li><li>Информатика: энтропия, сигналы, модуляция и представление чисел.</li><li>Архитектура: регистры, стек, команды и системные шины.</li><li>ООП C/C++: классы, конструкторы, деструкторы и копирование.</li><li>Базы данных и сети: функциональные зависимости, нормальные формы, физическая среда, коммутация и маршрутизация.</li></ul><p>Порядок приёма и перечень дисциплин сверяй после публикации текущих документов. Скачивать заново видео или удалять прежний прогресс не требуется.</p>'+row(link('ready','Проверить копию')+officialLink(programURL,'Программы ДГТУ прошлых лет')+officialLink(intakeURL,'ДГТУ 2027–28'))));
  on('diag',()=>start('diag',sample()));
 }
 window.KVDstu={render,init,stop,valid,expanded,readable};

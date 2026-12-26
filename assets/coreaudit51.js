@@ -13,7 +13,8 @@ function allowed(k,p){
  if(k.startsWith('lab'))return p.length===1&&['environment','deliverable','solution'].includes(p[0])||p.length===2&&['steps','checks'].includes(p[0])&&ix(p[1])||p.length===1&&['steps','checks'].includes(p[0]);
  return p.length===1&&['goal','example','task'].includes(p[0])||
   p.length===3&&p[0]==='sections'&&ix(p[1])&&['title','text'].includes(p[2])||
-  p.length===2&&p[0]==='summarySections'&&ix(p[1])||
+  p.length===3&&p[0]==='summarySections'&&ix(p[1])&&['title','text'].includes(p[2])||
+  p.length===3&&p[0]==='sources'&&ix(p[1])&&['label','url'].includes(p[2])||
   p.length===3&&p[0]==='quiz'&&ix(p[1])&&['q','why'].includes(p[2])||
   p.length===4&&p[0]==='quiz'&&ix(p[1])&&p[2]==='options'&&ix(p[3])||
   p.length===4&&p[0]==='visual'&&p[1]==='nodes'&&ix(p[2])&&['title','sub'].includes(p[3])||
@@ -25,6 +26,7 @@ function valid(pack){
  const seen=new Set(),paths=[];
  for(const r of pack.entries){
   if(!plain(r)||!allowed(r.id,r.path)||!leaf(r.expected)||!leaf(r.value)||!sameShape(r.expected,r.value)||equal(r.expected,r.value)||typeof r.source!=='string'||r.source.length>500||!/^https:\/\/[^\s]+$/.test(r.source))return false;
+  if(r.path[0]==='sources'&&r.path.at(-1)==='url'&&!(typeof r.value==='string'&&/^https:\/\/[^\s]+$/.test(r.value)))return false;
   const key=r.id+':'+JSON.stringify(r.path);if(seen.has(key))return false;seen.add(key);
   // Overlapping parent and child patches are not permitted.
   if(paths.some(p=>p.id===r.id&&(p.path.length<r.path.length&&p.path.every((v,i)=>v===r.path[i])||r.path.length<p.path.length&&r.path.every((v,i)=>v===p.path[i]))))return false;

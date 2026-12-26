@@ -60,7 +60,7 @@ function work(root,id,v,save,S){
  let start=0,rank=0;
  const parts=stages.map(([title,n],j)=>{const a=list.slice(start,start+n);start+=n;if(j===rank&&a.every(x=>x.ok))rank++;return a});
  el(b,'h3',stages[rank]?.[0]||'Кампания завершена');el(b,'p',done+' / 160 · '+Math.max(0,done*100-loss*10)+' баллов · репутация '+Math.max(0,Math.min(100,50+done-loss*2))+'/100');
- el(b,'p','Засчитываются работы из прежних разделов. За задание +100 баллов, ошибка стоит 10. Для повышения закрой весь этап.');
+ el(b,'p','Кампания объединяет 160 работ из существующих разделов, а не 160 новых навыков. За задание +100 баллов, ошибка стоит 10. Для повышения закрой весь этап.');
  parts.forEach((part,j)=>{const d=el(b,'details');d.open=j===rank;const n=part.filter(x=>x.ok).length;el(d,'summary',stages[j][0]+' · '+n+'/'+part.length);
  if(campaignBriefs[j])el(d,'blockquote','Руководитель · '+campaignBriefs[j]+(n<3?' Испытание — первые три работы.':' Испытание пройдено.'));
  const mail=el(d,'details');el(mail,'summary','Почта и планёрка');el(mail,'p','Входящие · '+(part.find(x=>!x.ok)?.title||'Все заявки закрыты')+'. Коллега спрашивает, что уже известно и когда ждать ответ.');
@@ -81,7 +81,7 @@ function makeLab(i){
 function network(root,id,v,save){
  const i=+id.split('-')[1];
  if(id==='net'||!labNames[i%10]||i>=50){
- const b=box(root,'Сетевой полигон · 50 лабораторных');el(b,'p','Десять типов неисправностей в пяти адресных планах. Перетаскивай узлы, меняй настройки и проверяй доступность.');link(b,'Свободный конструктор','career/net-free');
+ const b=box(root,'Сетевой полигон · 50 учебных вариантов');el(b,'p','Десять типов неисправностей в пяти адресных планах. Перетаскивай узлы, меняй настройки и проверяй доступность.');link(b,'Свободный конструктор','career/net-free');
  for(let s=0;s<5;s++){const d=el(b,'details');d.open=!s;el(d,'summary','Филиал '+(s+1)+' · 10.'+(40+s)+'.0.0/16');const g=grid(d);labNames.forEach((t,j)=>{const n=s*10+j;tile(g,t,v.lab?.[n]?'✓ Пройдено':'Сценарий '+(n+1),'campus/lab-'+n)})}return}
  const k=i%10,z=40+Math.floor(i/10),key='net'+i,b=box(root,'№ '+(i+1)+' · '+labNames[k]),prefix='10.'+z+'.',a=prefix+'10.',c=prefix+'20.';
  let n=read(key,makeLab(i)),chosen=0;
@@ -112,7 +112,7 @@ function network(root,id,v,save){
  }
  btn(actions,'Проверить сеть',()=>{
   const results=['PC1','PC2'].map(x=>E.ping(n,x,'SRV1')),ok=results.every(x=>x.ok)&&n.dns===a+'20'&&n.web&&n.nat&&n.dhcp&&n.nodes.slice(0,3).every((x,j)=>x.addr===[a+'11/24',c+'12/24',a+'20/24'][j]);
-  out.textContent=results.map((x,j)=>'PC'+(j+1)+' · '+x.why).join(' ')+(ok?' ✓ Зачёт. ARP → шлюз → DNS → TCP SYN → SYN-ACK → ACK.':' Проверь адресный план, DNS, DHCP, NAT и веб-службу.');
+  out.textContent=results.map((x,j)=>'PC'+(j+1)+' · '+x.why).join(' ')+(ok?' ✓ Зачёт модели: ICMP-достижимость подтверждена; параметры DNS, DHCP, NAT и веб-службы совпадают с эталоном. Это не захват пакетов и не проверка реальных протоколов.':' Проверь адресный план, достижимость и учебные параметры DNS, DHCP, NAT и веб-службы.');
   map.classList.toggle('flow44',ok);if(ok){v.lab??={};v.lab[i]=true;save()}
  },true);
  btn(actions,'Сначала',()=>{if(confirm('Вернуть исходную схему этой задачи? Зачёт останется.')){n=makeLab(i);commit()}});link(actions,'Все задачи','campus/net');draw()
