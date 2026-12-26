@@ -128,5 +128,5 @@ function render(A,S,save,id=''){
  const example=el(rep,'div',null,'cdc-example');function paintExample(){example.replaceChildren();reviewButton=null;if(m().submitted!==true||!readyForReport()){el(example,'p','Эталон откроется после проверки доказательств, ответов и сдачи отчёта.','muted');update();return}el(example,'h3','Эталон для сравнения');el(example,'p',c.report);el(example,'p','Самопроверка: факты подкреплены E-ID; вывод не выходит за пределы доказанного; указаны масштаб/неизвестное и конкретное согласованное действие. Академия проверяет заполнение, но не оценивает автоматически качество свободного текста.','cdc-note');reviewButton=btn(example,m().reviewed?'Самопроверка подтверждена':'Подтверждаю самопроверку отчёта',()=>{commit(v=>v.reviewed=true);paintExample()},true);update()}
  paintExample();let foot=actions(rep),idx=data.cases.indexOf(c);if(idx<49)link(foot,'Следующий кейс →','cdc/'+data.cases[idx+1].id,true);link(foot,'Журнал отчётов','cdc/reports');
 }
-return {valid,init,render,stats,completed};
+return {valid,init,render,stats,completed,portfolio:S=>(data?.cases||[]).filter(c=>completed(c,mark(S,c.id))).map(c=>['SOC',c.title,'cdc/'+c.id,reportText(c,mark(S,c.id))])};
 })();

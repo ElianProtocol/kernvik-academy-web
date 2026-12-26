@@ -83,5 +83,5 @@ function render(A,S,save,id=''){
  let rollback=el(end,'details');el(rollback,'summary','Безопасный откат / завершение');el(rollback,'p',lab.rollback);
  let a=actions(end),idx=data.labs.indexOf(lab);link(a,'Все лабораторные','homelab');if(idx<29)link(a,'Следующая лабораторная','homelab/'+data.labs[idx+1].id,true);link(a,'Журнал','homelab/journal');
 }
-return {valid,init,render,stats};
+return {valid,init,render,stats,portfolio:S=>(data?.labs||[]).filter(l=>finished(mark(S,l.id))).map(l=>['Homelab',l.title,'homelab/'+l.id,mark(S,l.id).evidence||l.artifact])};
 })();

@@ -171,5 +171,5 @@ function render(A,S,save,id,{C,lessonDone}={}){
  }
  el(section(root),'p','Раздел не найден.');link(root,'Career Mode','career')
 }
-window.KVCareer={valid,init,render,stats:careerStats};
+window.KVCareer={valid,init,render,stats:careerStats,bank:k=>data?.banks[k]||[]};
 })();

@@ -75,12 +75,12 @@ function home(ctx){
  const title=track==='lesson'&&C.lessons.find(l=>String(l.id)===unit)?.title;
  const number=unit.match(/^(lesson-|lab-|case-|day|)(\d+)$/);
  const detail=number&&({lesson:'Урок',lab:'Лабораторная','lesson-':'Урок','lab-':'Лабораторная','case-':'Расследование',day:'День'})[number[1]||track];
- el(left,'small','KERNVIK ACADEMY  /  3.5.1','kv35-kicker');
+ el(left,'small','KERNVIK ACADEMY  /  3.6','kv35-kicker');
  el(left,'h1',title||course);
  el(left,'p',title?course:detail?detail+' '+number[2]:resume?'Последний открытый раздел':'Выбери тему для занятий');
  const actions=el(left,'div',null,'kv35-actions');
  link(actions,resume?'Продолжить →':'К обучению →',path,true);
- link(actions,'План на сегодня','career/plan');
+ link(actions,'Мой маршрут','hub');
  const badge=link(left,'','ready');badge.className='kv35-network';badge.setAttribute('aria-live','polite');connection(badge);
  constellation(hero);
  const grid=el(panel,'div',null,'kv35-metrics');
@@ -93,7 +93,7 @@ function home(ctx){
  for(const [title,sub,path] of [['Готовность к работе','SOC и системное администрирование','career/ready'],['Повторение','Ошибки и интервальные карточки','memory'],['Моя база знаний','Закладки и конспекты','knowledge']]){
   const a=el(row,'a',null,'kv35-shortcut');a.href='#'+path;el(a,'strong',title);el(a,'small',sub);
  }
- header.replaceWith(panel);
+ header.replaceWith(panel);KV36.home(root,S,panel,row);
  const tracks=root.querySelector('.academy-tracks');
  if(tracks){el(panel,'h2','Направления','kv35-section');tracks.after(row)}
 }
@@ -111,7 +111,7 @@ async function diagnostics(host){
 }
 function storage(ctx){
  const {A,exportProgress}=ctx;if(A.querySelector('.kv35-storage'))return;
- const panel=el(A,'section',null,'card kv35-storage');el(panel,'h2','Диагностика устройства');
+ const panel=el(A,'section',null,'card kv35-storage');link(panel,'Центр резервных копий','hub/backup');el(panel,'h2','Диагностика устройства');
  el(panel,'p','Проверка не удаляет прогресс, кэш или файлы Termux. Отметки видео не являются подтверждением наличия файлов.','muted');
  const out=el(panel,'div');out.dataset.kv35Status='';out.setAttribute('role','status');
  const actions=el(panel,'div',null,'kv35-actions');button(actions,'Обновить состояние',()=>diagnostics(panel));
@@ -121,7 +121,7 @@ function storage(ctx){
  diagnostics(panel).catch(()=>{out.textContent='Не удалось проверить хранилище.'});
 }
 function afterRender(ctx,route){
- try{toolbar();recordRoute(location.hash.slice(1));if(route==='home')home(ctx);if(route==='ready')storage(ctx)}catch(e){console.warn('Academy 3.5 UI:',e)}
+ try{KV36.theme(ctx.S);toolbar();recordRoute(location.hash.slice(1));if(route==='home')home(ctx);if(route==='ready')storage(ctx)}catch(e){console.warn('Academy 3.5 UI:',e)}
 }
 window.KVUX35={afterRender,allowedRoute};
 })();
