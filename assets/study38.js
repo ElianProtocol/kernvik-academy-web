@@ -190,7 +190,7 @@ const tracks=['Help Desk','Junior SysAdmin','SOC L1','Сети','Linux','Windows
 function render(ctx,id=''){
  const {A,S}=ctx;A.replaceChildren();const root=div(A,'dash20 hub36 pro37 learn38'),head=div(root,'card pad37'),v=state(S),write=()=>save38(ctx,v);
  const idx=+id.split('-')[1],go=t=>location.hash='study'+(t?'/'+t:''),refresh=()=>render(ctx,id);
- el(head,'div','KERNVIK   /   4.4','eyebrow');el(head,'h1','Учебный центр');const nav=row(head);
+ el(head,'div','KERNVIK   /   4.5','eyebrow');el(head,'h1','Учебный центр');const nav=row(head);
  for(const [k,t] of pages)link(nav,t,'study'+(k?'/'+k:''),id===k);
  const done=i=>!!v.done?.[i],solved=i=>v.cases?.[i]?.pass,nDone=syllabus.filter((_,i)=>done(i)).length;
  function set(k,x){v[k]=x;write()}
@@ -265,7 +265,7 @@ function render(ctx,id=''){
   }
   function certificate(p,k,result){btn(p,'Сертификат · печать / PDF',()=>{
    const person=prompt('Имя в учебном сертификате',S.profile?.name||'');if(!person?.trim())return;
-   const page=div(document.body,'cert38');el(page,'h3','KERNVIK ACADEMY   /   4.4');el(page,'h1','Учебный сертификат');el(page,'h2',person);el(page,'p','Завершён внутренний экзамен «'+tracks[k]+'»');el(page,'h2',result.score+' / '+result.total);el(page,'p',date(result.when)+' · Самостоятельное обучение');window.addEventListener('afterprint',()=>page.remove(),{once:true});try{window.print()}finally{setTimeout(()=>page.remove(),60000)}
+   const page=div(document.body,'cert38');el(page,'h3','KERNVIK ACADEMY   /   4.5');el(page,'h1','Учебный сертификат');el(page,'h2',person);el(page,'p','Завершён внутренний экзамен «'+tracks[k]+'»');el(page,'h2',result.score+' / '+result.total);el(page,'p',date(result.when)+' · Самостоятельное обучение');window.addEventListener('afterprint',()=>page.remove(),{once:true});try{window.print()}finally{setTimeout(()=>page.remove(),60000)}
   })}
   if(entry)quiz(0);else{el(run,'p','Проходной балл — 80%. По 10 вопросов, в итоговом экзамене — 21. Для PDF выбери «Сохранить как PDF» в диалоге печати.');
    tracks.forEach((t,k)=>{const a=div(menu,'card pad37'),r=v.exams?.[k];el(a,'h3',t);el(a,'p',r?r.score+' / '+r.total:'Без попыток');btn(a,'Начать',()=>quiz(k),true);if(v.passed?.[k])certificate(a,k,v.passed[k])})}

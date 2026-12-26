@@ -80,7 +80,7 @@ function full(p){
 function render({A,C,S,save,lessonDone},id=''){
  clearInterval(timer);A.replaceChildren();const root=div(A,'dash20 hub36 pro37'),head=div(root,'pad37 card');
  const v=S.meta?.shift37||{},list=jobs(),mode=v.level||0;
- el(head,'div','KERNVIK   /   4.4    ·    IT OPERATIONS','eyebrow');el(head,'h1','Стажировка');
+ el(head,'div','KERNVIK   /   4.5    ·    IT OPERATIONS','eyebrow');el(head,'h1','Стажировка');
  const nav=row(head);for(const [k,t] of tabs)link(nav,t,'shift'+(k?'/'+k:''),id===k);
  const warn=el(head,'p','','warn36');warn.setAttribute('role','status');
  function write(){S.meta??={};S.meta.shift37=v;save();if(window.KVProgress?.writable?.()===false)warn.textContent='Не удалось сохранить. Проверь место на устройстве.'}

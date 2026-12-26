@@ -86,3 +86,16 @@ body:has(.pro39) .kv-status[data-mode=offline][hidden]{display:none}
 @keyframes travel44{to{stroke-dashoffset:-32}}
 .tutor44 .actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.pair44>*{min-width:0;overflow:auto;max-height:68vh}.campus44 .header39{background:linear-gradient(125deg,var(--panel),color-mix(in srgb,var(--accent) 15%,var(--panel)))}
 @media(max-width:600px){.campus44 .actions .btn,.campus44 button{font-size:13px}.campus44 .panel39{padding:12px}.map44 button{min-width:48px}}
+.guide45{margin:16px 0;overflow-wrap:anywhere;min-width:0;font-size:1rem;text-align:left;line-height:1.65}
+.guide45 h3{margin:14px 0 7px;line-height:1.35}
+.guide45 p{white-space:pre-line;margin:8px 0 16px}
+.guide45 .example45{border-inline-start:3px solid #21bfa5;background:#28bcad0e;padding:12px 16px}
+.guide45 .tabs45{display:flex;flex-wrap:wrap;gap:7px}
+.guide45 .tabs45 button{font:inherit;font-size:.88rem;min-height:44px;padding:8px 12px;border-radius:12px;max-width:100%;white-space:normal}
+.guide45 button[aria-expanded=true]{background:#5ce2c4;color:#082330}
+.guide45 table{table-layout:fixed;width:100%;border-collapse:collapse}
+.guide45 td,.guide45 th{white-space:pre-line;overflow-wrap:anywhere;border-bottom:1px solid #82979954;text-align:left;vertical-align:top;padding:10px 6px}
+.guide45 th{width:37%}
+.guide45 .body45 details{padding:10px 0;border-bottom:1px solid #82979954}
+.guide45 summary{cursor:pointer;min-height:36px;font-weight:600}
+.guide45 details>strong{display:block;padding:8px 0}

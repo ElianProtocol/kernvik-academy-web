@@ -75,7 +75,7 @@ function home(ctx){
  const title=track==='lesson'&&C.lessons.find(l=>String(l.id)===unit)?.title;
  const number=unit.match(/^(lesson-|lab-|case-|day|)(\d+)$/);
  const detail=number&&({lesson:'Урок',lab:'Лабораторная','lesson-':'Урок','lab-':'Лабораторная','case-':'Расследование',day:'День'})[number[1]||track];
- el(left,'small','KERNVIK ACADEMY  /  4.4','kv35-kicker');
+ el(left,'small','KERNVIK ACADEMY  /  4.5','kv35-kicker');
  el(left,'h1',title||course);
  el(left,'p',title?course:detail?detail+' '+number[2]:resume?'Последний открытый раздел':'Выбери тему для занятий');
  const actions=el(left,'div',null,'kv35-actions');

@@ -195,7 +195,7 @@ function unit(i){
  if(i<30){const l=media.beginner?.lessons?.[i];return l&&[l.title,l.rule.join('\n\n'),...l.phrases[1]]}
  if(i>=270){const pair=media.englishLab?.topics?.[(i-270)%20],chunk=pair?.[1]?.[Math.floor((i-270)/20)];return chunk&&[pair[0]+' · '+chunk[0][0][0],chunk[0].map(x=>x.join(' — ')).join('\n'),chunk[1],chunk[2]]}
  const [t,r,p]=patterns[Math.floor((i-30)/10)],x=verbs[i%10];
- return [t+' · '+x[0],r+'\n\n'+x[0]+' → '+x[1]+' → '+x[2]+' · '+x[5]+'.\nФорма процесса — '+x[3]+'.',p.replace(/\$(\d)/g,(_,n)=>x[n]),'Задача — '+x[5]+'. Переведи фразу с учётом времени и действующего лица.']
+ return [t+' · '+x[0],r+'\n\n'+x[0]+' → '+x[1]+' → '+x[2]+' · '+x[5]+'.\nФорма процесса — '+x[3]+'.',p.replace(/\$(\d)/g,(_,n)=>i%10===6&&n==='3'?'looking for':x[n]),media?.theory45?.translations?.[Math.floor((i-30)/10)]?.[i%10]||x[5]]
 }
 function english(root,id,v,save){
  if(id==='en'){
@@ -224,7 +224,7 @@ function tutor(ctx,route){
  const show=(t,v)=>btn(r,t,()=>{x.textContent=v});
  show('Объясни проще',ib?l.goal+'\n'+l.example:l.terms.map(x=>x.join(' — ')).join('\n'));
  show('По шагам',examples.map((s,i)=>(i+1)+'. '+s).join('\n\n'));
- show('Типичная ошибка',ib?l.quiz?.[0]?.explain||l.example:l.error.join('\n'));
+ show(ib?'Разбор вопроса':'Типичная ошибка',ib?[l.quiz?.[0]?.q,l.quiz?.[0]?.options?.[l.quiz?.[0]?.correct],l.quiz?.[0]?.why].filter(Boolean).join(' · ')||l.example:l.error.join('\n'));
  show('Практика',ib?l.task:l.independent.join('\n'));
  const tip=[
  [/DNS|доменн.*им/i,'Адресная книга связывает имя контакта с номером. DNS помогает найти адрес по имени.','Сервис доступен по адресу, но имя не работает. Проверь ответ DNS и сравни его с ожидаемым адресом.'],
@@ -241,7 +241,7 @@ function tutor(ctx,route){
 }
 function render(ctx,id=''){
  const {A,S,save}=ctx;A.replaceChildren();const root=div(A,'pro39 campus44'),head=div(root,'header39'),v=S.meta?.campus44||{},store=()=>{S.meta??={};S.meta.campus44=v;save()};
- el(head,'small','KERNVIK   /   4.4','tag39');el(head,'h1','Академия');const nav=row(head);
+ el(head,'small','KERNVIK   /   4.5','tag39');el(head,'h1','Академия');const nav=row(head);
  for(const [k,t] of tabs)link(nav,t,'campus'+(k?'/'+k:''),id.split('-')[0]===k);
  if(id==='os')return desktop(root);
  if(id==='net'||id.startsWith('lab-'))return network(root,id,v,store);
@@ -255,8 +255,8 @@ function render(ctx,id=''){
  const cols=grid(root);for(const [title,...list] of areas){const b=box(cols,title);for(let i=0;i<list.length;i+=2)link(row(b),list[i+1],list[i])}
 }
 function menu(){const links=document.querySelectorAll('.kv-mobile-nav a');read('menu',[0,1,2]).forEach((x,i)=>{const a=links[i+1];if(a&&navs[x]){a.href='#'+navs[x][0];a.querySelector('span').textContent=navs[x][1];a.classList.toggle('active',location.hash===a.hash)}})}
-function decorate(ctx,route){menu();if(route==='home'){const r=ctx.A.querySelector('.kv35-actions');if(r)link(r,'Академия 4.4','campus',true)}
- if(route==='english')ctx.A.prepend(link(ctx.A,'Английский · A0 → B1','campus/en',true));tutor(ctx,route)}
+function decorate(ctx,route){menu();if(route==='home'){const r=ctx.A.querySelector('.kv35-actions');if(r)link(r,'Академия 4.5','campus',true)}
+ if(route==='english')ctx.A.prepend(link(ctx.A,'Английский · A0 → B1','campus/en',true));tutor(ctx,route);KV45.show(ctx,media,unit)}
 function index(add){projects.forEach(([t,k,q],i)=>add('Дипломный проект',t,'campus/project-'+i,[k,q]));for(let i=0;i<320;i++){const u=unit(i);if(u)add('English',u[0],'campus/en-'+i,u.slice(1))}}
 return {render,index,decorate,init:m=>{media=m||{};owner=JSON.parse(localStorage.getItem('kv-cloud-session-v1'))?.user?.id}}
 })();

@@ -145,7 +145,7 @@ const routes=[['','Мой профиль'],['jobs','Моя первая рабо
 function render(ctx,id=''){
  const {A,C,S,save,achievementList,exportProgress}=ctx;
  A.replaceChildren();const root=div(A,'pro39'),head=div(root,'header39');
- e(head,'small','KERNVIK    /    4.4','tag39');e(head,'h1','Кабинет специалиста');const nav=row(head);
+ e(head,'small','KERNVIK    /    4.5','tag39');e(head,'h1','Кабинет специалиста');const nav=row(head);
  for(const [k,t] of routes){const a=link(nav,t,'pro'+(k?'/'+k:''),k===id);if(k===id)a.setAttribute('aria-current','page')}
  const m=S.meta||{},stats=measure(S),again=()=>render(ctx,id);
  if(id==='jobs'){
@@ -247,7 +247,7 @@ async function historyChart(p,current){
   for(const {date,stats} of items.slice(-7)){
    const a=div(out),n=stats.fix+stats.shift;e(a,'b',n);const bar=div(a);bar.style.height=(n/2+3)+'px';e(a,'small',date.slice(5).replace('-','.'))
   }
-  e(p,'small','Суммарно закрытые заявки и задачи диагностики по дням сохранения. История собирается на этом устройстве с версии 4.4.')
+  e(p,'small','Суммарно закрытые заявки и задачи диагностики по дням сохранения. История собирается на этом устройстве с версии 4.5.')
  }catch{out.textContent='История недоступна на этом устройстве.'}
 }
 function device(root,exportProgress){
