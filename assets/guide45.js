@@ -9,9 +9,17 @@ function valid(t){
  const ids=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(i=>Number.isInteger(i)&&i>=0&&i<130);
  return arr(t.subnet,3)&&t.tech?.length===20&&t.tech.every(a=>arr(a,4))&&Object.keys(t.gaps).length===30&&Object.values(t.gaps).every(a=>arr(a,4))&&t.translations.length===24&&t.translations.every(a=>arr(a,10))&&t.related.length===38&&t.related.every(a=>ids(a,3))&&Array.from({length:130},(_,i)=>ids(t.neighbours[i],4)).every(Boolean)
 }
+function extended(m,type,i){
+ const pack=type==='i'?m?.theory46:type==='s'?m?.sysadmin46:null;
+ if(pack?.revision!==1)return null;
+ const x=pack.lessons?.[type+i],word=v=>typeof v==='string'&&v.trim().length>0;
+ const pair=v=>Array.isArray(v)&&v.length===2&&v.every(word);
+ const list=(v)=>Array.isArray(v)&&v.length>=2&&v.length<=30&&v.every(pair);
+ return x&&word(x.foundation)&&list(x.flow)&&list(x.walkthrough)&&list(x.checkpoint)&&pair(x.misconception)?x:null
+}
 function make(m,C,type,i,unit){
  const t=m.theory45,Z=t.lessons,sa=m.sysadmin30.lessons;
- const parts=[],cards=[],checks=[],tasks=[],mistakes=[],cases=[],shelves=[],tables=[],seen=new Set();
+ const parts=[],cards=[],checks=[],tasks=[],mistakes=[],cases=[],shelves=[],tables=[],visuals=[],seen=new Set();
  const item=(a,q,r,why)=>{if(q&&r&&!a.some(x=>x[0]===q))a.push([q,r,why])};
  const add=(a,q,r,why)=>item(a,q,r,why);
  const explain=(key,title)=>{const [intro,ex,q,r]=Z[key];parts.push([title,intro]);cases.push([title,ex]);add(checks,q,r,ex);add(tasks,q,r)};
@@ -25,7 +33,7 @@ function make(m,C,type,i,unit){
   const l=sa[n],key='s'+n,[q,a,w]=l.practice;
   if(main)explain(key,'С чего начать');
   else {const [x,y,z,h]=Z[key];cases.push([l.title,x+' '+y]);add(checks,z,h,y)}
-  const g=t.gaps[n];if(g){if(main){parts.push(g.slice(0,2));tables.push(['Как это устроено',g[2].split(' → ').map((v,j)=>['Шаг '+(j+1),v])])}cases.push([g[0],g[3]])}
+  const g=t.gaps[n];if(g){if(main){parts.push(g.slice(0,2));const rows=g[2].split(' → ').map((v,j)=>['Шаг '+(j+1),v]);tables.push(['Как это устроено',rows]);visuals.push({title:'Как это устроено',rows,sequence:true})}cases.push([g[0],g[3]])}
   table(l.title,l.terms);
   mistakes.push(l.error);
   add(tasks,...l.independent);add(tasks,q,a[0],w);add(checks,q,a[0],w);add(checks,...l.independent,l.intro);
@@ -35,7 +43,7 @@ function make(m,C,type,i,unit){
   let ids;
   if(type==='i'){
    const l=C.lessons.find(x=>x.id===i);seen.add('i'+i);explain('i'+i,l.goal);ids=t.related[i-1];
-   const pairs=l.visual.nodes.map(n=>[n.title,n.sub||l.visual.title]);tables.push([l.visual.title,pairs]);
+   const pairs=l.visual.nodes.map(n=>[n.title,n.sub||l.visual.title]);tables.push([l.visual.title,pairs]);visuals.push({title:l.visual.title,rows:pairs,sequence:false});
    m.review[i-1].forEach(([a,b])=>point(a,b));cases.push(['Применение',l.example]);add(tasks,l.task,l.example,l.goal);
    for(const q of l.quiz)add(checks,q.q,q.options[q.correct],q.why);
    ids=[...new Set([...ids,...t.neighbours[ids[0]]])].slice(0,5)
@@ -92,34 +100,89 @@ function make(m,C,type,i,unit){
  }
  const subnet=type==='i'&&i===2||type==='s'&&[5,125].includes(i)||type==='d'&&[33,34,35,36].includes(i);
  if(subnet)parts.push(t.subnet.slice(0,2),['Откуда берутся границы',t.subnet[2]]);
- return {subnet,parts,cards:cards.slice(0,20),checks:checks.slice(0,20),tasks:tasks.slice(0,10),mistakes:mistakes.slice(0,5),cases:cases.slice(0,5),shelves,tables:tables.slice(0,5)}
+ return {subnet,parts,visuals,extra:extended(m,type,i),cards:cards.slice(0,20),checks:checks.slice(0,20),tasks:tasks.slice(0,10),mistakes:mistakes.slice(0,5),cases:cases.slice(0,5),shelves,tables:tables.slice(0,5)}
+}
+let guideId=0;
+// All study text is supplied by the already authenticated offline course.
+// Visual aids use semantic HTML rather than external files or extra network requests.
+function diagram(host,{title,rows,sequence}){
+ const fig=el(host,'figure',null,'diagram45');
+ el(fig,'figcaption',title);
+ const list=el(fig,sequence?'ol':'ul',null,'diagram45-list'+(sequence?' sequence45':''));list.setAttribute('role','list');
+ rows.forEach(([a,b])=>{const cell=el(list,'li');el(cell,'strong',a);if(b)el(cell,'p',b)});
+}
+function slideDeck(host,cases){
+ if(!cases.length)return;
+ const deck=el(host,'section',null,'slides45');
+ deck.setAttribute('aria-label','Разбор на слайдах');
+ const top=el(deck,'div',null,'slides45-top');el(top,'strong','Разбор на слайдах');
+ const count=el(top,'span');count.setAttribute('role','status');
+ const card=el(deck,'div',null,'slide45');const title=el(card,'h4');const description=el(card,'p');
+ const controls=el(deck,'div',null,'slides45-controls');
+ const prev=el(controls,'button','← Назад'),next=el(controls,'button','Далее →');
+ prev.type=next.type='button';
+ let i=0;
+ function render(){count.textContent='Слайд '+(i+1)+' из '+cases.length;title.textContent=cases[i][0];description.textContent=cases[i][1];prev.disabled=i===0;next.disabled=i===cases.length-1}
+ prev.onclick=()=>{if(i>0){i--;render();if(prev.disabled)next.focus()}};
+ next.onclick=()=>{if(i+1<cases.length){i++;render();if(next.disabled)prev.focus()}};
+ render()
 }
 function draw(host,data){
- const {parts,cards,checks,tasks,mistakes,cases,shelves,tables}=data;
- const root=el(host,'section',null,'guide45 panel39');
- el(root,'small','4.5   /   ПОШАГОВЫЙ РАЗБОР','tag39');
+ const {parts,cards,checks,tasks,mistakes,cases,shelves,tables,visuals=[],extra}=data;
+ const root=el(host,'section',null,'guide45 panel39'),id='guide45-'+(++guideId);
+ const label=el(root,'h2','Пошаговый разбор','guide45-heading');label.id=id;root.setAttribute('aria-labelledby',id);
+ if(extra){
+  const block=el(root,'section',null,'foundation45');
+  el(block,'h3','Основы темы с нуля');el(block,'p',extra.foundation);
+  diagram(block,{title:'Ключевые элементы',rows:extra.flow,sequence:false});
+  slideDeck(block,extra.walkthrough);
+  const review=detail(block,'Проверь, что понял');extra.checkpoint.forEach(([q,a])=>{const check=detail(review,q);el(check,'strong',a)});
+  el(block,'h4',extra.misconception[0]);el(block,'p',extra.misconception[1],'example45')
+ }
  for(const [t,x] of parts){el(root,'h3',t);el(root,'p',x)}
  if(data.subnet){
-  const lab=el(root,'aside',null,'example45'),label=el(lab,'label','Сравни подсети для 192.168.1.77 '),m=el(label,'select'),bits=el(lab,'p'),calc=el(lab,'p');
+  const lab=el(root,'aside',null,'example45'),label=el(lab,'label','Сравни подсети для 192.168.1.77 '),m=el(label,'select'),bits=el(lab,'p'),octet=el(lab,'div',null,'bits45'),calc=el(lab,'p');
+  calc.setAttribute('role','status');octet.setAttribute('aria-hidden','true');
   for(let n=24;n<=30;n++)m.add(new Option('/'+n,n));m.value='28';
   m.onchange=()=>{const k=32-Number(m.value),count=2**k,lo=Math.floor(77/count)*count;
    bits.textContent='11111111 · 11111111 · 11111111 · '+'1'.repeat(8-k)+'0'.repeat(k)+' → 255.255.255.'+(256-count);
+   octet.replaceChildren();
+   const group=el(octet,'div',null,'bits45-values');for(let j=0;j<8;j++){const bit=el(group,'span',j<8-k?'1':'0',j<8-k?'network45':'host45');bit.title=j<8-k?'Бит сети':'Бит узла'}
+   const legend=el(octet,'div',null,'bits45-legend');el(legend,'span','1 — сеть');el(legend,'span','0 — узлы');
    calc.textContent='Битов узла — '+k+'. Адресов в блоке — '+count+'. Сеть .'+lo+', широковещательный адрес .'+(lo+count-1)+'. Для устройств .'+(lo+1)+'–.'+(lo+count-2)+' ('+(count-2)+').'
   };m.onchange()
  }
- const [head,text]=cases[0];el(root,'strong',head);el(root,'p',text,'example45');
+ if(cases.length){const [head,text]=cases[0];el(root,'strong',head);el(root,'p',text,'example45')}
  const steps=el(root,'div',null,'tabs45');
- const body=el(root,'div',null,'body45');
+ steps.setAttribute('role','tablist');steps.setAttribute('aria-label','Разделы учебного разбора');
+ const body=el(root,'div',null,'body45');body.id=id+'-panel';body.setAttribute('role','tabpanel');body.tabIndex=0;
  const tabs=[];
- function tab(label,fn){
-  const b=el(steps,'button',label);b.type='button';tabs.push(b);b.onclick=()=>{
-   const active=b.getAttribute('aria-expanded')==='true';body.replaceChildren();
-   tabs.forEach(a=>a.setAttribute('aria-expanded','false'));if(active)return;
-   b.setAttribute('aria-expanded','true');fn(body)
+ function activate(index,focus=false){
+  const selected=tabs[index];
+  if(selected.button.getAttribute('aria-selected')!=='true'){
+   tabs.forEach(({button},j)=>{button.setAttribute('aria-selected',String(index===j));button.tabIndex=index===j?0:-1});
+   body.setAttribute('aria-labelledby',selected.button.id);
+   body.replaceChildren();selected.render(body)
+  }
+  if(focus)selected.button.focus()
+ }
+ function tab(label,render){
+  const b=el(steps,'button',label),index=tabs.length;b.type='button';b.id=id+'-tab'+index;
+  b.setAttribute('role','tab');b.setAttribute('aria-controls',body.id);b.setAttribute('aria-selected','false');b.tabIndex=-1;
+  tabs.push({button:b,render});b.onclick=()=>activate(index);
+  b.onkeydown=e=>{
+   let next=({ArrowRight:(index+1)%tabs.length,ArrowLeft:(index-1+tabs.length)%tabs.length,Home:0,End:tabs.length-1})[e.key];
+   if(next!==undefined){e.preventDefault();activate(next,true)}
   }
  }
- tab('Схемы и таблицы',p=>{for(const [title,rows] of tables){el(p,'h3',title);const a=el(p,'table');for(const [x,y] of rows){const tr=el(a,'tr');el(tr,'th',x).scope='row';el(tr,'td',y)}}});
- tab('Примеры · '+cases.length,p=>{cases.forEach(([x,y],j)=>{el(p,'h3',(j+1)+'. '+x);el(p,'p',y)})});
+ if(visuals.length||tables.length)tab('Схемы и таблицы',p=>{
+  visuals.forEach(v=>diagram(p,v));
+  for(const [title,rows] of tables){const a=el(p,'table');el(a,'caption',title);const g=el(a,'tbody');for(const [x,y] of rows){const tr=el(g,'tr');el(tr,'th',x).scope='row';el(tr,'td',y)}}
+ });
+ tab('Примеры · '+cases.length,p=>{
+  slideDeck(p,cases);
+  const all=detail(p,'Все примеры текстом');cases.forEach(([x,y],j)=>{el(all,'h4',(j+1)+'. '+x);el(all,'p',y)})
+ });
  if(shelves.length)tab('Смежные главы',p=>{
   el(p,'p','Материалы других тем доступны здесь же. Открой нужный раздел, если встретилось незнакомое понятие.');
   for(const [name,sections] of shelves){
@@ -135,10 +198,23 @@ function draw(host,data){
    list.forEach(([q,a,w],j)=>{const d=detail(p,(j+1)+'. '+q);el(d,'strong',a);if(w)el(d,'p',w)})
   })
  }
- quiz('Задачи',tasks);quiz('Карточки',cards);quiz('Самопроверка',checks)
+ quiz('Задачи',tasks);quiz('Карточки',cards);quiz('Самопроверка',checks);activate(0)
 }
+const englishWatches=new WeakSet();
 function show(ctx,m,unit){
- const path=location.hash.slice(1),a=ctx.A;if(a.querySelector('.guide45'))return;
+ let path=location.hash.slice(1);const a=ctx.A;
+ // The old A0 course changes its lesson in place without updating the URL.
+ // Observe only the lesson identifier, not study content or the whole document.
+ if(path==='english'||path.startsWith('english/')){
+  const root=a.querySelector('#en-body');if(!root)return;
+  if(!englishWatches.has(root)&&typeof MutationObserver==='function'){
+   englishWatches.add(root);const watch=new MutationObserver(()=>{if(!root.isConnected){watch.disconnect();return}if(/^#english(?:\/|$)/.test(location.hash))show(ctx,m,unit)});
+   watch.observe(root,{attributes:true,attributeFilter:['data-unit']})
+  }
+  if(!/^day\d+$/.test(root.dataset.unit||''))return;
+  path='english/'+root.dataset.unit
+ }
+ if(a.querySelector('.guide45'))return;
  const match=path.match(/^(lesson\/|sysadmin\/lesson-|study\/read-|dstu\/read\/|english\/day|campus\/en-)(\d+)(?:\/.*)?$/);
  if(!match&&path!=='campus'&&path!=='home')return;
  if(!valid(m?.theory45)){
@@ -155,5 +231,7 @@ function show(ctx,m,unit){
  if(kind==='dstu')container.before(wrap);else if(target)target.after(wrap);else container.prepend(wrap);
  draw(wrap,make(m,ctx.C,type,i,unit))
 }
-return {valid,show,make}
+function valid46(t){return t?.revision===1&&Object.keys(t.lessons||{}).length===38&&Array.from({length:38},(_,k)=>extended({theory46:t},'i',k+1)).every(Boolean)}
+function validSys46(t){const required=[1,2,3,20,21,22,23,26,27,32,33];return t?.revision===1&&required.every(i=>extended({sysadmin46:t},'s',i))&&Object.keys(t.lessons||{}).every(k=>/^s(?:0|[1-9]\d{0,2})$/.test(k)&&+k.slice(1)<130&&extended({sysadmin46:t},'s',+k.slice(1)))}
+return {valid,valid46,validSys46,show,make}
 })();

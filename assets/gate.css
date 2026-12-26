@@ -53,3 +53,9 @@ body.gate-page{margin:0;min-height:100vh;min-height:100dvh;background:radial-gra
 @media(max-width:850px){.gate{grid-template-columns:minmax(0,1fr);max-width:500px;gap:26px;align-content:center;padding:26px 22px 38px}.gate-card{max-width:none;justify-self:stretch;padding:26px}.gate-hero{margin:24px 0 0}.gate h1{font-size:clamp(34px,7vw,46px);margin-bottom:8px}.gate-hero p{font-size:15px}.gate-features{display:none}.brand{font-size:16px}.brand img{width:42px;height:42px}.gate-card-heading{margin-bottom:20px}.gate-lock{display:none}}
 @media(max-width:370px){.gate{padding:19px 14px 28px}.gate-card{padding:20px}.gate h1{font-size:31px}.gate-card h2{font-size:23px}}
 @media(prefers-reduced-motion:reduce){.gate-grid::after{animation:none}.gate-card input,.gate-card button{transition:none}}
+/* Avoid iOS input zoom and make the password control easy to reach on touch screens. */
+.gate-card input:not([type=checkbox]){font-size:16px}
+.gate-card .gate-password-wrap input{min-height:56px;padding-right:98px!important}
+.gate-card .gate-password-toggle{top:6px;right:6px;min-height:44px;min-width:76px;font-size:13px}
+.gate-card :is(input,button):focus-visible{outline:2px solid #a7f9e3;outline-offset:2px}
+.gate-check input{flex:none}

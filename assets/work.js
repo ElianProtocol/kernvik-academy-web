@@ -38,8 +38,16 @@ async function video(progress){
  if(!(await stream.arrayBuffer()).byteLength)throw Error();
  return tickets.length;
 }
+function readinessLabel({shellOk,progressOk,copyOpened,copyFound,coursesComplete,videoOk,updateAvailable}){
+ if(!shellOk||!progressOk)return 'Готовность пока не подтверждена';
+ if(!copyOpened)return copyFound?'Копия найдена · проверь пароль':'Готовность пока не подтверждена';
+ if(!coursesComplete)return 'Копия открывается · обнови недостающие разделы';
+ if(updateAvailable)return 'Уроки готовы · доступны новые главы при обновлении';
+ return videoOk?'Все проверки пройдены':'Уроки готовы · проверь локальные видео отдельно';
+}
+const offlineNotesComplete=count=>count===186;
 function ready(A,backup){
- A.innerHTML=`<section class="card"><div class="eyebrow">Академия 3.5 · Хранилище</div>
+ A.innerHTML=`<section class="card"><div class="eyebrow">Академия · Хранилище</div>
  <h1>Без интернета</h1><h2 role="status">Проверяем…</h2>
  <div id="kv-results"></div>
  <p>Для полной проверки введи пароль от офлайн-копии. Он используется только на этом устройстве.</p>
@@ -100,28 +108,33 @@ function ready(A,backup){
  async function check(password){
   form.querySelector('button').disabled=true;
   out.replaceChildren();status.textContent='Проверяем…';
-  let ok=true,extra=true;
+  let ok=true,extra=true,shellOk=false,progressOk=false,copyOpened=false,copyFound=false,updateAvailable=false;
   function row(label,pass,msg,optional=false){
-   if(!pass){if(optional)extra=false;else ok=false}
+   if(!pass){if(optional==='update')updateAvailable=true;else if(optional)extra=false;else ok=false}
    const el=document.createElement('p'),title=document.createElement('strong');
    title.textContent=(pass?'✓ ':'⚠ ')+label+' · ';el.append(title,msg);out.append(el);
   }
   try{
    const {count,total,version}=await shell();
-   row('Приложение',total===count,count+' из '+total+' файлов по контрольным суммам · '+version.slice(0,6)+(count===total?'':' · обнови сайт с интернетом'));
+   shellOk=total===count&&total>0;
+   row('Приложение',shellOk,count+' из '+total+' файлов по контрольным суммам · '+version.slice(0,6)+(count===total?'':' · обнови сайт с интернетом'));
   }catch{row('Приложение',false,'Перезапусти академию с интернетом и повтори проверку.')}
   try{
    const k='kv-check-'+crypto.randomUUID();localStorage.setItem(k,'1');
-   const saved=localStorage.getItem(k)==='1';localStorage.removeItem(k);
+   const saved=localStorage.getItem(k)==='1';localStorage.removeItem(k);progressOk=saved;
    row('Прогресс',saved,'Пробная запись в браузере');
   }catch{row('Прогресс',false,'Проверь свободное место и разрешения браузера.')}
   try{
    const data=await KVCheckCopy(password);
+   copyFound=!!data;
    if(!data)row('Уроки',false,'Нет копии для текущего аккаунта.');
    else if(!password)row('Уроки',false,'Копия найдена. Проверь пароль ниже.');
    else{
-    row('Уроки',true,'Копия открылась, целостность курса и видеотеки подтверждена.');
-    row('Теория 4.5',data.theory45,data.theory45?'Разборы сохранены на устройстве.':'Обнови офлайн-копию при наличии сети.',true);
+    copyOpened=true;
+    row('Зашифрованная копия',true,'Расшифрована; полнота разделов проверена ниже.');
+    row('Теория 4.5',data.theory45,data.theory45?'Разборы сохранены на устройстве.':'Обнови офлайн-копию при наличии сети.');
+    row('Дополнительные главы 4.6',data.theory46,data.theory46?'38 расширенных уроков ИБ сохранены.':'Копия 4.5 остаётся доступной. Обнови при наличии сети.','update');
+    row('Дополнительные основы сисадминства 4.6',data.sysadmin46,data.sysadmin46?'Расширенные объяснения сохранены.':'Прежний курс доступен. Обнови при наличии сети.','update');
     row('Системное администрирование 3.0',data.sysadmin30,data.sysadmin30?'130 уроков · 12 лабораторий · 1300 карточек':data.sysadmin?'Сохранён базовый курс 2.6 (36 уроков). Обнови копию.':'Обнови копию в меню облака.');
     row('Cyber Defense Center 3.4',data.cdc34,data.cdc34?'50 расследований · 300 событий · 150 решений · 10 смен':'Обнови защищённую офлайн-копию.');
     row('Homelab 3.3',data.homelab33,data.homelab33?'30 лабораторных · 180 шагов · 60 вопросов':'Обнови защищённую офлайн-копию.');
@@ -129,21 +142,21 @@ function ready(A,backup){
     row('Виртуальная IT-компания',data.company31,data.company31?'18 заявок · 54 решения · 20 узлов':'Обнови копию в меню облака.');
     row('Видео сисадминства',data.saVideos31,data.saVideos31?'100 ссылок на видео · файлы скачиваются отдельно':'Обнови копию в меню облака.');
     row('Лаборатории',data.studio,data.studio?'5 сценариев · 21 шаг':'Обнови копию в меню облака.');
-    row('Конспекты',!!data.notes,data.notes?data.notes+' шт.':'Обнови копию.',true);
+    row('Конспекты',offlineNotesComplete(data.notes),data.notes?data.notes+' из 186':'Обнови копию.');
     row('Магистратура ДГТУ 2027',data.dstu,data.dstu?'75 полных уроков · 1375 вопросов и задач · 7 тренажёров':'Обнови копию в меню облака.');
-    row('Термины и разборы',data.words===500&&data.parts===8,data.words===500&&data.parts===8?'500 терминов · 8 разборов':'Обнови копию.',true);
+    row('Термины и разборы',data.words===500&&data.parts===8,data.words===500&&data.parts===8?'500 терминов · 8 разборов':'Обнови копию.');
     row('Английский с нуля',data.beginner&&data.english===6,data.beginner?'30 уроков с озвучкой · 6 уроков по ИБ':'Обнови копию в меню облака.');
-    row('Словарь',data.terms>=312,data.terms?data.terms+' терминов':'Обнови копию.',true);
-    row('Виртуальный SOC',data.soc>=6,data.soc?data.soc+' заданий':'Обнови копию.',true);
+    row('Словарь',data.terms>=312,data.terms?data.terms+' терминов':'Обнови копию.');
+    row('Виртуальный SOC',data.soc>=6,data.soc?data.soc+' заданий':'Обнови копию.');
     const complete=data.review?.length===38&&data.review.every(q=>q?.length===7);
-    row('Дополнительные карточки',complete,complete?'266 шт.':'Обнови копию.',true);
+    row('Дополнительные карточки',complete,complete?'266 шт.':'Обнови копию.');
    }
   }catch{row('Уроки',false,'Копия не открылась. Проверь пароль или обнови копию.')}
   try{
    const v=await video();
    row('Видео',typeof v==='number',typeof v==='number'?'Файлов найдено — '+v+'. Проверено чтение начала одного ролика.':v,true);
   }catch{row('Видео',false,'Запусти Termux и проверь подключение в «Видео → Офлайн».',true)}
-  status.textContent=ok?(extra?'Проверки пройдены':'Уроки готовы, есть замечания'):'Готовность пока не подтверждена';
+  status.textContent=readinessLabel({shellOk,progressOk,copyOpened,copyFound,coursesComplete:ok,videoOk:extra,updateAvailable});
   form.querySelector('button').disabled=false;
  }
  form.onsubmit=e=>{e.preventDefault();const pw=field.value;field.value='';check(pw)};
@@ -1073,5 +1086,5 @@ function companyRender(A,S,save,id){
  const urgent=section('Открытые критичные заявки');const open=c.tickets.filter(t=>t.priority===1&&!stats.done(t));if(open.length)tickets(urgent,open);else el(urgent,'p','Все критичные заявки закрыты.');link(urgent,'Вся инфраструктура','company/hosts');link(urgent,'Без интернета','ready');
 }
 
-window.KVWork={company:companyRender,companyStats,validCompany31,validVideos31,videoGroups31,sysadmin:sysadmin30,sysStats:sysStats30,sysValid,sysValid30,studio,valid23,basicOK,ready,init,soc,work,stop,english};
+window.KVWork={company:companyRender,companyStats,validCompany31,validVideos31,videoGroups31,sysadmin:sysadmin30,sysStats:sysStats30,sysValid,sysValid30,studio,valid23,basicOK,ready,readinessLabel,offlineNotesComplete,init,soc,work,stop,english};
 })();

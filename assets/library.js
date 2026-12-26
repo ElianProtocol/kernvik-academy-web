@@ -36,7 +36,7 @@ function button(host,label){
  const b=document.createElement('button');
  b.type='button'; b.textContent=label;host.append(b);return b;
 }
-const filter=button(bar,'Скачанные');
+const filter=button(bar,'Отмеченные загрузки');
 const pick=button(bar,'Выбрать файлы по имени');
 const input=document.createElement('input');
 input.type='file';input.multiple=true;input.hidden=true;
@@ -62,7 +62,7 @@ function paint(){
   if(card.dataset.related)card.querySelector('.kv-alt').hidden=saved.has(card.dataset.related);
   if(!on)files.delete(id);else queue.delete(id);
   card.toggleAttribute('data-local-copy',on);
-  b.textContent=on?'✓ Скачано':'Отметить скачанным';
+  b.textContent=on?(files.has(id)?'✓ Файл найден':'✓ Отмечено · файл не проверен'):'Отметить скачанным';
   b.title=files.get(id)?.streamURL?'Смотреть с планшета':on?'Снять отметку без удаления файла':'Отметить локальную копию';
   b.setAttribute('aria-pressed',String(on));
  }
@@ -87,7 +87,7 @@ for(const card of document.querySelectorAll('.entry')){
   if(files.get(id)?.streamURL){openVideo(id);return}
   const remove=saved.delete(id);
   if(!remove)saved.add(id);
-  commit(remove?'Отметка снята. Файл остался на устройстве.':'Отмечено в этом браузере. Нажми «Скачано», чтобы снять отметку.');
+  commit(remove?'Отметка снята. Файл остался на устройстве.':'Отмечено в этом браузере. Нажми на отметку, чтобы снять её без удаления файла.');
  };
 }
 filter.onclick=()=>{subset.value='all';setOffline(true)};
@@ -588,7 +588,7 @@ function refreshOffline(){
   if(file&&!file.streamURL)button(actions,'Заменить файл').onclick=()=>choose(id);
   if(!file?.streamURL)button(actions,'Отвязать файл').onclick=()=>{saved.delete(id);commit('Файл остался на устройстве.')};
  }
- const trackDownloads=[...saved].filter(id=>trackMatch(rows.get(id)?.card)).length;filter.textContent='Скачанные · '+trackDownloads;tab.textContent='Офлайн · '+trackDownloads;
+ const trackMarks=[...saved].filter(id=>trackMatch(rows.get(id)?.card)),trackDownloads=trackMarks.length,trackFound=trackMarks.filter(id=>files.has(id)).length;filter.textContent='Отмечено · '+trackDownloads+' / найдено '+trackFound;tab.textContent='Офлайн · '+trackFound+' из '+trackDownloads;
  if(!shown.length)el('p',list,'В этой подборке пока нет видео.');
 }
 let target=null;
@@ -801,7 +801,7 @@ function renderRecent(){
  if(!items.length){el('p',recentList,'В этом разделе пока нет недавних видео.');return}
  for(const x of items){const card=byCardId.get(x.id),row=el('article',recentList);el('h3',row,card.querySelector('h3').textContent);
   const local=[...rows].find(([,r])=>r.card===card);const id=local?.[0],file=id&&(files.get(id)||extraFiles.get(id));
-  el('small',row,[new Date(x.time).toLocaleString('ru'),x.kind==='marked'?'Отмечено':'Открыто',card.classList.contains('done')?'Просмотрено':saved.has(id)?'Скачано':'К просмотру'].join(' · '));
+  el('small',row,[new Date(x.time).toLocaleString('ru'),x.kind==='marked'?'Отмечено':'Открыто',card.classList.contains('done')?'Просмотрено':saved.has(id)?(files.has(id)?'Файл найден':'Отмечено · файл не проверен'):'К просмотру'].join(' · '));
   const controls=el('div',row);if(id&&saved.has(id))button(controls,file?'▶ Продолжить офлайн':'Открыть файл').onclick=()=>openVideo(id);
   const play=card.querySelector('.kv-play');if(play)button(controls,'▶ Смотреть онлайн').onclick=()=>play.click();
   else button(controls,'Открыть источник').onclick=()=>card.querySelector('.actions a')?.click();
