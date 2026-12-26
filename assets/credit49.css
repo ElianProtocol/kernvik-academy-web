@@ -1,0 +1,10 @@
+/* The cross-credit is derived, never a new grading state. */
+.kv49-credit{display:inline-flex!important;max-width:100%;width:fit-content;flex:0 1 auto;align-self:start;margin:5px 0;padding:4px 8px;border:1px solid var(--border,#35495b);border-radius:8px;font-size:clamp(10px,2.4vw,12px);line-height:1.35;font-weight:650;white-space:normal;overflow-wrap:anywhere;letter-spacing:normal;color:var(--text);background:var(--panel2,#182331)}
+.kv49-credit.kv49-shared{background:color-mix(in srgb,var(--accent,#69dec0) 12%,var(--panel,#121b28));border-color:var(--accent,#69dec0);color:var(--accent,#69dec0)}
+.kv49-credit.kv49-partial{border-style:dashed;color:var(--muted,#aec4d5)}
+.kv49-summary,.kv49-lesson-status{display:grid;gap:8px;margin-block:14px;padding:clamp(12px,3vw,20px);min-width:0;border-left:3px solid var(--accent,#69dec0)}
+.kv49-summary h2,.kv49-summary p,.kv49-lesson-status p{margin:0;line-height:1.45;overflow-wrap:anywhere}
+.kv49-summary progress{width:100%;height:9px;accent-color:var(--accent,#69dec0)}
+.kv49-summary .btn,.kv49-lesson-status .btn{width:fit-content;max-width:100%}.kv49-summary small{color:var(--muted,#b1c3d5);line-height:1.4}
+@media (max-width:480px){.kv49-summary .btn,.kv49-lesson-status .btn{width:100%;min-height:44px;text-align:center}}
+.kv49-course-credit{display:block;color:var(--accent,#69dec0);font-weight:650;line-height:1.35;overflow-wrap:anywhere;white-space:normal}
