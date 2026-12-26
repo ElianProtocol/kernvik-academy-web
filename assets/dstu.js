@@ -167,10 +167,9 @@ function render(A,S,save){
  function intro(k){
   if(!book)return '<div class="dcall">В этой копии пока нет полного учебника. '+link('ready','Проверить офлайн-копию')+'</div>';
   const total=book[k].sections.length,seen=chapterVisits(k),pos=lastPage(k);
-  return '<section class="bookintro"><div class="eyebrow">Теория с нуля · ≈ '+estimate(k)+'</div><h2>'+esc(book[k].sections[pos][0])+'</h2>'+
-   '<p>'+esc(book[k].sections[pos][1].find(v=>typeof v==='string')?.replaceAll(String.fromCharCode(96),'').split(/(?<=[.!?])\s+/).slice(0,2).join(' ')||'')+'</p>'+
-   '<small>Разделов открыто · '+seen+' из '+total+'</small>'+bar(seen,total)+
-   row(link(readerPath(k),bookmark(k)?'Продолжить · '+(pos+1)+' / '+total:'Читать теорию →','primary')+(pos?link(readerPath(k,0),'С начала'):'')+link('read/'+k+'/all','Весь текст'))+'</section>'
+  return '<section class="bookintro dbookcompact"><div class="eyebrow">Полная теория · ≈ '+estimate(k)+'</div><h3>'+esc(book[k].sections[pos][0])+'</h3>'+
+   '<small>Разделов открыто · '+seen+' из '+total+' · доступно из сохранённой копии</small>'+bar(seen,total)+
+   row(link(readerPath(k),bookmark(k)?'Продолжить · '+(pos+1)+' / '+total:'Читать с нуля →','primary')+(pos?link(readerPath(k,0),'С начала'):'')+link('read/'+k+'/all','Весь текст'))+'</section>'
  }
  const bookContinue=book&&Number.isInteger(d.lastBook)&&d.lastBook>=0&&d.lastBook<75&&bookmark(d.lastBook)?
   card('<div class="eyebrow">Последняя закладка · '+fmt(d.lastBook+1)+'</div><h2>'+esc(L[d.lastBook][0])+'</h2>'+row(link(readerPath(d.lastBook),'Продолжить чтение →','primary')+link('lesson/'+d.lastBook,'К практике'))):'';
@@ -222,16 +221,22 @@ function render(A,S,save){
  }
  const ext=rich?course.study:null;
  const chapterOf=i=>ext.chapters.find(([a,b])=>i>=a&&i<b);
+ // Cross-module references only: titles and learning content come from the authorised bank.
+ // Topic numbers remain stable; every topic retains its own practice, reading and assessment.
+ const relatedSets=[[10,50],[32,41],[33,34,35,36],[57,59]];
+ const relatedTopics=i=>{
+  const group=relatedSets.find(items=>items.includes(i));
+  if(!group)return '';
+  return '<section class="drelated"><h3>Связанные темы</h3><small>Если понятие уже знакомо, перейди к применению в соседней теме. У каждой свои упражнения и зачёт.</small>'+
+   row(group.filter(u=>u!==i).map(u=>link('lesson/'+u,fmt(u+1)+' · '+L[u][0])).join(''))+'</section>'
+ };
  const guide=i=>{
   const [a,b,name,intro,[story,task,step1,step2,question,answer]]=chapterOf(i);
-  return '<details class="dguide"><summary>Общая глава · '+esc(name)+'</summary><p>'+esc(intro)+'</p><div class="dcall"><div class="eyebrow">Задача главы</div><h3>'+esc(story)+'</h3><p>'+esc(task)+'</p><p>'+esc(step1)+'</p><p>'+esc(step2)+'</p><details><summary>'+esc(question)+'</summary><p>'+esc(answer)+'</p></details></div><small>Связанные темы '+(a+1)+'–'+b+'. В конце каждой темы можно перейти к упражнениям.</small>'+
-   L.slice(a,b).map(([title,tip,deck],j)=>{
-    const u=a+j,[theory,examples,qs]=ext.notes[u];
-    return '<article class="dreading '+(u===i?'dcurrent':'')+'"><div class="eyebrow">'+fmt(u+1)+(i===u?' · Текущая тема':'')+'</div><h3>'+esc(title)+'</h3><p>'+esc(theory)+'</p><p>'+esc(tip)+'</p>'+
-      KVLabs.table(['Условие','Разбор','Результат'],examples)+
-      '<details><summary>Понятия этой темы</summary>'+KVLabs.table(['Понятие','Значение'],deck)+'</details>'+
-      '<p><strong>Проверка понимания</strong> · '+esc(qs[0][0])+'</p><details><summary>Сверить рассуждение</summary><p>'+esc(qs[0][3])+'</p></details>'+
-      (u===i?'':link('lesson/'+u,'К упражнениям · '+title))+'</article>'
+  return '<details class="dguide"><summary>Общая глава · '+esc(name)+'</summary><p>'+esc(intro)+'</p><div class="dcall"><div class="eyebrow">Задача главы</div><h3>'+esc(story)+'</h3><p>'+esc(task)+'</p><p>'+esc(step1)+'</p><p>'+esc(step2)+'</p><details><summary>'+esc(question)+'</summary><p>'+esc(answer)+'</p></details></div><small>Связанные темы '+(a+1)+'–'+b+'. Открой нужный урок, чтобы увидеть его конспект, примеры и упражнения.</small>'+
+   L.slice(a,b).map(([title],j)=>{
+    const u=a+j;
+    return u===i?'<div class="dtopic dcurrent"><strong>'+fmt(u+1)+' · '+esc(title)+'</strong><small>Текущая тема</small></div>':
+     '<a class="dtopic" href="#dstu/lesson/'+u+'"><strong>'+fmt(u+1)+' · '+esc(title)+'</strong><small>Карточки '+known(u)+'/10 · Тест '+(d.best[u]==null?'—':d.best[u]+'%')+'</small></a>'
    }).join('')+'<button data-act="closeguide">Вернуться к уроку ↑</button></details>'
  };
  if(page==='labs'&&rich){
@@ -263,9 +268,11 @@ function render(A,S,save){
     return '<section class="dex" data-ex="'+j+'"><div class="eyebrow">Задача '+(j+1)+'</div><h3>'+esc(prompt)+'</h3>'+
      row(mix([0,1]).map(v=>btn('try'+j+v,v?wrong:right)).join(''))+'<div role="status">'+(completed[5*t+j]?'<small>✓ Уже решено. Можно повторить.</small>':'')+'</div></section>'
    };
-   content=intro(t)+guide(t)+'<h2>Краткий конспект</h2><p class="dintro">'+esc(explain)+'</p><div class="dcall">'+esc(body)+'</div>'+
-    '<h2>Три примера по шагам</h2>'+KVLabs.table(['Условие','Что делаем','Что получаем'],worked)+
-    '<details><summary>Справочник · 10 карточек</summary>'+KVLabs.table(['Понятие','Значение'],deck)+'</details>';
+   content='<section class="dshort"><div class="eyebrow">Короткий маршрут · понять → применить → проверить</div><h2>Главное в этой теме</h2><p class="dcall">'+esc(body)+'</p><p class="dintro">'+esc(explain)+'</p>'+
+    '<h3>Пример применения</h3>'+KVLabs.table(['Условие','Что делаем','Что получаем'],worked.slice(0,1))+
+    '<details><summary>Ещё два примера по шагам</summary>'+KVLabs.table(['Условие','Что делаем','Что получаем'],worked.slice(1))+'</details></section>'+
+    intro(t)+relatedTopics(t)+
+    '<details><summary>Справочник · 10 карточек</summary>'+KVLabs.table(['Понятие','Значение'],deck)+'</details>'+guide(t);
    practice=card('<div class="eyebrow">Самостоятельная работа</div><h2>Решено <span id="dn">'+num()+'</span> из 5</h2><p>Сначала сформулируй ответ, затем выбери вариант. Практика не влияет на оценку за тест.</p>'+
     qs.map(exercise).join('')+'<details><summary>Пять типичных ошибок</summary>'+KVLabs.table(['Задание','Ошибочный ответ','Как проверить'],qs.map(([p,r,w,y])=>[p,w,y]))+'</details>'+
     (lab>=0?row(link('labs/'+lab+'/'+t,'Попробовать · '+KVLabs.names[lab],'primary')):''));

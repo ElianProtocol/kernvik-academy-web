@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const E=window.KVCareerEngine,labels={sa:'Системное администрирование',ib:'Информационная безопасность',en:'Технический английский'},modes={linux:'Linux',ps:'PowerShell',cisco:'Cisco CLI'},roles=['Help Desk','Junior SysAdmin','SOC L1','Junior инженер ИБ'];
-let data=null,company=null,saCourse=null;
+let data=null,company=null,saCourse=null,reviewRows=null;
 const text=x=>typeof x==='string'&&x.length>0&&x.length<=20000,arr=(x,n)=>Array.isArray(x)&&x.length===n,unique=xs=>new Set(xs).size===xs.length;
 const pathOK=p=>typeof p==='string'&&/^[a-z]+(?:\/[\w-]+){0,3}$/.test(p);
 function valid(c,co){
@@ -14,7 +14,38 @@ function valid(c,co){
 }
 function targetCorrelation(c,rule,matches){return rule.code===c.code&&rule.group===c.group&&rule.count===4&&rule.minutes===5&&matches.some(m=>m.events.filter(e=>c.evidence.includes(e[0])).length>=4)}
 function correlationLabel(s){return s.correlationExact52===true?'найдена (4 за 5 минут)':s.correlated===true||s.done===true?'историческая отметка':'нет'}
-function init(media){company=media?.company31;saCourse=media?.sysadmin30;data=valid(media?.career32,company)?media.career32:null}
+// Only authenticated lesson/review rows can establish an exact duplicate.
+// Preserve case and answer punctuation (command syntax may be significant).
+const promptKey=x=>typeof x==='string'?x.trim().replace(/\?$/,'').trim():'';
+const answerKey=x=>typeof x==='string'?x.trim():'';
+function canonicalIB(C,review){
+ const index=new Map(),add=(id,q,a,why)=>{if(!Number.isInteger(id)||id<1||id>38||!promptKey(q)||!answerKey(a))return;const path='lesson/'+id,key=JSON.stringify([path,promptKey(q),answerKey(a)]);if(!index.has(key)||(!index.get(key).why&&why))index.set(key,{path,why:typeof why==='string'?why:''})};
+ for(const lesson of Array.isArray(C?.lessons)?C.lessons:[]){for(const q of Array.isArray(lesson?.quiz)?lesson.quiz:[]){if(Array.isArray(q?.options)&&Number.isInteger(q.correct))add(lesson.id,q.q,q.options[q.correct],q.why)}}
+ if(Array.isArray(review))review.forEach((rows,i)=>{if(Array.isArray(rows))for(const row of rows)if(Array.isArray(row))add(i+1,row[0],row[1],'')});
+ return index;
+}
+function duplicateFor(q,index){return index.get(JSON.stringify([q[5],promptKey(q[2]),answerKey(q[3])]))||null}
+function learningRows(bank,all,index){return all.filter(q=>bank!=='ib'||!duplicateFor(q,index)).slice().sort((a,b)=>(b[6]==='practice')-(a[6]==='practice'))}
+function selectQuestions(bank,all,index,questions,topic,mode){
+ const known=q=>questions?.[q[0]]?.known===true,rows=mode==='focus'?learningRows(bank,all,index):all;
+ return rows.filter(q=>(!topic||q[1]===topic)&&(mode==='focus'||mode==='weak'?!known(q):mode==='known'?known(q):mode==='repeat'?bank==='ib'&&!!duplicateFor(q,index):true));
+}
+// Read-only distinct-card statistics for older dashboard/readiness routes.
+// Missing authenticated course/review is unknown, never a new mandatory 300-card target.
+function focusStats(S,role,C){
+ const supported=['sa','ib','en'].includes(role),all=supported?(data?.banks?.[role]||[]):[],questions=S?.meta?.career32?.questions||{};
+ const known=q=>questions[q[0]]?.known===true,seen=q=>questions[q[0]]?.seen===true;
+ const complete=role!=='ib'||(Array.isArray(C?.lessons)&&new Set(C.lessons.filter(l=>Number.isInteger(l?.id)&&l.id>=1&&l.id<=38&&Array.isArray(l.quiz)&&l.quiz.length>0).map(l=>l.id)).size===38&&Array.isArray(reviewRows)&&reviewRows.length===38&&reviewRows.every(rows=>Array.isArray(rows)&&rows.length>0));
+ const available=supported&&!!data&&complete;
+ const index=available?canonicalIB(C,reviewRows):new Map(),main=available?learningRows(role,all,index):[],repeat=available&&role==='ib'?all.filter(q=>!!duplicateFor(q,index)):[];
+ return Object.freeze({available,known:main.filter(known).length,seen:main.filter(seen).length,total:main.length,repeatKnown:repeat.filter(known).length,repeatTotal:repeat.length,fullKnown:all.filter(known).length,fullTotal:all.length,ids:Object.freeze(main.map(q=>q[0]))});
+}
+function explanationFor(q,canonical){
+ const why=q[4],generic=/^(Сравни ответ с эталоном\. Для полного объяснения открой урок|Объясни своими словами и приведи пример применения\. В исходном уроке)/.test(why);
+ if(!generic)return why;
+ return canonical?.why||'Карточка для извлечения знаний из памяти. Полное объяснение и примеры — в связанном уроке ниже.';
+}
+function init(media){company=media?.company31;saCourse=media?.sysadmin30;reviewRows=media?.review;data=valid(media?.career32,company)?media.career32:null}
 function el(p,tag,value,cls){const n=document.createElement(tag);if(value!=null)n.textContent=String(value);if(cls)n.className=cls;p.append(n);return n}
 function btn(p,label,fn,primary=false){const b=el(p,'button',label,primary?'primary':'');b.type='button';b.onclick=fn;return b}
 function link(p,label,path,primary=false){const a=el(p,'a',label,'btn'+(primary?' primary':''));a.href='#'+path;return a}
@@ -40,12 +71,12 @@ function render(A,S,save,id,{C,lessonDone}={}){
  const part=(id||'').split('-')[0],page=({shift:'shifts',net:'network',log:'siem'}[part]||part);
  const nav=actions(head);mainLinks.forEach(([k,label])=>link(nav,label,'career'+(k?'/'+k:''),(!id&&!k)||page===k));
  if(!data){el(head,'p','Для Career Mode требуется новая офлайн-копия. Ранее сохранённые уроки и видео остаются доступны.');link(head,'Обновить офлайн-копию','ready',true);return}
- const state=()=>S.meta?.career32||{},st=careerStats(S);
+ const state=()=>S.meta?.career32||{},st=careerStats(S),ibIndex=canonicalIB(C,reviewRows),ibFocus=learningRows('ib',data.banks.ib,ibIndex);
  function write(fn){S.meta??={};S.meta.career32??={};fn(S.meta.career32);save();return window.KVProgress?.writable?.()!==false}
  const rerender=()=>render(A,S,save,id,{C,lessonDone});
  function navGrid(host,list){const grid=el(host,'div',null,'career-grid');for(const [route,title,desc,detail] of list){const a=el(grid,'a',null,'career-tile');a.href='#career/'+route;el(a,'h3',title);el(a,'p',desc,'muted');el(a,'strong',detail+' →')}return grid}
  if(!id){const metrics=el(head,'div',null,'sa-metrics career-metrics');meter(metrics,st.known('sa')+st.known('ib')+st.known('en'),700,'Вопросы · знаю');meter(metrics,st.terminal,30,'Терминалы');meter(metrics,st.shifts,6,'Рабочие смены');meter(metrics,st.siem,6,'SIEM-кейсы');meter(metrics,st.network,4,'Сетевые лаборатории');
-  navGrid(section(root,'Карьера и практика'),[['shifts','Рабочие смены','Очереди заявок, бизнес-приоритеты, новые инциденты и итог смены.','6 смен'],['terminal','Виртуальные терминалы','Работа с учебными файлами, службами, IP и VLAN.','30 заданий'],['interview','Собеседования','Вопросы с эталонными ответами, самостоятельной оценкой и пробными сессиями.','700 вопросов'],['network','Конструктор сети','Соединяй устройства, назначай IP и VLAN, проверяй учебный ping.','4 лаборатории + свободный режим'],['siem','Виртуальный SIEM','Поиск событий, правила корреляции, триаж и отчёт.','108 событий · 6 кейсов'],['plan','Персональный маршрут','Задания по фактическим пробелам и доступному времени.','15 / 30 / 60 мин'],['ready','Готовность к работе','Индикатор подготовки к четырём стартовым ролям.','4 дорожные карты']]);return}
+  navGrid(section(root,'Карьера и практика'),[['shifts','Рабочие смены','Очереди заявок, бизнес-приоритеты, новые инциденты и итог смены.','6 смен'],['terminal','Виртуальные терминалы','Работа с учебными файлами, службами, IP и VLAN.','30 заданий'],['interview','Собеседования','Вопросы с эталонными ответами, самостоятельной оценкой и пробными сессиями.','700 карточек (включая повторение)'],['network','Конструктор сети','Соединяй устройства, назначай IP и VLAN, проверяй учебный ping.','4 лаборатории + свободный режим'],['siem','Виртуальный SIEM','Поиск событий, правила корреляции, триаж и отчёт.','108 событий · 6 кейсов'],['plan','Персональный маршрут','Задания по фактическим пробелам и доступному времени.','15 / 30 / 60 мин'],['ready','Готовность к работе','Индикатор подготовки к четырём стартовым ролям.','4 дорожные карты']]);return}
  if(id==='shifts'){const box=section(root,'Симулятор рабочего дня');el(box,'p','В каждой смене 3 начальные заявки и одна новая после первой закрытой. Приоритет P1 выше P2 и P3. Ошибки влияют на учебное время и результат.','muted');navGrid(box,data.shifts.map(s=>[s[0],s[1],s[3],shiftDone(s,state().shifts?.[s[0]])?'✓ Завершено':'Начать / продолжить']));return}
  const shift=data.shifts.find(s=>s[0]===id);
  if(shift){
@@ -79,27 +110,29 @@ function render(A,S,save,id,{C,lessonDone}={}){
   function execute(line){if(!line.trim())return;E.runTerminal(machine,line);if(!deviceSet(key,machine))msg.textContent='Не удалось сохранить состояние учебной машины.';drawConsole();mark();cmd.value='';cmd.focus()}
   form.onsubmit=e=>{e.preventDefault();execute(cmd.value)};draw();return
  }
- if(id==='interview'){navGrid(section(root,'Банк собеседований'),Object.keys(labels).map(k=>['interview-'+k,labels[k],'Ответь вслух или введи ответ, затем сравни с эталоном. Есть пробная сессия из 10 вопросов.',st.known(k)+'/'+data.banks[k].length+' уверенных']));return}
- if(/^interview-(sa|ib|en)$/.test(id)){
-  const bank=id.split('-')[1],all=data.banks[bank],box=section(root,labels[bank]+' · собеседование');el(box,'p','Оценка ответа — самостоятельная, не автоматическая. Сначала сформулируй ответ, потом открой эталон и честно отметь результат.','muted');
-  const toolbar=el(box,'div',null,'career-controls'),topic=select(toolbar,'Тема',[['','Все темы'],...Array.from(new Set(all.map(q=>q[1]))).map(t=>[t,t])],''),filter=select(toolbar,'Режим',[['weak','Новые и слабые'],['all','Все вопросы'],['known','Уверенные ответы']],'weak'),exam=btn(toolbar,'Пробное интервью · 10',()=>startExam(),true);
-  const panel=el(box,'div',null,'career-panel'),key='interview-'+bank;let session=deviceGet(key,null),current=null,index=0;const attempted=new Set();
+ if(id==='interview'){const box=section(root,'Банк собеседований');el(box,'p','Все 700 карточек и прежние отметки сохранены. Основной маршрут сначала показывает практику и дополнительные вопросы. Точные дубликаты курса ИБ доступны отдельно как повторение.','muted');navGrid(box,Object.keys(labels).map(k=>['interview-'+k,labels[k],k==='ib'?'Основной набор: '+ibFocus.length+'; повторение: '+(data.banks.ib.length-ibFocus.length)+'. Пробная сессия из 10 вопросов доступна по всему банку.':'Ответь вслух или введи ответ, затем сравни с эталоном. Есть пробная сессия из 10 вопросов.',st.known(k)+'/'+data.banks[k].length+' уверенных']));return}
+ if(/^interview-(sa|ib|en)(?:-\d{3})?$/.test(id)){
+  const [,bank,cardId]=id.split('-'),all=data.banks[bank],box=section(root,labels[bank]+' · собеседование');el(box,'p','Оценка ответа — самостоятельная, не автоматическая. Сначала сформулируй ответ, потом открой эталон и честно отметь результат.','muted');
+  const toolbar=el(box,'div',null,'career-controls'),topic=select(toolbar,'Тема',[['','Все темы'],...Array.from(new Set(all.map(q=>q[1]))).map(t=>[t,t])],''),filter=select(toolbar,'Режим',[['focus','Основное · новые и слабые'],...(bank==='ib'?[['repeat','Повторение · дубликаты курса']]:[]),['weak','Все новые и слабые'],['all','Все вопросы'],['known','Уверенные ответы']],cardId?'all':'focus'),exam=btn(toolbar,'Пробное интервью · 10 (весь банк)',()=>startExam(),true);
+  const jump=select(toolbar,'Перейти к карточке',[['','Выбрать ID'],...all.map(q=>[q[0],q[0]+' · '+q[2]])],'');
+  if(bank==='ib')el(box,'p','Основной набор — '+ibFocus.length+'; повторение по точному совпадению вопроса и ответа с уроком — '+(all.length-ibFocus.length)+'. Все '+all.length+' карточек доступны. '+(!C?.lessons||!Array.isArray(reviewRows)?'Часть исходных материалов недоступна: непроверенные совпадения не исключаются.':''),'muted');
+  const panel=el(box,'div',null,'career-panel'),key='interview-'+bank;let session=deviceGet(key,null),current=null,forced=cardId?bank+'-'+cardId:null;const attempted=new Set();
   if(!session||!Array.isArray(session.ids)||session.ids.length!==10||session.ids.some(x=>!all.some(q=>q[0]===x))||!Number.isInteger(session.pos)||session.pos<0||session.pos>10)session=null;
-  function selection(){return all.filter(q=>(!topic.value||q[1]===topic.value)&&(filter.value==='all'||(filter.value==='known'?(state().questions?.[q[0]]?.known===true):state().questions?.[q[0]]?.known!==true)))}
+  function selection(){return selectQuestions(bank,all,ibIndex,state().questions,topic.value,filter.value)}
   function startExam(){const pool=all.filter(q=>!topic.value||q[1]===topic.value);if(pool.length<10){status(panel,'В теме меньше 10 вопросов. Выбери все темы.');return}if(session&&session.pos<10&&!confirm('Начать новое пробное интервью? Предыдущие отметки сохранятся.'))return;for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}session={ids:pool.slice(0,10).map(q=>q[0]),pos:0,correct:0};deviceSet(key,session);draw()}
-  function choose(){if(session&&session.pos<10)return all.find(q=>q[0]===session.ids[session.pos]);const pool=selection();if(pool.length&&pool.every(q=>attempted.has(q[0])))attempted.clear();return pool.find(q=>!attempted.has(q[0]))}
-  function draw(){panel.replaceChildren();const known=all.filter(q=>state().questions?.[q[0]]?.known===true).length,seen=all.filter(q=>state().questions?.[q[0]]?.seen===true).length;el(panel,'p','Посмотрено '+seen+'/'+all.length+' · уверенно '+known+'/'+all.length,'muted');progress(panel,known,all.length,'Уверенные ответы');
+  function choose(){if(session&&session.pos<10)return all.find(q=>q[0]===session.ids[session.pos]);if(forced){const q=all.find(q=>q[0]===forced);forced=null;if(q)return q}const pool=selection();if(pool.length&&pool.every(q=>attempted.has(q[0])))attempted.clear();return pool.find(q=>!attempted.has(q[0]))}
+  function draw(){panel.replaceChildren();jump.disabled=!!session;const known=all.filter(q=>state().questions?.[q[0]]?.known===true).length,seen=all.filter(q=>state().questions?.[q[0]]?.seen===true).length;el(panel,'p','Посмотрено '+seen+'/'+all.length+' · уверенно '+known+'/'+all.length,'muted');progress(panel,known,all.length,'Уверенные ответы');
    if(session?.pos===10){el(panel,'h3','Пробное интервью завершено');el(panel,'p',session.correct+' из 10 ответов оценены тобой как уверенные. Повтори ошибки из режима «Новые и слабые».');btn(panel,'Вернуться к вопросам',()=>{session=null;deviceSet(key,null);draw()},true);return}
-   current=choose();if(!current){el(panel,'p','В этом режиме нет вопросов. Измени фильтр.');return}
-   const [qid,category,q,a,why,path,kind]=current;el(panel,'small',(session?'Пробное интервью '+(session.pos+1)+'/10 · ':'')+category+' · '+(kind==='practice'?'Практика':'Теория'));el(panel,'h3',q);
+   current=choose();if(!current){el(panel,'p','В этом режиме нет вопросов. Можно перейти к повторению или полному банку.');btn(panel,'Все вопросы',()=>{filter.value='all';attempted.clear();draw()});if(bank==='ib')btn(panel,'Повторение',()=>{filter.value='repeat';attempted.clear();draw()});return}
+   const [qid,category,q,a,why,path,kind]=current,canonical=bank==='ib'?duplicateFor(current,ibIndex):null;jump.value=qid;el(panel,'small',(session?'Пробное интервью '+(session.pos+1)+'/10 · ':'')+qid+' · '+category+' · '+(canonical?'Повторение курса':kind==='practice'?'Практика':'Теория'));el(panel,'h3',q);
    const response=field(panel,'Твой ответ (необязательно)','', 'textarea');response.placeholder='Ответь своими словами или вслух. Текст не сохраняется.';response.maxLength=2000;
    const reveal=btn(panel,'Показать эталон',()=>{answer.hidden=false;reveal.hidden=true},true);
-   const answer=el(panel,'div',null,'career-answer');answer.hidden=true;el(answer,'strong','Эталонный ответ');el(answer,'p',a);el(answer,'p',why,'muted');const row=actions(answer);link(row,'Открыть связанный урок',path);
+   const answer=el(panel,'div',null,'career-answer');answer.hidden=true;el(answer,'strong','Эталонный ответ');el(answer,'p',a);el(answer,'p',explanationFor(current,canonical),'muted');const row=actions(answer);link(row,canonical?'Открыть исходный урок ИБ':'Открыть связанный урок',canonical?.path||path);
    for(const [label,ok] of [['Знаю',true],['Нужно повторить',false]])btn(row,label,()=>{write(v=>{v.questions??={};const x=v.questions[qid]??={};x.seen=true;x.known=ok});attempted.add(qid);if(session){session.pos++;if(ok)session.correct++;if(session.pos===10)write(v=>{v.exam??={};v.exam[bank]={known:session.correct,total:10}});deviceSet(key,session)}draw()},ok);
    btn(panel,session?'Пропустить (не знаю)':'Следующий вопрос',()=>{attempted.add(qid);if(session){session.pos++;write(v=>{v.questions??={};const x=v.questions[qid]??={};x.seen=true;x.known=false;if(session.pos===10){v.exam??={};v.exam[bank]={known:session.correct,total:10}}});deviceSet(key,session)}draw()});
    if(session)btn(panel,'Закончить пробную сессию',()=>{if(confirm('Закончить сессию? Изученные ответы сохранятся.')){session=null;deviceSet(key,null);draw()}});
   }
-  topic.onchange=filter.onchange=()=>{attempted.clear();draw()};draw();return
+  topic.onchange=filter.onchange=()=>{forced=null;attempted.clear();draw()};jump.onchange=()=>{if(session||!jump.value)return;forced=jump.value;topic.value='';filter.value='all';attempted.clear();draw()};draw();return
  }
  if(id==='network'){const box=section(root,'Конструктор IT-инфраструктуры');el(box,'p','Модель поддерживает access и trunk VLAN, IPv4/CIDR, два уровня L2 и один маршрутизатор с напрямую подключёнными VLAN. Это не Packet Tracer и не эмуляция реального трафика.','muted');navGrid(box,[...data.networks.map(n=>[n[0],n[1],n[2],state().networkDone?.[n[0]]?'✓ Решено':'Открыть']),['net-free','Свободная сеть','Добавляй устройства, соединения и проверяй связность.','Песочница']]);return}
  if(/^net-(?:0[1-4]|free)$/.test(id)){
@@ -156,22 +189,23 @@ function render(A,S,save,id,{C,lessonDone}={}){
   const sys=KVWork.sysStats(S),sysDone=sys.done||0,ibDone=C?.lessons?.filter(lessonDone).length||0,companyStats=KVWork.companyStats(S),enMarks=S.meta?.english||{},enDone=Array.from({length:30},(_,i)=>i).filter(i=>Array.from({length:8},(_,j)=>enMarks['basic'+i+'_'+j]).every(x=>x===1)).length;
   const known=(bank,topics)=>data.banks[bank].filter(q=>(!topics||topics.some(t=>q[1].toLowerCase().includes(t)))&&state().questions?.[q[0]]?.known===true).length;
   const td=(k)=>data.terminals[k].filter(t=>state().terminalDone?.[t[0]]).length;
+  const focus=focusStats(S,'ib',C),ibGoal=f=>focus.available&&focus.total?[[focus.known,Math.ceil(focus.total*f),'Доп. карточки ИБ · самооценка','career/interview-ib']]:[];
   const measurements={
    'Help Desk':[[sysDone,35,'Уроки сисадминства','sysadmin'],[td('ps')+td('linux'),12,'Команды Windows/Linux','career/terminal'],[companyStats.solved,12,'Заявки компании','company/it'],[known('sa',['windows','железо','сети','рабочие']),55,'Вопросы по поддержке','career/interview-sa']],
    'Junior SysAdmin':[[sysDone,100,'Уроки сисадминства','sysadmin'],[st.terminal,25,'Задания терминалов','career/terminal'],[st.network,4,'Сетевые лаборатории','career/network'],[sys.labs||0,10,'Практикум сисадмина','sysadmin/labs'],[st.known('sa'),240,'Вопросы сисадминства','career/interview-sa'],[st.shifts,4,'Рабочие смены','career/shifts']],
-   'SOC L1':[[ibDone,30,'Уроки курса ИБ','ib'],[st.siem,6,'SIEM-расследования','career/siem'],[companyStats.tickets.filter(t=>t.team==='soc'&&companyStats.done(t)).length,6,'Заявки SOC','company/soc'],[st.known('ib'),200,'Вопросы ИБ','career/interview-ib'],[td('linux')+td('ps'),15,'Команды Linux/Windows','career/terminal'],[st.known('en'),60,'Технический английский','career/interview-en']],
-   'Junior инженер ИБ':[[ibDone,38,'Уроки курса ИБ','ib'],[sysDone,90,'Уроки инфраструктуры','sysadmin'],[st.network,4,'Сетевые лаборатории','career/network'],[st.terminal,25,'Команды','career/terminal'],[st.siem,6,'SIEM-расследования','career/siem'],[st.known('ib'),250,'Вопросы ИБ','career/interview-ib'],[st.known('en'),70,'Технический английский','career/interview-en']]
+   'SOC L1':[[ibDone,30,'Уроки курса ИБ','ib'],[st.siem,6,'SIEM-расследования','career/siem'],[companyStats.tickets.filter(t=>t.team==='soc'&&companyStats.done(t)).length,6,'Заявки SOC','company/soc'],...ibGoal(2/3),[td('linux')+td('ps'),15,'Команды Linux/Windows','career/terminal'],[st.known('en'),60,'Технический английский','career/interview-en']],
+   'Junior инженер ИБ':[[ibDone,38,'Уроки курса ИБ','ib'],[sysDone,90,'Уроки инфраструктуры','sysadmin'],[st.network,4,'Сетевые лаборатории','career/network'],[st.terminal,25,'Команды','career/terminal'],[st.siem,6,'SIEM-расследования','career/siem'],...ibGoal(5/6),[st.known('en'),70,'Технический английский','career/interview-en']]
   };
   if(id==='ready'){
-   const box=section(root,'Профессиональная готовность');el(box,'p','Учебная оценка: среднее долей выполнения выбранных целей, ограниченных 100%. Пороги — ориентиры для самостоятельной подготовки, не гарантия трудоустройства, сертификат или проверка работодателем. Собеседования оцениваешь сам.','muted');
+   const box=section(root,'Профессиональная готовность');el(box,'p','Исторические ответы ИБ: '+st.known('ib')+'/'+data.banks.ib.length+'. '+(focus.available?'Повторяющиеся карточки исключены из основного ориентира, но сохранены в полном банке.':'Основной набор не определён: нужна полная учебная копия; соответствующий критерий пока не оценён.'),'muted');el(box,'p','Учебная оценка: среднее долей выполнения выбранных целей, ограниченных 100%. Пороги — ориентиры для самостоятельной подготовки, не гарантия трудоустройства, сертификат или проверка работодателем. Собеседования оцениваешь сам.','muted');
    const grid=el(box,'div',null,'career-grid');for(const role of roles){const c=el(grid,'div',null,'career-tile'),m=measurements[role],pct=Math.round(m.reduce((n,[v,t])=>n+Math.min(1,v/t),0)*100/m.length);el(c,'h3',role);el(c,'strong',pct+'% · учебный ориентир','career-big');progress(c,pct,100,role);for(const [v,t,name,path] of m){const row=el(c,'div',null,'career-readiness-row');link(row,name,path);el(row,'small',v+' / '+t)}const weakest=[...m].sort((a,b)=>a[0]/a[1]-b[0]/b[1])[0];link(c,'Тренировать: '+weakest[2],weakest[3],true)}
    el(box,'p','Практика в настоящей ОС, самостоятельный домашний стенд и разговорное собеседование остаются обязательными направлениями вне симуляторов.','muted');return
   }
   const box=section(root,'Персональный учебный маршрут');el(box,'p','План строится по сохранённым результатам. Выбери карьерную цель и свободное время.','muted');const row=el(box,'div',null,'career-controls'),role=select(row,'Цель',roles.map(x=>[x,x]),state().plan?.role||roles[1]),minutes=select(row,'Время сегодня',[['15','15 минут'],['30','30 минут'],['60','60 минут']],state().plan?.minutes||'30'),list=el(box,'div');
-  function drawPlan(){list.replaceChildren();const m=[...measurements[role.value]].sort((a,b)=>Math.min(1,a[0]/a[1])-Math.min(1,b[0]/b[1])),n=+minutes.value===15?2:+minutes.value===30?3:4,selected=m.filter(x=>x[0]<x[1]).slice(0,n);if(!selected.length){el(list,'p','Цели выполнены. Повтори слабые вопросы или реши новую учебную смену.');link(list,'Собеседования','career/interview');return}let remaining=+minutes.value;selected.forEach(([v,t,label,path],i)=>{const time=i===selected.length-1?remaining:Math.floor(+minutes.value/selected.length/5)*5||5;remaining-=time;const item=el(list,'div',null,'career-plan-item');el(item,'strong',time+' мин · '+label);el(item,'p','Пробел по цели: '+Math.max(0,t-v)+' · выполнено '+v+'/'+t,'muted');link(item,'Открыть тренировку',path,true)});const weak=Object.keys(labels).map(k=>[k,data.banks[k].filter(q=>state().questions?.[q[0]]?.seen&&state().questions[q[0]].known!==true).length]).sort((a,b)=>b[1]-a[1])[0];if(weak[1])link(list,'Повторить слабые ответы: '+weak[1]+' · '+labels[weak[0]],'career/interview-'+weak[0]);el(list,'p','Английский: '+enDone+'/30 базовых уроков; поддерживай короткую ежедневную практику.','muted')}
+  function drawPlan(){list.replaceChildren();const m=[...measurements[role.value]].sort((a,b)=>Math.min(1,a[0]/a[1])-Math.min(1,b[0]/b[1])),n=+minutes.value===15?2:+minutes.value===30?3:4,selected=m.filter(x=>x[0]<x[1]).slice(0,n);if(!selected.length){el(list,'p','Цели выполнены. Повтори слабые вопросы или реши новую учебную смену.');link(list,'Собеседования','career/interview');return}let remaining=+minutes.value;selected.forEach(([v,t,label,path],i)=>{const time=i===selected.length-1?remaining:Math.floor(+minutes.value/selected.length/5)*5||5;remaining-=time;const item=el(list,'div',null,'career-plan-item');el(item,'strong',time+' мин · '+label);el(item,'p','Пробел по цели: '+Math.max(0,t-v)+' · выполнено '+v+'/'+t,'muted');link(item,'Открыть тренировку',path,true)});const weak=Object.keys(labels).map(k=>[k,learningRows(k,data.banks[k],ibIndex).filter(q=>state().questions?.[q[0]]?.seen&&state().questions[q[0]].known!==true).length]).sort((a,b)=>b[1]-a[1])[0];if(weak[1])link(list,'Повторить слабые ответы: '+weak[1]+' · '+labels[weak[0]],'career/interview-'+weak[0]);el(list,'p','Английский: '+enDone+'/30 базовых уроков; поддерживай короткую ежедневную практику.','muted')}
   role.onchange=minutes.onchange=()=>{write(v=>v.plan={role:role.value,minutes:minutes.value});drawPlan()};drawPlan();return
  }
  el(section(root),'p','Раздел не найден.');link(root,'Career Mode','career')
 }
-window.KVCareer={valid,init,render,stats:careerStats,bank:k=>data?.banks[k]||[]};
+window.KVCareer={valid,init,render,stats:careerStats,focusStats,bank:k=>data?.banks[k]||[]};
 })();

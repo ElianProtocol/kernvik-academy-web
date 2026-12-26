@@ -732,7 +732,61 @@ async function readProgressImport(file){
  const stack=[[value,0]];let keys=0;while(stack.length){const [node,depth]=stack.pop();if(depth>60)throw Error('Слишком сложная структура файла.');for(const k of Object.keys(node)){if(++keys>500000)throw Error('Слишком много записей в файле.');if(k==='__proto__'||k==='prototype'||k==='constructor')throw Error('Недопустимый ключ в файле прогресса.');const v=node[k];if(v&&typeof v==='object')stack.push([v,depth+1]);}}
  return value;
 }
-function patchAcademy(code){code=code.replace('validated(JSON.parse(await f.text()))','validated(await window.KVIntegrated.readProgressImport(f))');code=code.replace('const C=window.COURSE,','window.KVIntegrated.correctCourse(window.COURSE);window.KVIntegrated.applyAudit51(window.COURSE);const C=window.COURSE,');code=expandPractice(code)
+// Reading-mode view only: never mutates the verified course or progress. The six
+// selected worked-example indices are structural IDs, not copied private content.
+const lean53IBWorked=Object.freeze({4:8,9:8,16:7,24:7,28:7,34:7});
+function lean53IBPlan(l){
+ const full=l?.sections,deep=l?.deepCount,recap=l?.summarySections;
+ // Only the verified layout is eligible: a detailed prefix followed by five
+ // exact summary copies. Future/changed content falls back to the legacy view.
+ if(!Number.isInteger(l?.id)||l.id<1||l.id>38||!Array.isArray(full)||!Number.isInteger(deep)||deep<1||deep+5!==full.length||!Array.isArray(recap)||recap.length!==5||!full.every(s=>typeof s?.title==='string'&&typeof s?.text==='string')||!recap.every((r,i)=>r?.title===full[deep+i].title&&r?.text===full[deep+i].text))return null;
+ const example=lean53IBWorked[l.id]===full.length-1?full.length-1:null;
+ return {deep,total:full.length,example};
+}
+function lean53IBChapter(s,i,esc){return `<section class="card flat study-chapter" id="section-${i}"><div class="eyebrow">Теория / ${String(i+1).padStart(2,'0')}</div><h2>${esc(s.title)}</h2><p>${esc(s.text)}</p></section>`}
+function lean53IBReading(l,esc){
+ const p=lean53IBPlan(l);if(!p)return l.sections.slice(0,l.deepCount||l.sections.length).map((s,i)=>lean53IBChapter(s,i,esc)).join('')+`<details class="card flat review-block"><summary>Краткий конспект для повторения</summary>${(l.summarySections||[]).map(s=>`<h3>${esc(s.title)}</h3><p>${esc(s.text)}</p>`).join('')}</details>`;
+ const essential=l.sections.slice(0,p.deep).map((s,i)=>lean53IBChapter(s,i,esc)).join('');
+ const supplemental=l.sections.slice(p.deep,p.example??p.total).map((s,j)=>lean53IBChapter(s,p.deep+j,esc)).join('');
+ const example=p.example===null?'':lean53IBChapter(l.sections[p.example],p.example,esc);
+ // The original recap is an exact copy of the tail; render that tail once,
+ // in canonical order, and keep it available for detailed reading/repetition.
+ return `<section class="card flat" data-lean53-ib-mode><div class="actions" role="group" aria-label="Режим чтения"><button type="button" class="primary" data-lean53-ib-basic aria-pressed="true" aria-controls="lean53-ib-more">Основное</button><button type="button" data-lean53-ib-full aria-pressed="false" aria-controls="lean53-ib-more">Подробно</button></div><p class="muted small" data-lean53-ib-status aria-live="polite">Основные объяснения и практический пример. Дополнительные главы доступны в подробном режиме. Контроль знаний одинаковый.</p></section>${essential}<details class="card flat review-block" id="lean53-ib-more"><summary>Дополнительные главы · краткий конспект для повторения</summary>${supplemental}</details>${example}`;
+}
+function lean53IBNav(l,esc){
+ const link=(s,i)=>`<a href="#section-${i}" data-scroll="section-${i}">${esc(s.title)}</a>`,p=lean53IBPlan(l);
+ if(!p)return l.sections.slice(0,l.deepCount||l.sections.length).map(link).join('');
+ return l.sections.slice(0,p.deep).map(link).join('')+`<div data-lean53-ib-nav-more hidden>${l.sections.slice(p.deep,p.example??p.total).map((s,i)=>link(s,p.deep+i)).join('')}</div>`+(p.example===null?'':link(l.sections[p.example],p.example));
+}
+function bindLean53IB(A){
+ const mode=A?.querySelector('[data-lean53-ib-mode]'),more=A?.querySelector('#lean53-ib-more');if(!mode||!more)return;
+ const basic=mode.querySelector('[data-lean53-ib-basic]'),full=mode.querySelector('[data-lean53-ib-full]'),status=mode.querySelector('[data-lean53-ib-status]'),nav=A.querySelector('[data-lean53-ib-nav-more]');if(!basic||!full||!status||!nav)return;
+ const sync=()=>{const open=more.open===true;basic.setAttribute('aria-pressed',String(!open));full.setAttribute('aria-pressed',String(open));basic.classList.toggle('primary',!open);full.classList.toggle('primary',open);nav.hidden=!open;status.textContent=open?'Все главы исходного урока доступны; повторяющийся конспект показан один раз. Контроль знаний одинаковый.':'Основные объяснения и практический пример. Дополнительные главы доступны в подробном режиме. Контроль знаний одинаковый.';};
+ basic.onclick=()=>{more.open=false;sync()};full.onclick=()=>{more.open=true;sync()};more.addEventListener('toggle',sync);sync();
+}
+function patchLean53IB(code){
+ // The exact signed renderLesson anchors must all occur once, and only inside
+ // renderLesson. Never modify a partially matched template or unrelated route.
+ const start='function renderLesson(id){const l=C.lessons.find(x=>x.id===+id);',at=code.indexOf(start);if(at<0||code.indexOf(start,at+1)>=0)return code;
+ const end=code.indexOf('\nfunction ',at+start.length);if(end<0)return code;
+ const body=code.slice(at,end);
+ const a='${l.sections.slice(0,l.deepCount||l.sections.length).map((s,i)=>`<section class="card flat study-chapter" id="section-${i}"><div class="eyebrow">Теория / ${String(i+1).padStart(2,\'0\')}</div><h2>${esc(s.title)}</h2><p>${esc(s.text)}</p></section>`).join(\'\')}<details class="card flat review-block"><summary>Краткий конспект для повторения</summary>${(l.summarySections||[]).map(s=>`<h3>${esc(s.title)}</h3><p>${esc(s.text)}</p>`).join(\'\')}</details>';
+ const b='${l.sections.slice(0,l.deepCount||l.sections.length).map((s,i)=>`<a href="#section-${i}" data-scroll="section-${i}">${esc(s.title)}</a>`).join(\'\')}';
+ const c=";quizWidget(l.quiz,'lesson',l.id,3);";
+ if(![a,b,c].every(x=>body.indexOf(x)>=0&&body.indexOf(x)===body.lastIndexOf(x)))return code;
+ const changed=body.replace(a,'${window.KVIntegrated.lean53IBReading(l,esc)}').replace(b,'${window.KVIntegrated.lean53IBNav(l,esc)}').replace(c,';window.KVIntegrated.bindLean53IB(A);'+c.slice(1));return code.slice(0,at)+changed+code.slice(end);
+}
+function patchSettings53Reset(code){
+ // Keep the existing destructive-action confirmation; recheck freshness and
+ // re-enter the complete router so rebuilt settings UI sees the fresh state.
+ const start='function renderSettings(){',at=code.indexOf(start);if(at<0||code.indexOf(start,at+1)>=0)return code;const end=code.indexOf('\nfunction ',at+start.length);if(end<0)return code;const body=code.slice(at,end),needle="save();renderSettings();toast('Прогресс сброшен')",guard="if(confirm('Удалить все сохранённые результаты и заметки?'))";
+ if(body.indexOf(needle)<0||body.indexOf(needle)!==body.lastIndexOf(needle)||body.indexOf(guard+'{')<0||body.indexOf(guard)!==body.lastIndexOf(guard))return code;
+ // The confirmation may stay open while another tab writes. Recheck the
+ // exact live snapshot after consent, before replacing any learning state.
+ const finalCheck="if(window.KVProgress?.writable?.()!==true||window.KVProgress?.freshFor?.(S)!==true){alert('Прогресс изменился или хранилище недоступно. Сброс отменён.');return}";
+ return code.slice(0,at)+body.replace(guard+'{',guard+'{'+finalCheck).replace(needle,"save();render();toast('Прогресс сброшен')")+code.slice(end);
+}
+function patchAcademy(code){code=patchSettings53Reset(patchLean53IB(code));code=code.replace('validated(JSON.parse(await f.text()))','validated(await window.KVIntegrated.readProgressImport(f))');code=code.replace('const C=window.COURSE,','window.KVIntegrated.correctCourse(window.COURSE);window.KVIntegrated.applyAudit51(window.COURSE);const C=window.COURSE,');code=expandPractice(code)
  .replace('window.KVProgress={section:', 'window.KVProgress={writable:()=>storageOK,freshFor:v=>{try{const raw=localStorage.getItem(KEY);return storageOK&&!!raw&&window.KVSyncCore.equal(syncSnapshot(validated(JSON.parse(raw))),syncSnapshot(validated(JSON.parse(JSON.stringify(v)))))}catch{return false}},section:')
  .replace('catch(e){storageOK=false}updateSide();','catch(e){storageOK=false}window.KVIntegrated.storageNotice(storageOK);updateSide();')
 
@@ -788,5 +842,5 @@ function storageNotice(ok){
  const a=document.createElement('a');a.textContent='Экспорт прогресса';a.href='#settings';n.append(a);
  document.body.prepend(n)
 }
-window.KVIntegrated={applyAudit51,decorateProfession50,lessonKey49,creditText49,decorateKnowledge49,readProgressImport,routeCandidates,pickRoute,iconForRoute,decorateRouteIcon,refreshMobile,configureMobile,updateBreadcrumb,syncFocusControl,showMenu,closeMenu,correctCourse,expandMedia,patchVideo31,groupMenu,storageNotice,library25,reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
+window.KVIntegrated={patchSettings53Reset,lean53IBPlan,lean53IBReading,lean53IBNav,bindLean53IB,patchLean53IB,applyAudit51,decorateProfession50,lessonKey49,creditText49,decorateKnowledge49,readProgressImport,routeCandidates,pickRoute,iconForRoute,decorateRouteIcon,refreshMobile,configureMobile,updateBreadcrumb,syncFocusControl,showMenu,closeMenu,correctCourse,expandMedia,patchVideo31,groupMenu,storageNotice,library25,reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
 })();
