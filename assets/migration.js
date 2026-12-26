@@ -41,18 +41,58 @@ function snapshotValid(x,owner){
  return x&&x.owner===owner&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&Number.isFinite(x.time)&&typeof x.raw==='string'&&x.raw.length<=5*1024*1024&&x.stats&&typeof x.stats==='object'&&!Array.isArray(x.stats);
 }
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const mediaId=v=>typeof v==='string'&&/^[\w-]{1,160}$/.test(v);
+const ids=v=>Array.isArray(v)&&v.length<=50000&&v.every(mediaId);
+const nonnegative=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0;
+const dateKey=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);
+function safeTree(tree){
+ const stack=[[tree,0]];
+ let count=0;
+ while(stack.length){
+  const [v,depth]=stack.pop();
+  if(++count>1000000||depth>100)throw Error('Слишком сложная запись в архиве.');
+  if(!v||typeof v!=='object')continue;
+  for(const key of Object.keys(v)){
+   if(['__proto__','prototype','constructor'].includes(key))throw Error('Недопустимый ключ в записи архива.');
+   stack.push([v[key],depth+1]);
+  }
+ }
+ return tree;
+}
+function json(raw){try{return safeTree(JSON.parse(raw))}catch(e){if(e instanceof SyntaxError)throw Error('Повреждённая запись в архиве.');throw e}}
+function progress(v){
+ // The protected runtime accepts state schema versions 1 to 6; unknown versions
+ // must not be written before the app has had a chance to validate them.
+ return object(v)&&[1,2,3,4,5,6].includes(v.version)&&object(v.lessons)&&
+  ['exams','labs','notes','videos','cases','thesis','activity','meta','daily'].every(k=>v[k]===undefined||object(v[k]));
+}
+const watchlist=v=>object(v)&&Object.entries(v).every(([k,x])=>mediaId(k)&&x===true);
 function validEntry(k,v,owner){
- if(k.startsWith('kv-cloud-v1:owner:'))return JSON.parse(v)===owner;
+ if(k.startsWith('kv-cloud-v1:owner:'))return json(v)===owner;
  if(k==='kv-fold20'||k.startsWith('kv-local-seen:'))return v==='0'||v==='1';
- if(k.startsWith('kernvik:position:')||k.startsWith('kv-position38:')||k.startsWith('kv-duration:'))return Number.isFinite(Number(v))&&Number(v)>=0;
- if(k.startsWith('kv-deadline20:'))return !v||/^\d{4}-\d{2}-\d{2}$/.test(v);
- const parsed=JSON.parse(v);
- if(k===PROGRESS[0])return object(parsed)&&Number.isInteger(parsed.version)&&parsed.version>0&&object(parsed.lessons);
- if(k===PROGRESS[1])return object(parsed)&&Object.values(parsed).every(v=>v===true);
- if(k.startsWith('kv-cloud-v1:'))return object(parsed)&&Number.isInteger(parsed.revision)&&object(parsed.payload);
- if(['kernvik:local-video:v1','kv-tablet-files-v1','kv-video-recent-v1'].includes(k)||k.startsWith('kv-timestamps:')||k.startsWith('kv-backup38:')||k.startsWith('kv-video38:'))return Array.isArray(parsed);
- // Device-only stand state may legitimately be null (an interrupted interview), an array, or an object.
- return parsed===null||Array.isArray(parsed)||object(parsed);
+ if(k.startsWith('kernvik:position:')||k.startsWith('kv-duration:'))return v.trim()!==''&&nonnegative(Number(v));
+ if(k.startsWith('kv-position38:'))return v.trim()!==''&&nonnegative(Number(v))&&Number(v)<=1;
+ if(k.startsWith('kv-deadline20:'))return !v||dateKey(v);
+ const parsed=json(v);
+ if(k===PROGRESS[0])return progress(parsed);
+ if(k===PROGRESS[1])return watchlist(parsed);
+ if(k.startsWith('kv-cloud-v1:'))return object(parsed)&&Number.isInteger(parsed.revision)&&parsed.revision>=0&&
+  (parsed.updated_at===undefined||typeof parsed.updated_at==='string'&&Number.isFinite(Date.parse(parsed.updated_at)))&&
+  (k.endsWith(':academy')?progress(parsed.payload):watchlist(parsed.payload));
+ if(k==='kernvik:local-video:v1'||k==='kv-tablet-files-v1')return ids(parsed);
+ if(k==='kv-offline-links-v1')return object(parsed)&&Object.entries(parsed).every(([a,b])=>mediaId(a)&&mediaId(b));
+ if(k==='kernvik:playback:v2')return object(parsed)&&object(parsed.clips)&&object(parsed.days)&&
+  Object.entries(parsed.clips).every(([id,ranges])=>mediaId(id)&&Array.isArray(ranges)&&ranges.every(r=>Array.isArray(r)&&r.length===2&&r.every(nonnegative)&&r[1]>=r[0]))&&
+  Object.entries(parsed.days).every(([d,n])=>dateKey(d)&&nonnegative(n));
+ if(k==='kv-video-recent-v1')return Array.isArray(parsed)&&parsed.length<=300&&parsed.every(r=>object(r)&&mediaId(r.id)&&nonnegative(r.time)&&['opened','marked'].includes(r.kind));
+ if(k.startsWith('kv-queue22:'))return object(parsed)&&['360','480','720','1080'].includes(parsed.quality)&&ids(parsed.ids);
+ if(k.startsWith('kv-video38:'))return Array.isArray(parsed)&&parsed.length>0&&parsed.every(r=>object(r)&&typeof r.name==='string'&&r.name.length<=55&&ids(r.ids));
+ if(k.startsWith('kv-timestamps:'))return Array.isArray(parsed)&&parsed.every(r=>Array.isArray(r)&&r.length===2&&nonnegative(r[0])&&typeof r[1]==='string'&&r[1].length<=180);
+ if(k.startsWith('kv-backup38:'))return Array.isArray(parsed)&&parsed.length<=3&&parsed.every(r=>object(r)&&nonnegative(r.time)&&progress(r.s));
+ if(['kv-look39','kv-ux35','kv-soc-v1','kv-shift-v1'].some(p=>k.startsWith(p+':')))return object(parsed);
+ if(k.startsWith('kv44:'+owner+':'))return k.endsWith(':menu')?Array.isArray(parsed)&&parsed.length===3&&parsed.every(x=>Number.isInteger(x)&&x>=0&&x<12):object(parsed);
+ // Career stand state may legitimately be null (an interrupted interview), or an object.
+ return k.startsWith('kv-career32:'+owner+':')&&(parsed===null||object(parsed));
 }
 function payloadValid(p,owner){
  if(!p||p.format!==FORMAT||p.owner!==owner||!ID.test(owner)||!Array.isArray(p.entries)||p.entries.length>50000||!Array.isArray(p.snapshots)||p.snapshots.length>7)throw Error('Архив не относится к этому аккаунту или имеет неизвестный формат.');
@@ -64,7 +104,7 @@ function payloadValid(p,owner){
  }
  for(const s of p.snapshots){
   if(!snapshotValid(s,owner)||dates.has(s.date))throw Error('Недопустимый снимок прогресса.');
-  if(!validEntry(PROGRESS[0],s.raw,owner))throw Error('Недопустимый снимок прогресса.');dates.add(s.date);
+  safeTree(s.stats);if(!validEntry(PROGRESS[0],s.raw,owner))throw Error('Недопустимый снимок прогресса.');dates.add(s.date);
  }
  return p;
 }
@@ -89,13 +129,13 @@ async function seal(payload,password){
 }
 async function unseal(text,password,owner){
  if(typeof text!=='string'||text.length>Math.ceil(LIMIT*4/3)+1000)throw Error('Архив слишком большой.');
- const v=JSON.parse(text);if(v?.format!==FORMAT)throw Error('Неизвестный формат архива.');
+ const v=json(text);if(v?.format!==FORMAT)throw Error('Неизвестный формат архива.');
  const salt=base64Bytes(v.salt),iv=base64Bytes(v.iv),cipher=base64Bytes(v.cipher);
  if(salt.length!==16||iv.length!==12||cipher.length<16||cipher.length>LIMIT+16)throw Error('Повреждённый архив.');
  let plain;
  try{const key=await keyFor(password,salt);plain=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:enc.encode(FORMAT)},key,cipher);}
  catch{throw Error('Не удалось открыть архив. Проверь пароль.');}
- return payloadValid(JSON.parse(dec.decode(plain)),owner);
+ return payloadValid(json(dec.decode(plain)),owner);
 }
 function planImport(payload,owner,storage,destSnapshots){
  payloadValid(payload,owner);
@@ -116,15 +156,21 @@ function planImport(payload,owner,storage,destSnapshots){
 }
 async function apply(payload,owner,storage,adapter){
  const operation=async()=>{
-  const existing=await adapter.list(owner),plan=planImport(payload,owner,storage,existing),written=[];
+  const existing=await adapter.list(owner),plan=planImport(payload,owner,storage,existing),written=[];let inserted=false;
   try{
    for(const [k,v] of plan.writes){
     if(currentOwner(storage,true)!==owner||storage.getItem(k)!==null)throw Error('Данные изменились во время переноса.');
     storage.setItem(k,v);written.push([k,v]);
    }
    if(currentOwner(storage,true)!==owner)throw Error('Аккаунт изменился.');
-   await adapter.insert(plan.snapshots,owner);
-  }catch(e){for(const [k,v] of written.reverse())if(storage.getItem(k)===v)storage.removeItem(k);throw e;}
+   await adapter.insert(plan.snapshots,owner);inserted=true;
+   if(currentOwner(storage,true)!==owner)throw Error('Аккаунт изменился.');
+  }catch(e){
+   // Remove only values that this attempt inserted, never pre-existing or changed records.
+   for(const [k,v] of written.reverse())if(storage.getItem(k)===v)storage.removeItem(k);
+   if(inserted&&adapter.removeInserted)await adapter.removeInserted(plan.snapshots,owner);
+   throw e;
+  }
   return {keys:plan.writes.length,snapshots:plan.snapshots.length};
  };
  return root.navigator?.locks?.request?root.navigator.locks.request('kv-device-migration-v1',operation):operation();
@@ -143,6 +189,11 @@ const adapter={
   const t=conn.transaction('daily','readwrite'),s=t.objectStore('daily');
   for(const row of rows){if(!snapshotValid(row,owner)){t.abort();break;}s.add(row);}
   t.oncomplete=()=>ok();t.onabort=()=>no(t.error||Error('Не удалось перенести снимки.'));t.onerror=()=>no(t.error);
+ })}finally{conn.close()}},
+ async removeInserted(rows,owner){if(!rows.length)return;const conn=await db();try{await new Promise((ok,no)=>{
+  const t=conn.transaction('daily','readwrite'),s=t.objectStore('daily');
+  for(const row of rows){const key=[owner,row.date],r=s.get(key);r.onsuccess=()=>{if(JSON.stringify(r.result)===JSON.stringify(row))s.delete(key)};}
+  t.oncomplete=()=>ok();t.onabort=()=>no(t.error||Error('Не удалось отменить перенос снимков.'));t.onerror=()=>no(t.error);
  })}finally{conn.close()}}
 };
 function element(host,tag,label){const node=document.createElement(tag);if(label)node.textContent=label;host.append(node);return node;}

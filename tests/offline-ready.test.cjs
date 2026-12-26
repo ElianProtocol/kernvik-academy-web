@@ -6,7 +6,7 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','assets/work.js'),'u
 const {readinessLabel,offlineNotesComplete}=context.window.KVWork;
 const all={shellOk:true,progressOk:true,copyOpened:true,copyFound:true,coursesComplete:true,videoOk:true};
 test('offline readiness separates older readable cache, missing password, and corrupt shell',()=>{
- assert.match(readinessLabel(all),/Все проверки пройдены/);
+ assert.match(readinessLabel(all),/Учебные проверки пройдены.*пример видео/);
  assert.match(readinessLabel({...all,videoOk:false}),/Уроки готовы.*видео/);
  assert.match(readinessLabel({...all,updateAvailable:true}),/Уроки готовы.*новые главы/);
  assert.match(readinessLabel({...all,coursesComplete:false}),/Копия открывается.*недостающие/);

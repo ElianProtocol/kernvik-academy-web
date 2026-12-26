@@ -1,11 +1,36 @@
 'use strict';
 const VERSION='__VERSION__', PREFIX='kernvik-private-shell-', CACHE=PREFIX+VERSION;
 const ROOT=new URL(self.registration.scope);
+const MIGRATION_CACHE='kernvik-private-simulation-migration-v1', MIGRATION_URL=new URL('__kv_simulations_migrated__',ROOT).href;
 const FILES=__FILES__, HASHES=__HASHES__;
-async function intact(r,i){
- if(!r?.ok)return false;
+// An older encrypted copy may still need one verified pre-4.7 simulation shell.
+const LEGACY_SIMULATION_HASHES={
+ study38:['f83e5009f4f7083653c0ef6d1b04facf06985920b2cf1bbc650320f8bdd285b0','59f1b522df40818c631dd6f98145f8718f631684b31c3ef712212bbc79d4c9cf'],
+ shift37:['ef99d1414c8b152242b782140105e5b8e583b7a772b188d81e7a611a6d65074c','8744bffdb1b323659433f297da2d802a35534b2d267bbfc3c96a38ae46fd3142'],
+ campus44:['2c4093663ab3aa22313b17fe7bb7b0566a93cf49d5586b60154adbd3ed28b4f4','9e6b775db3a8075b5246bcd5675427a6f9a53d018dc8bac3d566baf730f3fbcb'],
+ pro39:['7e341d0e04736687a7119048d8b64c1cb81f7009bcf7299eafbed7db8d5aad7a','49f8257bd2f3266788ef3471740a9fdcbdf90617c2e701ebb1202964d2579c51','3401f28beaadcd8debb803b37ec8e717cde740c6684d748d576126280bb14c40'],
+ hub36:['0556696f56e0cd0124d65ecbad9efd0ebcba59e061df3816ba64d880f863db94','373a6fb755aa3dfd9efa30c4e68f9e4ced340ce4587e130937c93a986fcfb1c4']
+};
+async function responseHash(r){
+ if(!r?.ok)return null;
  const bytes=await crypto.subtle.digest('SHA-256',await r.arrayBuffer());
- return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')===HASHES[i];
+ return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function intact(r,i){return await responseHash(r)===HASHES[i]}
+async function simulationsMigrated(){
+ try{
+  if(!(await caches.keys()).includes(MIGRATION_CACHE))return false;
+  const r=await (await caches.open(MIGRATION_CACHE)).match(MIGRATION_URL);
+  return !!r&&await r.text()==='1';
+ }catch{return false}
+}
+async function isLegacySimulationSource(name){
+ const cache=await caches.open(name);
+ for(const [key,allowed] of Object.entries(LEGACY_SIMULATION_HASHES)){
+  const digest=await responseHash(await cache.match(new URL('assets/'+key+'.js',ROOT).href));
+  if(!allowed.includes(digest))return false;
+ }
+ return true;
 }
 const URLS=FILES.map(path=>new URL(path,ROOT).href);
 const KNOWN=new Map(URLS.map((url,i)=>[url,i]));
@@ -41,11 +66,31 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  }catch(e){await caches.delete(CACHE);throw e}
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- const previous=(await caches.keys()).filter(k=>k.startsWith(PREFIX)&&k!==CACHE);
- // Retain one prior shell for recovery; never touch user material/video caches.
- await Promise.all(previous.slice(0,-1).map(k=>caches.delete(k)));
+ const previous=await previousCaches(),retained=new Set(previous.slice(0,1));
+ // The immediately prior shell is insufficient after 4.8 if an earlier
+ // encrypted course copy has never been refreshed. Retain at most one complete,
+ // hash-verified legacy source for KVSimulations.legacy(), even across upgrades.
+ let uncertain=null;
+ if(!await simulationsMigrated())for(const name of previous){
+  try{if(await isLegacySimulationSource(name)){retained.add(name);uncertain=null;break}}
+  catch{uncertain??=name}
+ }
+ // Avoid destroying the only candidate on a transient Cache Storage read error.
+ if(uncertain)retained.add(uncertain);
+ // Never touch user material/video caches or any other origin's application.
+ await Promise.all(previous.filter(k=>!retained.has(k)).map(k=>caches.delete(k)));
  await self.clients.claim()
 })()));
+self.addEventListener('message',event=>{
+ if(event.data?.type!=='KV_SIMULATIONS_MIGRATED')return;
+ try{
+  const origin=new URL(event.source.url);
+  if(event.source.type!=='window'||origin.origin!==ROOT.origin||!origin.pathname.startsWith(ROOT.pathname))return;
+ }catch{return}
+ // Gate sends this only after writing a complete, validated encrypted offline copy.
+ // The next activation may discard an extra pre-4.7 recovery shell.
+ event.waitUntil((async()=>{try{await (await caches.open(MIGRATION_CACHE)).put(MIGRATION_URL,new Response('1'))}catch{}})());
+});
 self.addEventListener('message',event=>{
  if(event.data?.type!=='ACTIVATE')return;
  event.waitUntil((async()=>{

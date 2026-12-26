@@ -57,13 +57,14 @@ function bindFile(raw,id){
  scanFolder();
 }
 function paint(){
- for(const [id,{card,b}] of rows){
+ for(const [id,{card,b,unmark}] of rows){
   const on=saved.has(id);
   if(card.dataset.related)card.querySelector('.kv-alt').hidden=saved.has(card.dataset.related);
   if(!on)files.delete(id);else queue.delete(id);
   card.toggleAttribute('data-local-copy',on);
   b.textContent=on?(files.has(id)?'✓ Файл найден':'✓ Отмечено · файл не проверен'):'Отметить скачанным';
-  b.title=files.get(id)?.streamURL?'Смотреть с планшета':on?'Снять отметку без удаления файла':'Отметить локальную копию';
+  b.title=files.has(id)?'Смотреть локальный файл':on?'Выбрать файл для просмотра':'Отметить локальную копию';
+  if(unmark)unmark.hidden=!on||files.has(id);
   b.setAttribute('aria-pressed',String(on));
  }
  window.KVVideoView?.render();
@@ -84,10 +85,10 @@ for(const card of document.querySelectorAll('.entry')){
  b.className='kv-local';
  rows.set(id,{card,b});
  b.onclick=()=>{
-  if(files.get(id)?.streamURL){openVideo(id);return}
-  const remove=saved.delete(id);
-  if(!remove)saved.add(id);
-  commit(remove?'Отметка снята. Файл остался на устройстве.':'Отмечено в этом браузере. Нажми на отметку, чтобы снять её без удаления файла.');
+  if(files.has(id)){openVideo(id);return}
+  if(saved.has(id)){choose(id);return}
+  saved.add(id);
+  commit('Отмечено в этом браузере. Для отмены используй «Снять отметку»; для просмотра выбери файл.');
  };
 }
 filter.onclick=()=>{subset.value='all';setOffline(true)};
@@ -194,9 +195,14 @@ function updateQueue(){
 }
 clear.onclick=()=>{for(const id of activeQueue())queue.delete(id);updateQueue()};
 quality.onchange=updateQueue;
-async function share(ids){
- ids=[...new Set(ids.filter(id=>!saved.has(id)).map(id=>rows.get(id)?.card.dataset.mirror||id))];
- if(!ids.length){note.textContent='Эти ролики уже скачаны.';return}
+function eligibleDownloads(ids,saved,files,rows,retryMarked=false){
+ // A retained manual flag is not proof the file is available. The explicit
+ // card download action may retry an unverified mark; Termux skips existing files.
+ return [...new Set(ids.filter(id=>!saved.has(id)||retryMarked&&!files.has(id)).map(id=>rows.get(id)?.card.dataset.mirror||id))];
+}
+async function share(ids,retryMarked=false){
+ ids=eligibleDownloads(ids,saved,files,rows,retryMarked);
+ if(!ids.length){note.textContent='Новых загрузок нет. Отметки не подтверждают наличие файла: проверь папку Termux.';return}
  const url='https://elianprotocol.github.io/kernvik-academy-web/#kv1='+quality.value+'.'+ids.join('.');
  fallback.value=url;fallback.hidden=false;
  note.textContent='Выбери Termux. Если его нет в списке, скопируй ссылку и вставь в ~/bin/termux-url-opener.';
@@ -626,10 +632,12 @@ for(const [id,r] of rows){
    catch{copy.textContent='Скопируй команду ниже в Termux'}
   };
  }
- button(box,r.card.dataset.mirror?'↓ Скачать с RUTUBE':vk?'↓ YouTube':'↓ Скачать').onclick=()=>share([id]);
+ button(box,r.card.dataset.mirror?'↓ Скачать с RUTUBE':vk?'↓ YouTube':'↓ Скачать').onclick=()=>share([id],true);
  r.add=button(box,'');
  r.add.onclick=()=>{if(!queue.delete(id))queue.add(id);updateQueue()};
  button(box,'Привязать файл').onclick=()=>choose(id);
+ r.unmark=button(box,'Снять отметку');r.unmark.hidden=true;
+ r.unmark.onclick=()=>{if(files.has(id))return;saved.delete(id);commit('Отметка снята. Файл остался на устройстве.')};
 }
 let redrawPending=false;
 new MutationObserver(changes=>{if(!redrawPending&&changes.some(c=>c.target.classList.contains('entry')&&c.attributeName==='class')){redrawPending=true;queueMicrotask(()=>{redrawPending=false;updateQueueCount();refreshOffline();renderRecent()})}}).observe(document.querySelector('#catalog'),{subtree:true,attributes:true,attributeFilter:['class']});
@@ -730,7 +738,7 @@ async function scanFolder(candidate=token,linking=false){
    localStorage.setItem(key,JSON.stringify([...saved]));
   }catch{state.textContent+=' · только на время сеанса'}
  }catch(error){
-  if(!linking){clearStreams();refreshOffline()}
+  if(!linking){clearStreams();paint()}
   state.textContent=error.message==='403'?'Проверь ключ Termux.':'Нет связи с Termux. Запусти ~/bin/termux-url-opener --pair и разреши доступ к локальной сети. Можно выбрать файлы вручную.';
  }finally{
   clearTimeout(timeout);busy=false;pair.disabled=retry.disabled=unlink.disabled=false;

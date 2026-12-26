@@ -7,7 +7,7 @@ function set(patch){const k=key();if(!k)return false;try{localStorage.setItem(k,
 const el=(host,tag,label,cls)=>{const n=document.createElement(tag);if(label!=null)n.textContent=label;if(cls)n.className=cls;host.append(n);return n};
 const link=(host,label,route,primary=false)=>{const n=el(host,'a',label,'btn'+(primary?' primary':''));n.href='#'+route;return n};
 const button=(host,label,fn)=>{const n=el(host,'button',label,'ghost');n.type='button';n.onclick=fn;return n};
-const allowedRoute=r=>/^(lesson\/\d+|lab\/\d+|sysadmin\/(?:lesson|lab)-\d+|english\/[\w-]+|homelab\/[\w-]+|cdc\/[\w-]+|dstu\/read\/[\w/-]+)$/.test(r);
+const allowedRoute=r=>/^(lesson\/\d+|lab\/\d+|sysadmin\/(?:lesson|lab)-\d+|study\/(?:read|case)-\d+|campus\/(?:en|lab)-\d+|english\/[\w-]+|homelab\/[\w-]+|cdc\/[\w-]+|dstu\/read\/[\w/-]+)$/.test(r);
 const recordRoute=r=>{if(allowedRoute(r)&&read().last!==r)set({last:r})};
 function metrics(S,C,lessonDone,labDone,labOf){
  const calendar=Object.values(S.calendar?.entries||{}),mins=calendar.reduce((n,x)=>n+Math.max(0,Number(x?.minutes)||0),0);
@@ -20,13 +20,14 @@ function metrics(S,C,lessonDone,labDone,labOf){
 function focus(on){
  document.body.classList.toggle('kv35-focus',on);
  const b=document.getElementById('kv35-focus');
- if(b){b.setAttribute('aria-pressed',String(on));b.textContent=on?'Обычный режим':'Фокус'}
+ if(b){b.setAttribute('aria-pressed',String(on));const label=b.querySelector('span');if(label)label.textContent=on?'Обычный режим':'Фокус';else b.textContent=on?'Обычный режим':'Фокус'}
+ window.KVIntegrated?.syncFocusControl(on);
 }
 function toolbar(){
  if(document.getElementById('kv35-focus'))return;
  const host=document.querySelector('.topbar .top-actions');if(!host)return;
  const b=button(host,'Фокус',()=>{const on=!document.body.classList.contains('kv35-focus');focus(on);set({focus:on})});
- b.id='kv35-focus';b.title='Режим концентрации';b.setAttribute('aria-label','Переключить режим концентрации');focus(read().focus===true);
+ b.id='kv35-focus';b.title='Режим концентрации';b.setAttribute('aria-label','Переключить режим концентрации');b.innerHTML=window.KVIntegrated?.iconForRoute('focus')||'';el(b,'span','Фокус');focus(read().focus===true);
 }
 function connection(a){
  a.textContent=(navigator.onLine?'В сети':'Без сети')+'  ·  Проверить копию →';
@@ -71,13 +72,13 @@ function home(ctx){
  const resume=allowedRoute(last||'')&&(!last.startsWith('sysadmin/')||m.sys.ready);
  const path=resume?last:next?.id!=null?'lesson/'+next.id:'ib';
  const [track,unit='']=path.split('/');
- const course={ib:'Информационная безопасность',lesson:'Информационная безопасность',lab:'Практика ИБ',sysadmin:'Системное администрирование',english:'Английский',homelab:'Homelab',cdc:'Cyber Defense Center',dstu:'Магистратура ДГТУ'}[track];
- const title=track==='lesson'&&C.lessons.find(l=>String(l.id)===unit)?.title;
- const number=unit.match(/^(lesson-|lab-|case-|day|)(\d+)$/);
- const detail=number&&({lesson:'Урок',lab:'Лабораторная','lesson-':'Урок','lab-':'Лабораторная','case-':'Расследование',day:'День'})[number[1]||track];
+ const course={ib:'Информационная безопасность',lesson:'Информационная безопасность',lab:'Практика ИБ',sysadmin:'Системное администрирование',english:'Английский',homelab:'Homelab',cdc:'Cyber Defense Center',dstu:'Магистратура ДГТУ',study:'IT-фундамент',campus:'Учебный кампус'}[track];
+ const title=track==='lesson'?C.lessons.find(l=>String(l.id)===unit)?.title:track==='study'&&unit.startsWith('read-')?window.KV38?.lesson(+unit.slice(5))?.title:null;
+ const number=unit.match(/^(lesson-|lab-|case-|day|it|read-|en-|)(\d+)$/);
+ const detail=number&&({lesson:'Урок',lab:'Лабораторная','lesson-':'Урок','lab-':'Лабораторная','case-':'Практическое задание',day:'День',it:'Технический урок','read-':'Урок','en-':'Английский'})[number[1]||track];
  el(left,'small','KERNVIK ACADEMY  /  4.5','kv35-kicker');
  el(left,'h1',title||course);
- el(left,'p',title?course:detail?detail+' '+number[2]:resume?'Последний открытый раздел':'Выбери тему для занятий');
+ el(left,'p',title?course:detail?detail+' '+(+number[2]+(['sysadmin','study','campus','english'].includes(track)?1:0)):resume?'Последний открытый раздел':'Выбери тему для занятий');
  const actions=el(left,'div',null,'kv35-actions');
  link(actions,resume?'Продолжить →':'К обучению →',path,true);
  link(actions,'Стажировка','shift');link(actions,'Мой маршрут','hub');
@@ -96,6 +97,42 @@ function home(ctx){
  header.replaceWith(panel);KV36.home(root,S,panel,row);KV37.home(root,S);
  const tracks=root.querySelector('.academy-tracks');
  if(tracks){el(panel,'h2','Направления','kv35-section');tracks.after(row)}
+}
+// Assemble the existing home modules only after the other decorators have run.
+function refineHome(A){
+ const root=A.querySelector('.academy-home');if(!root||root.dataset.layout48)return;root.dataset.layout48='1';
+ const dashboard=root.querySelector('.kv35-dashboard'),tracks=root.querySelector('.academy-tracks'),metrics=dashboard?.querySelector('.kv35-metrics'),shortcuts=root.querySelector('.kv35-shortcuts'),pins=root.querySelector('.short39'),widget=root.querySelector('.widget37'),shared=root.querySelector('.academy-shared'),edit=root.querySelector('.edit39');
+ const heading=dashboard?.querySelector('.kv35-section')||document.createElement('h2');heading.className='kv-home-heading';heading.textContent='Курсы и направления';
+ if(tracks){root.append(heading,tracks)}
+ function block(title,node,cls){
+  if(!node||node.hidden)return;const section=el(root,'section',null,'kv-home-block '+(cls||''));el(section,'h2',title,'kv-home-heading');section.append(node);return section
+ }
+ if(metrics){if(metrics.hidden)metrics.remove();else block('Твой прогресс',metrics,'kv35-dashboard kv-home-progress')}
+ if(shared?.hidden&&shortcuts?.hidden){if(pins)pins.hidden=true}
+ block('Закреплённое',pins,'kv-home-pins');block('Быстрые действия',shortcuts);block('Практика сегодня',widget);
+ if(shared){
+  const grid=shared.querySelector('.academy-quick');if(grid){
+   const links=[...grid.querySelectorAll('a[href]')],used=new Set();
+   const h=shared.querySelector('h2');if(h)h.textContent='Все разделы';
+   for(const [title,ids] of [['Практика',['cdc','homelab','career','company']],['Материалы',['dstu','watchlist','knowledge','notes']],['Организация',['calendar','ready','search','settings']]]){
+    const list=links.filter(a=>ids.includes(a.hash.slice(1)));if(!list.length)continue;
+    const section=el(shared,'section',null,'kv-home-tool-group');el(section,'h3',title);const g=el(section,'div',null,'academy-quick');list.forEach(a=>{used.add(a);g.append(a)})
+   }
+   const extra=links.filter(a=>!used.has(a));if(extra.length){const section=el(shared,'section',null,'kv-home-tool-group');el(section,'h3','Другие разделы');const g=el(section,'div',null,'academy-quick');extra.forEach(a=>g.append(a))}
+   grid.remove()
+  }
+  root.append(shared)
+ }
+ if(edit)root.append(edit);
+ const actions=dashboard?.querySelector('.kv35-actions');if(actions){
+  [...actions.querySelectorAll('a')].forEach(a=>{
+   const route=a.hash.slice(1);
+   if(route==='study'){a.classList.add('primary');return}
+   a.classList.remove('primary');
+   if((route==='shift'&&widget&&!widget.hidden)||(route==='hub'&&shortcuts&&!shortcuts.hidden))a.remove()
+  })
+ }
+ root.querySelectorAll('.kv35-metric,.kv35-shortcut,.pin39,.academy-quick a,.widget37 a').forEach(a=>window.KVIntegrated?.decorateRouteIcon(a,a.hash));
 }
 async function diagnostics(host){
  const result=host.querySelector('[data-kv35-status]');result.textContent='Проверяем…';
@@ -121,7 +158,7 @@ function storage(ctx){
  diagnostics(panel).catch(()=>{out.textContent='Не удалось проверить хранилище.'});
 }
 function afterRender(ctx,route){
- try{KV36.theme(ctx.S);KV37.decorate(ctx.A,ctx.S,route);toolbar();recordRoute(location.hash.slice(1));if(route==='home')home(ctx);if(route==='ready')storage(ctx);KV38.decorate(ctx,route);KV39.decorate(ctx,route);KV44.decorate(ctx,route)}catch(e){console.warn('Academy 3.5 UI:',e)}
+ try{KV36.theme(ctx.S);KV37.decorate(ctx.A,ctx.S,route);toolbar();recordRoute(location.hash.slice(1));if(route==='home')home(ctx);if(route==='ready')storage(ctx);KV38.decorate(ctx,route);KV39.decorate(ctx,route);KV44.decorate(ctx,route);if(route==='home')refineHome(ctx.A);window.KVIntegrated?.updateBreadcrumb()}catch(e){console.warn('Academy 3.5 UI:',e)}
 }
 window.KVUX35={afterRender,allowedRoute};
 })();

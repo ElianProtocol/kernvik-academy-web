@@ -43,7 +43,7 @@ function readinessLabel({shellOk,progressOk,copyOpened,copyFound,coursesComplete
  if(!copyOpened)return copyFound?'Копия найдена · проверь пароль':'Готовность пока не подтверждена';
  if(!coursesComplete)return 'Копия открывается · обнови недостающие разделы';
  if(updateAvailable)return 'Уроки готовы · доступны новые главы при обновлении';
- return videoOk?'Все проверки пройдены':'Уроки готовы · проверь локальные видео отдельно';
+ return videoOk?'Учебные проверки пройдены · проверен пример видео':'Уроки готовы · проверь локальные видео отдельно';
 }
 const offlineNotesComplete=count=>count===186;
 function ready(A,backup){
@@ -56,7 +56,10 @@ function ready(A,backup){
  <p class="muted">Чтобы сохранить свежие материалы, подключись к интернету и выбери «Обновить офлайн-копию».</p>
  <h3>Перед выходом</h3><p>Включи авиарежим и отключи Wi-Fi. Закрой академию, открой с иконки и войди по паролю. Открой урок и запусти нужное видео. После перезагрузки планшета может понадобиться снова запустить Termux.</p>
  <a href="#watchlist">Видеотека</a> · <a href="#theory">Теория</a></section>`;
+ const release=window.KVRelease?.version;
+ A.querySelector('.eyebrow').textContent='Академия'+(release?' '+release:'')+' · Хранилище';
  const form=A.querySelector('form'), field=form.querySelector('input'),status=A.querySelector('h2'),out=A.querySelector('#kv-results');
+ let checkRun=0;
  const panel=el(A.querySelector('section'),'div');panel.className='offline22';
  form.before(panel);
  const size=n=>n<1048576?Math.ceil(n/1024)+' КБ':n<1073741824?(n/1048576).toFixed(1)+' МБ':(n/1073741824).toFixed(2)+' ГБ';
@@ -102,15 +105,24 @@ function ready(A,backup){
   if(!pw){message.textContent='Введи пароль в поле ниже и снова нажми обновление.';field.focus();return}
   message.textContent='Загружаю и проверяю учебные материалы…';
   try{await KVPrivateRefreshOffline(pw)}catch{message.textContent='Не удалось обновить копию. Проверь пароль и подключение.';return}
-  await refresh22();message.textContent='Копия обновлена. Проверяю сохранённые данные…';await check(pw);message.textContent='Проверка завершена. Результаты выше.';
+  await refresh22();message.textContent='Копия обновлена. Проверяю сохранённые данные…';await check(pw);
+  message.textContent='Проверка завершена. Новые материалы откроются после перезапуска Академии; сохрани изменения и нажми кнопку ниже.';
+  reloadAfterRefresh.hidden=false;
  });
+ const reloadAfterRefresh=button22('Перезапустить Академию',async()=>{
+  if(window.KVProgress?.writable?.()===false){message.textContent='Сохранение не подтверждено. Сначала экспортируй прогресс.';return}
+  location.reload();
+ });
+ reloadAfterRefresh.hidden=true;
  el(panel,'small','Объём сайта указан приблизительно, без папки Termux. Уроки обновляются вместе. Файлы видео выбирай отдельно в менеджере.');
  refresh22().catch(()=>{message.textContent='Не удалось получить сведения о хранилище.'});
  async function check(password){
+  const run=++checkRun;
   form.querySelector('button').disabled=true;
   out.replaceChildren();status.textContent='Проверяем…';
   let ok=true,extra=true,shellOk=false,progressOk=false,copyOpened=false,copyFound=false,updateAvailable=false;
   function row(label,pass,msg,optional=false){
+   if(run!==checkRun)return;
    if(!pass){if(optional==='update')updateAvailable=true;else if(optional)extra=false;else ok=false}
    const el=document.createElement('p'),title=document.createElement('strong');
    title.textContent=(pass?'✓ ':'⚠ ')+label+' · ';el.append(title,msg);out.append(el);
@@ -118,12 +130,13 @@ function ready(A,backup){
   try{
    const {count,total,version}=await shell();
    shellOk=total===count&&total>0;
-   row('Приложение',shellOk,count+' из '+total+' файлов по контрольным суммам · '+version.slice(0,6)+(count===total?'':' · обнови сайт с интернетом'));
+   row('Оболочка приложения',shellOk,count+' из '+total+' файлов по контрольным суммам · сборка '+version.slice(0,6)+(count===total?'':' · обнови сайт с интернетом'));
   }catch{row('Приложение',false,'Перезапусти академию с интернетом и повтори проверку.')}
   try{
    const k='kv-check-'+crypto.randomUUID();localStorage.setItem(k,'1');
-   const saved=localStorage.getItem(k)==='1';localStorage.removeItem(k);progressOk=saved;
-   row('Прогресс',saved,'Пробная запись в браузере');
+   const saved=localStorage.getItem(k)==='1';localStorage.removeItem(k);
+   progressOk=saved&&window.KVProgress?.writable?.()!==false&&!!window.KVProgress?.key&&localStorage.getItem(window.KVProgress.key)!==null;
+   row('Прогресс',progressOk,progressOk?'Пробная запись и сохранение учебного прогресса подтверждены.':'Учебный прогресс не подтверждён. Сначала экспортируй данные.');
   }catch{row('Прогресс',false,'Проверь свободное место и разрешения браузера.')}
   try{
    const data=await KVCheckCopy(password);
@@ -133,15 +146,21 @@ function ready(A,backup){
    else{
     copyOpened=true;
     row('Зашифрованная копия',true,'Расшифрована; полнота разделов проверена ниже.');
-    row('Теория 4.5',data.theory45,data.theory45?'Разборы сохранены на устройстве.':'Обнови офлайн-копию при наличии сети.');
-    row('Дополнительные главы 4.6',data.theory46,data.theory46?'38 расширенных уроков ИБ сохранены.':'Копия 4.5 остаётся доступной. Обнови при наличии сети.','update');
-    row('Расширенные основы сисадминства 4.7',data.sysadmin46,data.sysadmin46?'130 расширенных уроков сохранены.':(data.sysadmin46Count||0)+' из 130. Прежний курс доступен. Обнови при наличии сети.','update');
-    row('Закрытые практические материалы',data.simulations47,data.simulations47?'Зашифрованный пакет сохранён.':'Старая копия может использовать проверенный предыдущий кэш. Обнови при наличии сети.','update');
-    row('Дополнительная практика ИБ 4.7',data.corePractice47,data.corePractice47?'76 самостоятельных сценариев сохранены.':'Прежние задания доступны. Обнови при наличии сети.','update');
-    row('Системное администрирование 3.0',data.sysadmin30,data.sysadmin30?'130 уроков · 12 лабораторий · 1300 карточек':data.sysadmin?'Сохранён базовый курс 2.6 (36 уроков). Обнови копию.':'Обнови копию в меню облака.');
-    row('Cyber Defense Center 3.4',data.cdc34,data.cdc34?'50 расследований · 300 событий · 150 решений · 10 смен':'Обнови защищённую офлайн-копию.');
-    row('Homelab 3.3',data.homelab33,data.homelab33?'30 лабораторных · 180 шагов · 60 вопросов':'Обнови защищённую офлайн-копию.');
-    row('Career Mode 3.2',data.career32,data.career32?'700 вопросов · 6 смен · 30 терминальных заданий · 4 сети · 6 SIEM-кейсов':'Обнови копию в меню облака.');
+    row('Теория · редакция курса 4.5',data.theory45,data.theory45?'Разборы сохранены на устройстве.':'Обнови офлайн-копию при наличии сети.');
+    row('Дополнительные главы ИБ · редакция 4.6',data.theory46,data.theory46?'38 расширенных уроков ИБ сохранены.':'Копия 4.5 остаётся доступной. Обнови при наличии сети.','update');
+    row('Расширенные основы сисадминства · редакция 4.7',data.sysadmin46,data.sysadmin46?'130 расширенных уроков сохранены.':(data.sysadmin46Count||0)+' из 130. Прежний курс доступен. Обнови при наличии сети.','update');
+    if(data.simulations47)row('Закрытые практические материалы',true,'Зашифрованный пакет сохранён.');
+    else{
+     // A previous shell is acceptable only if all legacy assets actually verify.
+     let legacy=false;try{legacy=window.KVSimulations?.valid(await window.KVSimulations?.legacy())===true}catch{}
+     if(legacy)row('Закрытые практические материалы',false,'Доступны из проверенной предыдущей оболочки. Обнови зашифрованную копию при наличии сети.','update');
+     else row('Закрытые практические материалы',false,'Нужен новый пакет для офлайн-практики. Обнови копию при наличии сети.');
+    }
+    row('Дополнительная практика ИБ · редакция 4.7',data.corePractice47,data.corePractice47?'76 самостоятельных сценариев сохранены.':'Прежние задания доступны. Обнови при наличии сети.','update');
+    row('Системное администрирование · редакция 3.0',data.sysadmin30,data.sysadmin30?'130 уроков · 12 лабораторий · 1300 карточек':data.sysadmin?'Сохранён базовый курс 2.6 (36 уроков). Обнови копию.':'Обнови копию в меню облака.');
+    row('Cyber Defense Center · редакция модуля 3.4',data.cdc34,data.cdc34?'50 расследований · 300 событий · 150 решений · 10 смен':'Обнови защищённую офлайн-копию.');
+    row('Homelab · редакция модуля 3.3',data.homelab33,data.homelab33?'30 лабораторных · 180 шагов · 60 вопросов':'Обнови защищённую офлайн-копию.');
+    row('Career Mode · редакция модуля 3.2',data.career32,data.career32?'700 вопросов · 6 смен · 30 терминальных заданий · 4 сети · 6 SIEM-кейсов':'Обнови копию в меню облака.');
     row('Виртуальная IT-компания',data.company31,data.company31?'18 заявок · 54 решения · 20 узлов':'Обнови копию в меню облака.');
     row('Видео сисадминства',data.saVideos31,data.saVideos31?'100 ссылок на видео · файлы скачиваются отдельно':'Обнови копию в меню облака.');
     row('Лаборатории',data.studio,data.studio?'5 сценариев · 21 шаг':'Обнови копию в меню облака.');
@@ -159,8 +178,10 @@ function ready(A,backup){
    const v=await video();
    row('Видео',typeof v==='number',typeof v==='number'?'Файлов найдено — '+v+'. Проверено чтение начала одного ролика.':v,true);
   }catch{row('Видео',false,'Запусти Termux и проверь подключение в «Видео → Офлайн».',true)}
-  status.textContent=readinessLabel({shellOk,progressOk,copyOpened,copyFound,coursesComplete:ok,videoOk:extra,updateAvailable});
-  form.querySelector('button').disabled=false;
+  if(run===checkRun){
+   status.textContent=readinessLabel({shellOk,progressOk,copyOpened,copyFound,coursesComplete:ok,videoOk:extra,updateAvailable});
+   form.querySelector('button').disabled=false;
+  }
  }
  form.onsubmit=e=>{e.preventDefault();const pw=field.value;field.value='';check(pw)};
  check('');

@@ -9,18 +9,116 @@ const icons={
  watchlist:svg('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/>'),
  menu:svg('<path d="M4 6h16M4 12h16M4 18h16"/>'),
  search:svg('<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>'),
- theme:svg('<path d="M20 15a8.5 8.5 0 0 1-11-11 8.5 8.5 0 1 0 11 11z"/>')
+ theme:svg('<path d="M20 15a8.5 8.5 0 0 1-11-11 8.5 8.5 0 1 0 11 11z"/>'),
+ server:svg('<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M11 6.5h6M11 17.5h6"/>'),
+ shield:svg('<path d="M12 2 21 6v6c0 5-5 9-9 10-4-1-9-5-9-10V6zM8 12l3 3 5-6"/>'),
+ language:svg('<path d="M4 3h16v13H9l-5 4zM8 11l2-5 2 5M8.7 9h2.6M15 7h3m-1.5 0v5"/>'),
+ plan:svg('<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4m8-4v4M4 10h16M8 14l2 2 5-4"/>'),
+ offline:svg('<path d="M4 17v4h16v-4M7 10l5 5 5-5M12 3v12"/>'),
+ lab:svg('<path d="M9 3h6m-5 0v7l-6 10h16l-6-10V3M7 15h10"/>'),
+ network:svg('<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-5h14v5"/>'),
+ user:svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 3-7 8-7s8 2 8 7"/>'),
+ briefcase:svg('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3M3 13h18M10 12h4v3h-4z"/>'),
+ cards:svg('<rect x="7" y="3" width="13" height="15" rx="2"/><path d="M16 21H4V6M10 8h7m-7 4h6"/>'),
+ notes:svg('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>'),
+ settings:svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>'),
+ focus:svg('<path d="M9 3H3v6m12-6h6v6m0 6v6h-6m-6 0H3v-6"/><circle cx="12" cy="12" r="4"/>'),
+ close:svg('<path d="m6 6 12 12M18 6 6 18"/>')
 };
+// Navigation labels and icons are presentation metadata only. All existing
+// route strings and stored learning identifiers remain unchanged.
+const navLabels={home:'Главная',study:'Сегодня и план','study/base':'IT-фундамент',campus:'Учебный кампус','campus/en':'Английский · практика','campus/net':'Сетевой полигон','campus/os':'Компьютерный стенд',watchlist:'Видеотека и загрузки',ready:'Без интернета',sysadmin:'Системное администрирование',ib:'Информационная безопасность',english:'Английский',dstu:'Магистратура ДГТУ',theory:'Теория ИБ',map:'Карта обучения',practice:'Практика ИБ',tools:'Тренажёры',studio:'Лаборатории',soc:'Виртуальный SOC',cdc:'Cyber Defense Center',homelab:'Homelab',company:'Виртуальная IT-компания',career:'Career Mode',shift:'Стажировка',exams:'Экзамены',memory:'План повторения',cards:'Карточки',adaptive:'Адаптивные тесты',mistakes:'Журнал ошибок',mastery:'Усвоение знаний',skills:'Дерево навыков',insights:'Аналитика ИБ',videos:'Видео к урокам ИБ',knowledge:'Моя база знаний',notes:'Конспекты',resources:'Ресурсы',thesis:'Дипломный проект',hub:'Мой маршрут',pro:'Кабинет специалиста',work:'На работе',calendar:'Календарь',profile:'Персонаж',bosses:'Боссы',achievements:'Достижения',inventory:'Инвентарь',settings:'Настройки',search:'Глобальный поиск'};
+const navGroups=[
+ ['quick','Быстрый доступ',['home','study','watchlist','ready']],
+ ['courses','Учёба',['study/base','sysadmin','ib','english','campus/en','dstu','map','theory']],
+ ['practice','Практика и стажировка',['campus','campus/os','campus/net','practice','studio','tools','soc','cdc','homelab','company','career','shift','exams']],
+ ['review','Повторение и оценка',['memory','cards','adaptive','mistakes','mastery','skills','insights']],
+ ['materials','Материалы',['videos','knowledge','notes','resources','thesis']],
+ ['profile','Профиль и карьера',['hub','pro','work','calendar','profile','bosses','achievements','inventory']],
+ ['settings','Настройки и поиск',['settings','search']]
+];
+const newNav=['study/base','campus/en','campus/os','campus/net','search'];
+const shortRoute=value=>String(value||'').replace(/^#/,'').replace(/\/+$/,'')||'home';
+function routeCandidates(raw,fallback){
+ const p=shortRoute(raw),head=p.split('/')[0],list=[p],put=(...x)=>list.push(...x.filter(Boolean));
+ if(/^campus\/en(?:[-/]|$)/.test(p))put('campus/en','english','campus');
+ if(/^campus\/(?:net|lab-)/.test(p))put('campus/net','campus');
+ if(/^campus\/os(?:\/|$)/.test(p))put('campus/os','campus');
+ if(/^study\/(?:base|read-)/.test(p))put('study/base','study');
+ if(head==='lesson')put('theory','ib');if(head==='lab')put('practice','ib');if(head==='exam')put('exams','ib');
+ put(head);
+ if(['map','theory','practice','tools','studio','soc','exams','work','skills','insights','memory','cards','adaptive','mistakes','mastery','lesson','lab','exam','videos'].includes(head))put('ib');
+ put(fallback);
+ return [...new Set(list)]
+}
+function pickRoute(available,raw,fallback){
+ const keys=new Set(available);return routeCandidates(raw,fallback).find(x=>keys.has(x))||null
+}
+function iconForRoute(raw){
+ const p=shortRoute(raw),base=p.split('/')[0];
+ const byRoute={'study/base':'theory','campus/en':'language','campus/net':'network','campus/os':'server','watchlist/sysadmin':'watchlist','career/ready':'briefcase','hub/portfolio':'briefcase','pro/jobs':'briefcase','pro/rack':'server','pro/device':'offline','study/cards':'cards','shift/repeat':'cards','shift/lab':'lab'};
+ const byBase={home:'home',study:'plan',campus:'map',watchlist:'watchlist',videos:'watchlist',ready:'offline',sysadmin:'server',ib:'shield',lesson:'shield',english:'language',dstu:'theory',theory:'theory',map:'map',practice:'lab',lab:'lab',tools:'lab',studio:'lab',soc:'shield',cdc:'shield',homelab:'network',company:'server',career:'briefcase',shift:'briefcase',exam:'cards',exams:'cards',memory:'cards',cards:'cards',adaptive:'cards',mistakes:'notes',mastery:'plan',skills:'map',insights:'plan',knowledge:'notes',notes:'notes',resources:'theory',thesis:'notes',hub:'map',pro:'user',work:'briefcase',calendar:'plan',profile:'user',bosses:'shield',achievements:'plan',inventory:'cards',settings:'settings',search:'search',focus:'focus'};
+ return icons[byRoute[p]||byBase[base]||'theory']
+}
+function decorateRouteIcon(anchor,path){
+ if(anchor.querySelector('.kv-route-icon'))return;
+ const mark=document.createElement('span');mark.className='kv-route-icon';mark.setAttribute('aria-hidden','true');mark.innerHTML=iconForRoute(path);anchor.prepend(mark)
+}
 const asset=n=>new URL('assets/'+n,location.href).href;
 function embedURL(raw){try{const u=new URL(raw);if(u.protocol!=='https:')return null;let id;if(['www.youtube.com','youtube.com','m.youtube.com'].includes(u.hostname)){if(u.pathname==='/watch')id=u.searchParams.get('v');else id=u.pathname.match(/^\/(?:shorts|embed)\/([\w-]{11})\/?$/)?.[1];}
 else if(u.hostname==='youtu.be')id=u.pathname.slice(1);
 if(id&&/^[\w-]{11}$/.test(id))return 'https://www.youtube-nocookie.com/embed/'+id+'?playsinline=1';
 if(['rutube.ru','www.rutube.ru'].includes(u.hostname)){const m=u.pathname.match(/^\/(?:video|play\/embed)\/([a-f0-9]{32})\/?$/i);if(m)return 'https://rutube.ru/play/embed/'+m[1];}}catch{}return null;}
 let library,frame,bar,backdrop,dialog,currentRoute,source,urls=[],lastFocus;
-let menuReturn=null;
-function menuItems(sidebar){return [...sidebar.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),[tabindex="0"]')].filter(el=>el.getClientRects().length>0)}
-function closeMenu(restore=false){const sidebar=document.querySelector('#sidebar'),wasOpen=sidebar?.classList.contains('open');sidebar?.classList.remove('open');backdrop?.setAttribute('hidden','');bar?.querySelector('[data-menu]')?.setAttribute('aria-expanded','false');if(wasOpen&&restore&&menuReturn?.isConnected)menuReturn.focus({preventScroll:true});menuReturn=null}
-function showMenu(){const sidebar=document.querySelector('#sidebar');if(!sidebar)return;if(sidebar.classList.contains('open'))return closeMenu(true);menuReturn=bar.querySelector('[data-menu]');sidebar.classList.add('open');backdrop.hidden=false;menuReturn.setAttribute('aria-expanded','true');menuItems(sidebar)[0]?.focus({preventScroll:true})}
+let menuReturn=null,drawerInert=[],pendingRouteFocus=false;
+function menuItems(sidebar){return [...sidebar.querySelectorAll('a[href],button:not([disabled]),summary,select:not([disabled]),textarea:not([disabled]),input:not([disabled]),[tabindex="0"]')].filter(el=>el.getClientRects().length>0)}
+function menuButtons(){return [document.getElementById('menuBtn'),bar?.querySelector('[data-menu]')].filter(Boolean)}
+function closeMenu(restore=false){
+ const sidebar=document.querySelector('#sidebar'),wasOpen=document.body.classList.contains('kv-drawer-open')||sidebar?.classList.contains('open');
+ sidebar?.classList.remove('open');sidebar?.removeAttribute('role');sidebar?.removeAttribute('aria-modal');
+ backdrop?.setAttribute('hidden','');document.body.classList.remove('kv-drawer-open');
+ menuButtons().forEach(b=>b.setAttribute('aria-expanded','false'));
+ drawerInert.forEach(([el,was])=>{if(was)el.setAttribute('inert','');else el.removeAttribute('inert')});drawerInert=[];
+ if(wasOpen&&restore&&menuReturn?.isConnected)menuReturn.focus({preventScroll:true});menuReturn=null
+}
+function showMenu(trigger){
+ const sidebar=document.querySelector('#sidebar');if(!sidebar)return;
+ if(document.body.classList.contains('kv-drawer-open'))return closeMenu(true);
+ if(innerWidth>=821)return;
+ menuReturn=trigger||bar?.querySelector('[data-menu]');sidebar.classList.add('open');sidebar.setAttribute('role','dialog');sidebar.setAttribute('aria-modal','true');
+ document.body.classList.add('kv-drawer-open');if(backdrop)backdrop.hidden=false;
+ menuButtons().forEach(b=>b.setAttribute('aria-expanded','true'));
+ drawerInert=[document.querySelector('.main'),bar].filter(Boolean).map(el=>[el,el.hasAttribute('inert')]);
+ drawerInert.forEach(([el])=>el.setAttribute('inert',''));
+ menuItems(sidebar)[0]?.focus({preventScroll:true})
+}
+function refreshMobile(path=location.hash){
+ if(!bar)return;const links=[...bar.querySelectorAll('a')],winner=pickRoute(links.map(a=>shortRoute(a.hash)),path);
+ let marked=false;
+ links.forEach(a=>{const current=!marked&&shortRoute(a.hash)===winner;marked=marked||current;a.classList.toggle('active',current);if(current)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ bar.querySelector('[data-menu]')?.classList.toggle('has-current',!marked)
+}
+function configureMobile(choices){
+ if(!bar)return;const links=[...bar.querySelectorAll('a')];
+ choices.forEach(([id,label],i)=>{const a=links[i+1];if(!a)return;a.href='#'+id;a.innerHTML=iconForRoute(id);const text=document.createElement('span');text.textContent=label;a.append(text);a.setAttribute('aria-label',navLabels[id]||label)});
+ refreshMobile()
+}
+function updateBreadcrumb(path=location.hash){
+ const p=shortRoute(path),base=p.split('/')[0],crumb=document.getElementById('crumb');if(!crumb)return;
+ const chosen=pickRoute(Object.keys(navLabels),p),context=navLabels[chosen]||'Академия';
+ const raw=base==='watchlist'?(p==='watchlist/sysadmin'?'Видеотека · системное администрирование':'Видеотека · информационная безопасность'):base==='home'?'Главная':base==='search'?'Глобальный поиск':document.querySelector('#app h1')?.textContent?.trim()||context;
+ const title=String(raw).replace(/\s+/g,' ').slice(0,160);
+ const parent=navGroups.find(g=>g[2].includes(chosen))?.[1]||'KERNVIK';
+ const overline=title===context?parent:context,old=crumb.getAttribute('data-kv-title');
+ if(old!==title+'|'+overline||!crumb.querySelector('.kv-crumb-title')){
+  const small=document.createElement('span'),strong=document.createElement('strong');
+  small.className='kv-crumb-context';small.textContent=overline;strong.className='kv-crumb-title';strong.textContent=title;
+  crumb.replaceChildren(small,strong);crumb.setAttribute('data-kv-title',title+'|'+overline);crumb.setAttribute('title',overline+' · '+title)
+ }
+ document.title=title+' · KERNVIK Security Academy';
+ if(pendingRouteFocus){pendingRouteFocus=false;const host=base==='watchlist'?library:document.getElementById('app');if(host){host.tabIndex=-1;host.focus({preventScroll:true})}}
+}
+function syncFocusControl(on){const b=document.querySelector('[data-drawer-action="focus"]');if(b){b.setAttribute('aria-pressed',String(on));b.querySelector('span').textContent=on?'Обычный режим':'Фокус'}}
 function makePlayer(){dialog=document.createElement('dialog');dialog.className='kv-player-dialog';dialog.setAttribute('aria-labelledby','kv-player-title');dialog.innerHTML='<header><div><p>Видеоплеер</p><h2 id="kv-player-title"></h2></div><button type="button" class="ghost" aria-label="Закрыть плеер">✕</button></header><div class="kv-player-slot"></div><footer><p>Если ролик недоступен во встроенном плеере, открой оригинал.</p><div class="kv-player-actions"><a class="btn" target="_blank" rel="noopener noreferrer">Открыть на платформе ↗</a><button type="button" class="primary kv-player-mark">✓ Просмотрено</button></div></footer>';document.body.append(dialog);dialog.querySelector('header button').onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});dialog.addEventListener('close',()=>{dialog.querySelector('.kv-player-slot').replaceChildren();dialog.querySelector('.kv-player-mark').onclick=null;try{lastFocus?.focus({preventScroll:true})}catch{}lastFocus=null});}
 function play(raw,title,mark,focus){const url=embedURL(raw);if(!url||!navigator.onLine)return false;if(!dialog)makePlayer();lastFocus=focus||document.activeElement;dialog.querySelector('h2').textContent=title;dialog.querySelector('footer a').href=raw;const btn=dialog.querySelector('.kv-player-mark');btn.hidden=typeof mark!=='function';btn.onclick=()=>{mark?.();dialog.close()};const player=document.createElement('iframe');player.title=title;player.referrerPolicy='strict-origin-when-cross-origin';player.allow='encrypted-media; picture-in-picture; fullscreen';player.allowFullscreen=true;player.src=url;dialog.querySelector('.kv-player-slot').replaceChildren(player);if(!dialog.open)dialog.showModal();return true;}
 function expandMedia(parsed,data){
@@ -107,6 +205,7 @@ function expandMedia(parsed,data){
  }
 }
 function patchVideo31(code){return code
+ .replace('JSON.parse(await file.text())','await parent.KVIntegrated.readProgressImport(file)')
  .replace("['queue','archive','sources'].includes(next)","['all','queue','archive','recent','sources'].includes(next)")
  .replace("catalog.hidden=view==='sources';sourcesPanel.hidden=view!=='sources';","catalog.hidden=view==='sources'||view==='recent';sourcesPanel.hidden=view!=='sources';document.querySelector('#recentPanel').hidden=view!=='recent';")
  .replace("(view==='archive'?done:!done)","(view==='all'||(view==='archive'?done:!done))")
@@ -119,26 +218,42 @@ function patchVideo31(code){return code
  .replaceAll("cards.find(c=>c.dataset.id===id).querySelector('a').getAttribute('href')","(cards.find(c=>c.dataset.id===id)?.querySelector('a')?.getAttribute('href')||'https://rutube.ru/video/'+id.slice(3)+'/')")
  }
 let supplement;
-function mount(){if(frame)return;const parsed=new DOMParser().parseFromString(source,'text/html');expandMedia(parsed,supplement);const allowed=new Set(['assets/pwa.js','assets/sync-core.js','assets/cloud-sync.js']);for(const old of parsed.querySelectorAll('script')){const src=old.getAttribute('src');if(src&&!allowed.has(src))throw Error('Неожиданный скрипт видеотеки');if(src==='assets/pwa.js'){old.remove();continue}const script=parsed.createElement('script');if(src)script.src=new URL(src,location.href).href;else{const url=URL.createObjectURL(new Blob([patchVideo31(old.textContent)],{type:'text/javascript'}));urls.push(url);script.src=url;}old.replaceWith(script);}
+function mount(){if(frame)return;const parsed=new DOMParser().parseFromString(source,'text/html');parsed.title=window.KVRelease?.watchlistTitle||'KERNVIK — Видеотека';expandMedia(parsed,supplement);const allowed=new Set(['assets/pwa.js','assets/sync-core.js','assets/cloud-sync.js']);for(const old of parsed.querySelectorAll('script')){const src=old.getAttribute('src');if(src&&!allowed.has(src))throw Error('Неожиданный скрипт видеотеки');if(src==='assets/pwa.js'){old.remove();continue}const script=parsed.createElement('script');if(src)script.src=new URL(src,location.href).href;else{const url=URL.createObjectURL(new Blob([patchVideo31(old.textContent)],{type:'text/javascript'}));urls.push(url);script.src=url;}old.replaceWith(script);}
 const css=parsed.createElement('link');css.rel='stylesheet';css.href=asset('library.css');parsed.head.append(css);for(const node of parsed.querySelectorAll('link[rel="stylesheet"]')){if(!node.getAttribute('href').startsWith('https:'))node.href=new URL(node.getAttribute('href'),location.href).href;}
 const bridge=parsed.createElement('script');bridge.src=asset('library.js');parsed.body.append(bridge);
 frame=document.createElement('iframe');frame.title='Видеотека KERNVIK';frame.allow='fullscreen';frame.srcdoc='<!doctype html>'+parsed.documentElement.outerHTML;frame.addEventListener('load',()=>{urls.forEach(URL.revokeObjectURL);urls=[];try{window.KVIntegrated.theme();if(!frame.contentWindow.KVProgress)library.dataset.error='true'}catch{library.dataset.error='true'}});library.append(frame);}
 function route(r){currentRoute=r;if(window.KVProgress?.writable?.()===false)storageNotice(false);
  document.body.classList.toggle('reading20',r==='lesson');
  const toggle=document.getElementById('fold20');
- if(toggle)toggle.setAttribute('aria-expanded',String(!document.body.classList.contains('fold20')));const open=r==='watchlist';document.body.classList.toggle('kv-library-active',open);library.hidden=!open;closeMenu();const active=(['map','theory','practice','tools','studio','soc','exams','exam','work','skills','insights','memory','cards','adaptive','mistakes','mastery','lesson','lab'].includes(r)?'ib':r);for(const link of bar.querySelectorAll('a')){const yes=link.hash==='#'+active;link.classList.toggle('active',yes);if(yes)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
- if(open){document.querySelector('#crumb').textContent='Видеотека';try{mount();frame?.contentWindow.KVTrack31?.select(location.hash==='#watchlist/sysadmin'?'sysadmin':'ib')}catch{library.dataset.error='true'}window.KVIntegrated.theme();}else {if(dialog?.open)dialog.close();document.querySelector('#kv-file-player[open]')?.close()}}
+ if(toggle)toggle.setAttribute('aria-expanded',String(!document.body.classList.contains('fold20')));
+ const open=r==='watchlist';document.body.classList.toggle('kv-library-active',open);library.hidden=!open;closeMenu();refreshMobile();
+ if(open){try{mount();frame?.contentWindow.KVTrack31?.select(location.hash==='#watchlist/sysadmin'?'sysadmin':'ib')}catch{library.dataset.error='true'}window.KVIntegrated.theme();}else {if(dialog?.open)dialog.close();document.querySelector('#kv-file-player[open]')?.close()}updateBreadcrumb()
+}
 function theme(){try{if(frame)frame.contentDocument.documentElement.dataset.theme=document.documentElement.dataset.theme||'dark'}catch{}}
 function setup(raw,media){const ux=document.createElement("link");ux.rel="stylesheet";ux.href=asset("ux35.css");document.head.append(ux);const pro=document.createElement("link");pro.rel="stylesheet";pro.href=asset("pro39.css");document.head.append(pro);KV39.init(media);KV44.init(media);const progressLabel=document.getElementById('sidePct')?.previousElementSibling;if(progressLabel)progressLabel.textContent='Прогресс ИБ';source=raw;supplement=media;KV37.init(media);KV38.init(media);KVWork.init(media);KVDstu.init(media);KVCareer.init(media);KVHomelab.init(media);KVCDC.init(media);const cdc=document.createElement("link");cdc.rel="stylesheet";cdc.href=asset("cdc.css");document.head.append(cdc);const hl=document.createElement("link");hl.rel="stylesheet";hl.href=asset("homelab.css");document.head.append(hl);const care=document.createElement("link");care.rel="stylesheet";care.href=asset("career.css");document.head.append(care);document.body.classList.add('kv-academy-shell');const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=asset('integrated.css');document.head.append(sheet);
 library=document.createElement('section');library.id='kv-integrated-library';library.hidden=true;library.innerHTML='<p class="kv-library-error">Не удалось загрузить видеотеку. <button type="button">Повторить</button></p>';library.querySelector('button').onclick=()=>{frame?.remove();frame=null;delete library.dataset.error;mount()};document.querySelector('.main').append(library);
-const fold=document.createElement('button');fold.id='fold20';fold.className='ghost';fold.textContent='☰';fold.title='Свернуть или раскрыть меню';fold.setAttribute('aria-label',fold.title);fold.setAttribute('aria-controls','sidebar');
+const fold=document.createElement('button');fold.id='fold20';fold.className='ghost';fold.innerHTML=icons.menu;fold.title='Свернуть или раскрыть меню';fold.setAttribute('aria-label',fold.title);fold.setAttribute('aria-controls','sidebar');
  document.body.classList.toggle('fold20',localStorage.getItem('kv-fold20')==='1');
- fold.onclick=()=>{const hide=document.body.classList.toggle('fold20');localStorage.setItem('kv-fold20',hide?'1':'0');fold.setAttribute('aria-expanded',String(!hide))};
+ fold.onclick=()=>{const hide=document.body.classList.toggle('fold20');try{localStorage.setItem('kv-fold20',hide?'1':'0')}catch{}fold.setAttribute('aria-expanded',String(!hide))};
  document.getElementById('crumb').before(fold);
- bar=document.createElement('nav');bar.className='kv-mobile-nav';bar.setAttribute('aria-label','Быстрая навигация');for(const [id,label] of [['home','Главная'],['sysadmin','Сисадмин'],['ib','ИБ'],['english','Английский']]){const a=document.createElement('a');a.href='#'+id;a.innerHTML=(icons[id]||icons[({sysadmin:'map',ib:'theory',english:'theory'})[id]])+'<span>'+label+'</span>';bar.append(a);}const menu=document.createElement('button');menu.type='button';menu.dataset.menu='';menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-controls','sidebar');menu.innerHTML=icons.menu+'<span>Меню</span>';menu.onclick=showMenu;bar.append(menu);document.body.append(bar);
-backdrop=document.createElement('button');backdrop.className='kv-menu-backdrop';backdrop.type='button';backdrop.setAttribute('aria-label','Закрыть меню');backdrop.hidden=true;backdrop.onclick=()=>closeMenu(true);document.body.append(backdrop);
-for(const [id,label,name] of [['searchBtn','Поиск','search'],['themeBtn','Переключить тему','theme']]){const b=document.getElementById(id);b.setAttribute('aria-label',label);b.innerHTML=icons[name]+'<span>'+ (name==='search'?'Поиск':'Тема')+'</span>'}
-document.addEventListener('keydown',e=>{const sidebar=document.querySelector('#sidebar');if(!sidebar?.classList.contains('open'))return;if(e.key==='Escape'){e.preventDefault();closeMenu(true);return}if(e.key==='Tab'){const items=menuItems(sidebar);if(!items.length){e.preventDefault();closeMenu(true);return}const first=items[0],last=items.at(-1),a=document.activeElement;if(e.shiftKey&&(a===first||!sidebar.contains(a))){e.preventDefault();last.focus()}else if(!e.shiftKey&&(a===last||!sidebar.contains(a))){e.preventDefault();first.focus()}}});document.querySelector('#sidebar').addEventListener('click',e=>{if(e.target.closest('a'))closeMenu(true)});window.addEventListener('resize',()=>{if(innerWidth>=821)closeMenu(false)});new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+ const topMenu=document.getElementById('menuBtn'),sidebar=document.getElementById('sidebar');
+ sidebar.setAttribute('aria-label','Навигация академии');
+ if(topMenu){topMenu.innerHTML=icons.menu;topMenu.setAttribute('aria-controls','sidebar');topMenu.setAttribute('aria-expanded','false');topMenu.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();showMenu(topMenu)},true)}
+ const drawerClose=document.createElement('button');drawerClose.type='button';drawerClose.className='ghost kv-drawer-close';drawerClose.innerHTML=icons.close;drawerClose.setAttribute('aria-label','Закрыть меню');drawerClose.onclick=()=>closeMenu(true);sidebar.querySelector('.brand')?.append(drawerClose);
+ const drawerTools=document.createElement('div');drawerTools.className='kv-drawer-tools';sidebar.querySelector('.sidebottom')?.before(drawerTools);
+ for(const [id,label,icon] of [['theme','Тема','theme'],['focus','Фокус','focus']]){
+  const b=document.createElement('button');b.type='button';b.className='ghost';b.dataset.drawerAction=id;b.innerHTML=icons[icon]+'<span>'+label+'</span>';b.onclick=()=>document.getElementById(id==='theme'?'themeBtn':'kv35-focus')?.click();drawerTools.append(b)
+ }
+ bar=document.createElement('nav');bar.className='kv-mobile-nav';bar.setAttribute('aria-label','Быстрая навигация');for(const [id,label] of [['home','Главная'],['sysadmin','Сисадмин'],['ib','ИБ'],['english','Английский']]){const a=document.createElement('a');a.href='#'+id;a.innerHTML=iconForRoute(id);const text=document.createElement('span');text.textContent=label;a.append(text);a.setAttribute('aria-label',navLabels[id]);bar.append(a)}
+ const menu=document.createElement('button');menu.type='button';menu.dataset.menu='';menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-controls','sidebar');menu.innerHTML=icons.menu+'<span>Меню</span>';menu.onclick=()=>showMenu(menu);bar.append(menu);document.body.append(bar);
+ backdrop=document.createElement('button');backdrop.className='kv-menu-backdrop';backdrop.type='button';backdrop.tabIndex=-1;backdrop.setAttribute('aria-label','Закрыть меню');backdrop.hidden=true;backdrop.onclick=()=>closeMenu(true);document.body.append(backdrop);
+ for(const [id,label,name] of [['searchBtn','Поиск','search'],['themeBtn','Переключить тему','theme']]){const b=document.getElementById(id);b.setAttribute('aria-label',label);b.innerHTML=icons[name]+'<span>'+ (name==='search'?'Поиск':'Тема')+'</span>'}
+ document.addEventListener('keydown',e=>{if(!document.body.classList.contains('kv-drawer-open'))return;if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeMenu(true);return}if(e.key==='Tab'){const items=menuItems(sidebar);if(!items.length){e.preventDefault();closeMenu(true);return}const first=items[0],last=items.at(-1),a=document.activeElement;if(e.shiftKey&&(a===first||!sidebar.contains(a))){e.preventDefault();last.focus()}else if(!e.shiftKey&&(a===last||!sidebar.contains(a))){e.preventDefault();first.focus()}}},true);
+ sidebar.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a||!document.body.classList.contains('kv-drawer-open'))return;const same=shortRoute(a.hash)===shortRoute(location.hash);pendingRouteFocus=!same;closeMenu(same)});
+ window.addEventListener('resize',()=>{if(innerWidth>=821)closeMenu(false)});new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+ const viewport=window.visualViewport;
+ if(viewport){const keyboard=()=>{const active=document.activeElement;document.body.classList.toggle('kv-keyboard-open',innerWidth<821&&!!active?.matches('input,textarea,[contenteditable=true]')&&innerHeight-viewport.height>120)};viewport.addEventListener('resize',keyboard);document.addEventListener('focusin',keyboard);document.addEventListener('focusout',()=>requestAnimationFrame(keyboard))}
+ window.KVRelease?.apply(document);
 document.addEventListener('click',e=>{const a=e.target.closest('a[href="watchlist.html"]');if(a){e.preventDefault();location.hash='watchlist';closeMenu()}});
 }
 // Add recall practice without changing graded quizzes or existing card keys.
@@ -154,7 +269,7 @@ function reviewItems(lesson){
 }
 function expandPractice(code){
  return code
- .replace('l.quiz.forEach((q,i)=>{','window.KVIntegrated.reviewItems(l).forEach((q,i)=>{')
+ .replace('l.quiz.forEach((q,i)=>{','Array.from({length:Math.max(l.quiz.length,10)}).forEach((q,i)=>{')
  .replace('const MEM_BANK=C.lessons.flatMap(l=>l.quiz.map','const MEM_BANK=C.lessons.flatMap(l=>window.KVIntegrated.reviewItems(l).map')
  .replace('r.total<=114','r.total<=380')
  .replace('114 карточек из контрольных вопросов курса.',"'+MEM_BANK.length+' карточек для самопроверки.")
@@ -346,19 +461,28 @@ function academyHomeSA(){
  ${[['cdc','Cyber Defense Center','50 расследований · SOC L1'],['homelab','Homelab','30 пошаговых лабораторных на ПК'],['career','Career Mode','Терминалы, собеседования и рабочие смены'],['company','Виртуальная IT-компания','18 заявок · 20 серверов'],['dstu','Магистратура ДГТУ 2027','75 тем'],['watchlist','Видеотека','Видео и загрузки'],['knowledge','Моя база знаний','Записи, закладки и выделения'],['calendar','Календарь','Время занятий'],['ready','Без интернета','Офлайн-копия и проверки'],['notes','Конспекты','Учебная библиотека'],['search','Глобальный поиск','По всем материалам'],['settings','Настройки','Прогресс и экспорт']].map(([id,title,sub])=>`<a href="#${id}"><strong>${title}</strong><small>${sub}</small></a>`).join('')}
  </div></section></div>`;
 }
+const navOpen=new Map([['courses',true]]);let lastNavPath='';
 function groupMenu(active){
- const nav=document.querySelector('#nav');if(!nav)return;
- const remaining=new Map(Array.from(nav.querySelectorAll('a.navlink')).map(a=>[a.getAttribute('href').replace(/^#/,''),a]));
+ const nav=document.querySelector('#nav');if(!nav)return;nav.setAttribute('aria-label','Разделы академии');
+ const remaining=new Map(Array.from(nav.querySelectorAll('a.navlink')).map(a=>[shortRoute(a.getAttribute('href')),a]));
+ for(const id of newNav)if(!remaining.has(id)){const a=document.createElement('a');a.className='navlink';a.href='#'+id;remaining.set(id,a)}
+ const path=shortRoute(location.hash),chosen=pickRoute(remaining.keys(),path,active),changed=path!==lastNavPath;lastNavPath=path;
  nav.replaceChildren();const make=(parent,tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;parent.append(e);return e};
- const primary=make(nav,'div');primary.className='academy-nav-primary';
- for(const id of ['home','campus','pro','study','sysadmin','ib','english','shift','hub']){const a=remaining.get(id);if(!a)continue;remaining.delete(id);a.classList.add('academy-nav-track','nav-track-'+id);primary.append(a);if(id===active)a.setAttribute('aria-current','page')}
- function group(title,ids){const d=make(nav,'details');d.className='academy-nav-group';make(d,'summary',title);let selected=false;for(const id of ids){const a=remaining.get(id);if(!a)continue;remaining.delete(id);d.append(a);if(id===active){selected=true;a.setAttribute('aria-current','page')}}d.open=selected;if(d.querySelectorAll('a').length===0)d.remove()}
- group('Практика и карьера',['company','career','homelab','cdc']);
- group('ИБ · обучение и практика',['map','theory','practice','tools','studio','soc','exams','work','skills','insights','memory','cards','adaptive','mistakes','mastery']);
- group('Мой прогресс',['calendar','profile','bosses','achievements','inventory']);
- group('Материалы и подготовка',['dstu','watchlist','videos','knowledge','notes','resources','thesis']);
- group('Хранилище и настройки',['ready','settings']);
- if(remaining.size)group('Дополнительно',Array.from(remaining.keys()));
+ function move(parent,id){
+  const a=remaining.get(id);if(!a)return false;remaining.delete(id);
+  const old=a.textContent.trim(),counter=a.querySelector('#memoryNavCount');a.classList.remove('active');a.removeAttribute('aria-current');
+  a.replaceChildren();decorateRouteIcon(a,id);make(a,'span',navLabels[id]||old).className='kv-nav-label';
+  if(counter)a.append(counter);a.classList.toggle('active',id===chosen);if(id===chosen)a.setAttribute('aria-current','page');parent.append(a);return true
+ }
+ function group(key,title,ids,primary=false){
+  if(!ids.some(id=>remaining.has(id)))return;
+  const wrapper=make(nav,primary?'div':'details');wrapper.className=primary?'academy-nav-primary':'academy-nav-group';
+  if(primary)make(wrapper,'div',title).className='kv-nav-heading';
+  else {wrapper.dataset.navGroup=key;make(wrapper,'summary',title);wrapper.open=(changed&&ids.includes(chosen))||navOpen.get(key)===true;wrapper.addEventListener('toggle',()=>{if(wrapper.isConnected)navOpen.set(key,wrapper.open)})}
+  const items=make(wrapper,'div');items.className='kv-nav-items';ids.forEach(id=>move(items,id))
+ }
+ navGroups.forEach(([key,title,ids])=>group(key,title,ids,key==='quick'));
+ if(remaining.size)group('other','Дополнительно',Array.from(remaining.keys()))
 }
 
 let detach25=()=>{},jump25='',query25='',filter25='Все',index25;
@@ -587,7 +711,15 @@ function correctCourse(course,pack=supplement?.coreCorrections47){
  }
  return applied;
 }
-function patchAcademy(code){code=code.replace('const C=window.COURSE,','window.KVIntegrated.correctCourse(window.COURSE);const C=window.COURSE,');code=expandPractice(code)
+async function readProgressImport(file){
+ // The ordinary progress export is localStorage-sized. Reject pathological or
+ // prototype-bearing archives before the legacy application reads their fields.
+ if(!file||!Number.isFinite(file.size)||file.size>32*1024*1024)throw Error('Файл прогресса слишком большой.');
+ const value=JSON.parse(await file.text());if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Неверный формат прогресса.');
+ const stack=[[value,0]];let keys=0;while(stack.length){const [node,depth]=stack.pop();if(depth>60)throw Error('Слишком сложная структура файла.');for(const k of Object.keys(node)){if(++keys>500000)throw Error('Слишком много записей в файле.');if(k==='__proto__'||k==='prototype'||k==='constructor')throw Error('Недопустимый ключ в файле прогресса.');const v=node[k];if(v&&typeof v==='object')stack.push([v,depth+1]);}}
+ return value;
+}
+function patchAcademy(code){code=code.replace('validated(JSON.parse(await f.text()))','validated(await window.KVIntegrated.readProgressImport(f))');code=code.replace('const C=window.COURSE,','window.KVIntegrated.correctCourse(window.COURSE);const C=window.COURSE,');code=expandPractice(code)
  .replace('window.KVProgress={section:', 'window.KVProgress={writable:()=>storageOK,section:')
  .replace('catch(e){storageOK=false}updateSide();','catch(e){storageOK=false}window.KVIntegrated.storageNotice(storageOK);updateSide();')
 
@@ -607,6 +739,9 @@ function patchAcademy(code){code=code.replace('const C=window.COURSE,','window.K
  .replace("errors:'Ошибки'", "errors:'Ошибки',weekly:'Проверка недели'")
  .replace('S=v;theme(S.theme);render();', 'S=v;theme(S.theme);save();render();')
  .replace('nav(active);','nav(active);window.KVIntegrated.groupMenu(active);')
+ .replace("$('#menuBtn').onclick=()=>$('#sidebar').classList.toggle('open');","$('#menuBtn').onclick=e=>window.KVIntegrated.showMenu(e.currentTarget);")
+ .replace("$('#sidebar').classList.remove('open');const fn=","window.KVIntegrated.closeMenu(false);const fn=")
+ .replace("if(e.key==='Escape'){ $('#sidebar').classList.remove('open'); closeLevelUp(); }","if(e.key==='Escape'){window.KVIntegrated.closeMenu(true);closeLevelUp();}")
  .replace('home:renderHome,','home:academyHomeSA,campus:id=>KV44.render({A,C,S,save,lessonDone},id),pro:id=>KV39.render({A,C,S,save,lessonDone,achievementList,exportProgress,rank:rankState().cur.name,xp:calcXP()},id),study:id=>KV38.render({A,C,S,save,validated,exportProgress},id),shift:id=>KV37.render({A,C,S,save,lessonDone},id),hub:id=>KV36.render({A,C,S,save,lessonDone,exportProgress},id),cdc:id=>KVCDC.render(A,S,save,id),homelab:id=>KVHomelab.render(A,S,save,id),career:id=>KVCareer.render(A,S,save,id,{C,lessonDone}),company:id=>KVWork.company(A,S,save,id),ib:overview20,sysadmin:id=>KVWork.sysadmin(A,S,save,id),skills:skills24,studio:id=>KVWork.studio(A,S,save,id),insights:insights21,dstu:()=>KVDstu.render(A,S,save),ready:()=>KVWork.ready(A,exportProgress),soc:()=>KVWork.soc(A),english:()=>KVWork.english(A,S,save),work:()=>KVWork.work({A,C,S,MEM_BANK,memStats,memEnroll,labOf,nextLesson,lessonDone,labDone,examDone}),');if(code.includes('function render(){const [r,id]=location.hash')){code=code.replace('function noteTitle(k){','function noteTitle(k){if(k.startsWith("vault:"))return window.KVNotes?.title(+k.slice(6))||k;').replace('notes:renderNotes,', 'notes:window.KVNotes?()=>window.KVNotes.render({A,C,S,save,lessonDone,moduleDone,labDone,examDone,lessonsOf,labOf,renderNotes,download,exportProgress,bindCommon,esc,noteTitle}):renderNotes,').replaceAll('href="watchlist.html"','href="#watchlist"').replace('class="navlink" href="#watchlist"', "class=\"navlink ${active==='watchlist'?'active':''}\" href=\"#watchlist\"").replace('fn(id);bindCommon();updateSide();window.scrollTo(0,0)',"KVDstu.stop();KVWork.stop();if(route!=='watchlist'){fn(id);bindCommon();}updateSide();window.KVIntegrated.route(route);window.KVIntegrated.library25({A,C,S,save,noteTitle,exportProgress,storage:()=>storageOK},route);window.KVUX35?.afterRender({A,C,S,lessonDone,labDone,labOf,nextLesson,exportProgress,save},route);window.scrollTo(0,0)").replace('if(!enabled||document.hidden||time-last<33)return','if(!enabled||document.hidden||document.body.classList.contains("eco38")||document.body.classList.contains("reading39")||document.body.classList.contains("kv35-focus")||matchMedia("(prefers-reduced-motion: reduce)").matches||document.body.classList.contains("kv-library-active")||document.querySelector(".kv-player-dialog[open]")||time-last<(innerWidth<821?65:33))return');}if(code.includes('function bindLessonVideos(){'))code=code.replace("const opening=player.hidden;", "if(window.KVIntegrated.embedURL(video.url)&&navigator.onLine){window.KVIntegrated.play(video.url,video.title,()=>{const check=[...section.querySelectorAll('[data-lv-check]')].find(x=>x.dataset.lvCheck===video.id);if(check&&!check.checked){check.checked=true;check.dispatchEvent(new Event('change',{bubbles:true}));}},button);return;}const opening=player.hidden;");return code;}
 function storageNotice(ok){
  let n=document.getElementById('kv-write-warning');
@@ -617,5 +752,5 @@ function storageNotice(ok){
  const a=document.createElement('a');a.textContent='Экспорт прогресса';a.href='#settings';n.append(a);
  document.body.prepend(n)
 }
-window.KVIntegrated={correctCourse,expandMedia,patchVideo31,groupMenu,storageNotice,library25,reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
+window.KVIntegrated={readProgressImport,routeCandidates,pickRoute,iconForRoute,decorateRouteIcon,refreshMobile,configureMobile,updateBreadcrumb,syncFocusControl,showMenu,closeMenu,correctCourse,expandMedia,patchVideo31,groupMenu,storageNotice,library25,reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
 })();

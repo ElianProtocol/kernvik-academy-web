@@ -11,7 +11,7 @@ function storage(entries={}){
 const source=()=>storage({
  'kv-cloud-session-v1':session(owner),'kv-tablet-key-v1':'never-export','kernvik-vault-v1':'never-export',
  'kernvik-academy-v1':progress,'kernvik-watchlist-v1':'{"video":true}','kernvik:local-video:v1':'["abc"]','kv-offline-links-v1':'{"file-a":"abc"}','kernvik:position:abc':'32',
- ['kv-cloud-v1:'+owner+':academy']:'{"revision":1,"payload":{"lesson":1}}',
+ ['kv-cloud-v1:'+owner+':academy']:JSON.stringify({revision:1,payload:JSON.parse(progress)}),
  ['kv-queue22:'+owner]:'{"ids":["abc"],"quality":"720"}',['kv-queue22:'+other]:'{"ids":["other"]}'
 });
 const payload=()=>({format:M.FORMAT,owner,entries:M.collect(source(),owner),snapshots:[snapshot]});
@@ -39,4 +39,26 @@ test('failed snapshot import rolls back only new local writes and does not erase
  const dest=storage({'kv-cloud-session-v1':session(owner),'kernvik-watchlist-v1':'{"video":true}'});
  await assert.rejects(M.apply(payload(),owner,dest,adapter([],true)),/quota/);
  assert.equal(dest.getItem('kernvik-watchlist-v1'),'{"video":true}');assert.equal(dest.getItem('kernvik-academy-v1'),null);
+});
+test('rejects malformed, prototype-bearing and unsupported progress records before any write',async()=>{
+ const dest=storage({'kv-cloud-session-v1':session(owner)}),p=payload();
+ for(const entry of [
+  ['kernvik-academy-v1','{"version":999,"lessons":{}}'],
+  ['kernvik-academy-v1','{"version":6,"lessons":{},"meta":{"__proto__":{"bad":true}}}'],
+  ['kv-offline-links-v1','{"file-a":42}'],
+  ['kernvik:local-video:v1','[{}]'],
+  ['kv-video38:'+owner,'[]'],
+  ['kv-timestamps:abc','[[-10,"bad"]]'],
+  ['kernvik:playback:v2','{"clips":{"abc":[[12,1]]},"days":{}}']
+ ]){
+  const modified={...p,entries:[...p.entries.filter(x=>x[0]!==entry[0]),entry]};
+  await assert.rejects(M.apply(modified,owner,dest,adapter()),/недопустим/i);
+  assert.equal(dest.getItem('kernvik-academy-v1'),null);
+ }
+});
+test('account change during snapshot commit rolls back both newly inserted local records and snapshots',async()=>{
+ const dest=storage({'kv-cloud-session-v1':session(owner),'kernvik-watchlist-v1':'{"video":true}'}),snapshots=[];
+ const transient={list:async()=>snapshots,insert:async rows=>{snapshots.push(...rows);dest.setItem('kv-cloud-session-v1',session(other))},removeInserted:async rows=>{for(const r of rows){const i=snapshots.indexOf(r);if(i>=0)snapshots.splice(i,1)}}};
+ await assert.rejects(M.apply(payload(),owner,dest,transient),/Аккаунт изменился/);
+ assert.equal(dest.getItem('kernvik-academy-v1'),null);assert.equal(dest.getItem('kernvik-watchlist-v1'),'{"video":true}');assert.equal(snapshots.length,0);
 });
