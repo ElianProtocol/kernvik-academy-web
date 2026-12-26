@@ -75,7 +75,7 @@ function home(ctx){
  const title=track==='lesson'&&C.lessons.find(l=>String(l.id)===unit)?.title;
  const number=unit.match(/^(lesson-|lab-|case-|day|)(\d+)$/);
  const detail=number&&({lesson:'Урок',lab:'Лабораторная','lesson-':'Урок','lab-':'Лабораторная','case-':'Расследование',day:'День'})[number[1]||track];
- el(left,'small','KERNVIK ACADEMY  /  3.7','kv35-kicker');
+ el(left,'small','KERNVIK ACADEMY  /  3.8','kv35-kicker');
  el(left,'h1',title||course);
  el(left,'p',title?course:detail?detail+' '+number[2]:resume?'Последний открытый раздел':'Выбери тему для занятий');
  const actions=el(left,'div',null,'kv35-actions');
@@ -121,7 +121,7 @@ function storage(ctx){
  diagnostics(panel).catch(()=>{out.textContent='Не удалось проверить хранилище.'});
 }
 function afterRender(ctx,route){
- try{KV36.theme(ctx.S);KV37.decorate(ctx.A,ctx.S,route);toolbar();recordRoute(location.hash.slice(1));if(route==='home')home(ctx);if(route==='ready')storage(ctx)}catch(e){console.warn('Academy 3.5 UI:',e)}
+ try{KV36.theme(ctx.S);KV37.decorate(ctx.A,ctx.S,route);toolbar();recordRoute(location.hash.slice(1));if(route==='home')home(ctx);if(route==='ready')storage(ctx);KV38.decorate(ctx,route)}catch(e){console.warn('Academy 3.5 UI:',e)}
 }
 window.KVUX35={afterRender,allowedRoute};
 })();

@@ -478,6 +478,27 @@ async function removeFile(x){
  }catch{info.textContent='Нет подтверждения удаления. Проверь папку.'}
  finally{busy=false;await scanFolder()}
 }
+const shelf38=el('div',dashboard);shelf38.className='kv-tools';
+const key38='kv-video38:'+JSON.parse(localStorage.getItem('kv-cloud-session-v1')||'null')?.user?.id;
+let lists38=[{name:'★ Избранное',ids:[]}];
+try{const data=JSON.parse(localStorage.getItem(key38));if(Array.isArray(data)&&data.length&&data.every(x=>typeof x.name==='string'&&Array.isArray(x.ids)))lists38=data}catch{}
+const collection38=select(shelf38,'Плейлист',[['-1','Все плейлисты'],...lists38.map((x,i)=>[String(i),x.name])],'-1');
+const size38=select(shelf38,'Продолжительность',[['any','Любая длина'],['short','До 15 минут'],['mid','15–45 минут'],['long','От 45 минут'],['unknown','Длина неизвестна']],'any');
+const level38=select(shelf38,'Сложность',[['any','Любой уровень'],['0','Базовый'],['1','Средний'],['2','Продвинутый']],'any');
+const play38=button(shelf38,'Воспроизвести список'),info38=el('small',shelf38);
+const levelOf38=x=>/продвинут|эксперт|углубл|advanced|кластер|kubernetes/i.test(x.title)?2:/основ|введен|начина|нуля|первый|базов|знакомств/i.test(x.title)?0:1;
+function persist38(){try{localStorage.setItem(key38,JSON.stringify(lists38));refreshOffline()}catch{info38.textContent='Не удалось сохранить плейлист. Проверь место.'}}
+button(shelf38,'Новый плейлист').onclick=()=>{const name=prompt('Название плейлиста')?.trim().slice(0,55);if(!name||lists38.some(x=>x.name===name))return;const i=lists38.push({name,ids:[]})-1;collection38.add(new Option(name,i));collection38.value=i;persist38()};
+for(const x of [collection38,size38,level38])x.onchange=()=>refreshOffline();
+function matches38(x){
+ const group=lists38[collection38.value],n=x.seconds;
+ return (!group||group.ids.includes(x.id))&&(level38.value==='any'||+level38.value===levelOf38(x))&&({any:true,unknown:!n,short:n>0&&n<900,mid:n>=900&&n<2700,long:n>=2700})[size38.value]
+}
+function controls38(actions,id){
+ function toggle(group,label){const has=group.ids.includes(id);button(actions,(has?'✓ ':'+ ')+label).onclick=()=>{if(has)group.ids=group.ids.filter(x=>x!==id);else group.ids.push(id);persist38()}}
+ toggle(lists38[0],'Избранное');
+ if(lists38.length>1){const menu=select(actions,'Добавить или убрать',[['','Плейлисты…'],...lists38.slice(1).map((x,i)=>[String(i+1),(x.ids.includes(id)?'Убрать · ':'Добавить · ')+x.name])],'');menu.onchange=()=>{const g=lists38[menu.value];if(!g)return;if(g.ids.includes(id))g.ids=g.ids.filter(x=>x!==id);else g.ids.push(id);persist38()}}
+}
 function refreshOffline(){
  if(!offline.hidden)normal.forEach(t=>t.setAttribute('aria-selected','false'));
  const entries=[];
@@ -518,17 +539,23 @@ function refreshOffline(){
  displayReport();
  const allLocal=subset.value!=='copies'?[]:[...files,...extraFiles].map(([id,f])=>({id,file:f,title:catalogCard(id)?.querySelector('h3').textContent||f.title,size:f.size,mediaId:f.name?.match(/\[([a-f0-9]{32}|[\w-]{11})\]\.[^.]+$/i)?.[1]}));
  const candidates=new Set(!allLocal.length?[]:local.filter(x=>allLocal.some(y=>x.id!==y.id&&((x.mediaId&&x.mediaId===y.mediaId)||(x.file.sample&&x.file.sample===y.file.sample)||(x.title===y.title&&x.size===y.size)))));
- const shown=entries.filter(x=>(!term||x.title.toLowerCase().includes(term))&&(subset.value==='resume'?x.t>0&&!x.done:subset.value==='done'?x.done:subset.value==='copies'?candidates.has(x):true));
+ const shown=entries.filter(matches38).filter(x=>(!term||x.title.toLowerCase().includes(term))&&(subset.value==='resume'?x.t>0&&!x.done:subset.value==='done'?x.done:subset.value==='copies'?candidates.has(x):true));
  shown.sort((a,b)=>direction*(order.value==='name'?a.title.localeCompare(b.title,'ru'):order.value==='duration'?b.seconds-a.seconds:b[order.value]-a[order.value]));
+ const group38=lists38[collection38.value];if(group38)shown.sort((a,b)=>group38.ids.indexOf(a.id)-group38.ids.indexOf(b.id));
+ const available38=shown.filter(x=>x.file).map(x=>x.id);
+ play38.disabled=!available38.length;play38.onclick=()=>openVideo(available38[0],available38.slice(1));
+ info38.textContent='Доступно '+available38.length+' из '+shown.length+' · осталось '+clock(shown.reduce((n,x)=>n+(x.done||!x.seconds?0:Math.max(0,x.seconds-x.t)),0))+' по известной длительности и позиции. Уровень оценён по названию.';
  list.replaceChildren();
  if(subset.value==='copies')el('p',list,'Показаны совпадения с файлами всего устройства. Сравни имена и размеры. Совпадает ID, часть содержимого или название и размер. Это могут быть разные версии.');
  for(const x of shown){
   const {id,file,title,done,seconds,t,date}=x;
-  const row=el('article',list);el('h3',row,title);
+  const row=el('article',list);el('h3',row,title);el('small',row,['Базовый','Средний','Продвинутый'][levelOf38(x)]);
   el('small',row,[!catalogCard(id)?'Общий файл':'',done?'Просмотрено':file?'Скачано':'Нет доступа к файлу',fileInfo(file),seconds?clock(seconds):'',date?new Date(date).toLocaleDateString('ru'):''].filter(Boolean).join(' · '));
   if(t>0&&!done)el('p',row,'Продолжить с '+clock(t));
+  if(subset.value==='copies'&&file)button(row,'Предпросмотр').onclick=()=>openVideo(id);
   if(file?.name){const detail=el('details',row);el('summary',detail,'Имя файла');el('small',detail,file.name)}
   const actions=el('div',row);
+  controls38(actions,id);
   button(actions,file?(t&&!done?'▶ Продолжить':'▶ Смотреть'):'Открыть файл').onclick=()=>openVideo(id);
   if(file){
    if(seconds)el('small',row,'Воспроизведено '+clock(coverage(id))+' · '+Math.min(100,Math.floor(coverage(id)*100/seconds))+'%');
@@ -813,7 +840,7 @@ function selectTrack(track,force=false){
  for(const name of new Set(active.map(c=>c.dataset.group)))el('option',group,name).value=name;
  const q=document.querySelector('#q');q.value='';platform.value='';for(const card of cards)card.removeAttribute('data-excluded');
  for(const option of platform.options)option.disabled=!!option.value&&!active.some(c=>c.dataset.sources.split(' ').includes(option.value));
- recentSearch.value='';channelSearch.value='';offlineSearch.value='';subset.value='all';
+ collection38.value='-1';size38.value=level38.value='any';recentSearch.value='';channelSearch.value='';offlineSearch.value='';subset.value='all';
  const stats=document.querySelectorAll('.stats b');if(stats.length>=2){stats[0].textContent=active.length;stats[0].nextElementSibling.textContent='материалов в разделе';stats[1].textContent=active.filter(c=>c.dataset.new==='1').length}
  const desc=document.querySelector('header p');if(desc)desc.textContent=track==='ib'?'Видео и подкасты по информационной безопасности.':'Видео по системному администрированию: Windows, Linux, сети, серверы, автоматизация и поддержка.';
  trackNote.textContent=track==='sysadmin'&&!active.length?'Обнови офлайн-копию в разделе «Без интернета», чтобы получить каталог.':'Выбирай видео, качество загрузки и очередь. Непривязанные файлы Termux доступны в «Офлайн» обоих разделов.';
