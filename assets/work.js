@@ -39,7 +39,7 @@ async function video(progress){
  return tickets.length;
 }
 function ready(A,backup){
- A.innerHTML=`<section class="card"><div class="eyebrow">Академия 3.2 · Хранилище</div>
+ A.innerHTML=`<section class="card"><div class="eyebrow">Академия 3.3 · Хранилище</div>
  <h1>Без интернета</h1><h2 role="status">Проверяем…</h2>
  <div id="kv-results"></div>
  <p>Для полной проверки введи пароль от офлайн-копии. Он используется только на этом устройстве.</p>
@@ -122,6 +122,7 @@ function ready(A,backup){
    else{
     row('Уроки',true,'Копия открылась, целостность курса и видеотеки подтверждена.');
     row('Системное администрирование 3.0',data.sysadmin30,data.sysadmin30?'130 уроков · 12 лабораторий · 1300 карточек':data.sysadmin?'Сохранён базовый курс 2.6 (36 уроков). Обнови копию.':'Обнови копию в меню облака.');
+    row('Homelab 3.3',data.homelab33,data.homelab33?'30 лабораторных · 180 шагов · 60 вопросов':'Обнови защищённую офлайн-копию.');
     row('Career Mode 3.2',data.career32,data.career32?'700 вопросов · 6 смен · 30 терминальных заданий · 4 сети · 6 SIEM-кейсов':'Обнови копию в меню облака.');
     row('Виртуальная IT-компания',data.company31,data.company31?'18 заявок · 54 решения · 20 узлов':'Обнови копию в меню облака.');
     row('Видео сисадминства',data.saVideos31,data.saVideos31?'100 ссылок на видео · файлы скачиваются отдельно':'Обнови копию в меню облака.');
@@ -976,7 +977,7 @@ function sysadmin30(A,S,save,id){
  function guide(host,m){const d=el(host,'details');d.className='sa-guide';el(d,'summary','Руководство по домашней лаборатории');labs[m].guide.forEach((g,j)=>{el(d,'h3','Шаг '+(j+1));el(d,'p',g)});}
  function modulesGrid(){const grid=el(root,'div');grid.className='sa-module-grid';modules.forEach(([name,desc,ids],m)=>{const a=el(grid,'a');a.className='card sa-module';a.href='#sysadmin/track-'+m;el(a,'small','Модуль '+(m+1)+' · '+moduleCount(m)+'/'+ids.length);el(a,'h2',name);el(a,'p',desc);meter(a,moduleCount(m),ids.length,name);el(a,'span','Открыть модуль →')})}
  function labsGrid(){const grid=el(root,'div');grid.className='sa-module-grid';labs.forEach((l,m)=>{const a=el(grid,'a');a.className='card sa-module';a.href='#sysadmin/lab-'+m;el(a,'small',labCount(m)+'/4 шагов');el(a,'h2',l.title);el(a,'p',modules[m][0]);meter(a,labCount(m),4,l.title);el(a,'span','В лабораторию →')})}
- if(!id){const h=header('Системное администрирование с нуля','Учебная дорожная карта — от ПК и сетей до серверов, доменной инфраструктуры, автоматизации, ИБ и первой работы.',['Все направления','home']);metrics(h,[[stats.done+' / 130','Уроки'],[stats.labs+' / 12','Лаборатории'],['12','Модулей']]);meter(h,stats.done,130,'Прогресс курса');const row=el(h,'div');row.className='actions';link(row,stats.done===130?'Повторить курс':stats.done?'Продолжить обучение':'Начать обучение','sysadmin/lesson-'+stats.next,true);link(row,'Career Mode','career',true);link(row,'Виртуальная IT-компания','company/it',true);link(row,'Видео сисадминства','watchlist/sysadmin');link(row,'Практикум','sysadmin/labs');link(row,'Расчетные тренажёры','sysadmin/drills');link(row,'Проверить офлайн','ready');note(h,'Теория, карточки и проверки работают офлайн. Командные задания моделируют вывод; настоящая ОС нужна для домашних лабораторий. Пройденные базовые уроки 2.6 не сброшены — расширенную проверку можно пройти отдельно.');modulesGrid();return}
+ if(!id){const h=header('Системное администрирование с нуля','Учебная дорожная карта — от ПК и сетей до серверов, доменной инфраструктуры, автоматизации, ИБ и первой работы.',['Все направления','home']);metrics(h,[[stats.done+' / 130','Уроки'],[stats.labs+' / 12','Лаборатории'],['12','Модулей']]);meter(h,stats.done,130,'Прогресс курса');const row=el(h,'div');row.className='actions';link(row,stats.done===130?'Повторить курс':stats.done?'Продолжить обучение':'Начать обучение','sysadmin/lesson-'+stats.next,true);link(row,'Homelab','homelab',true);link(row,'Career Mode','career',true);link(row,'Виртуальная IT-компания','company/it',true);link(row,'Видео сисадминства','watchlist/sysadmin');link(row,'Практикум','sysadmin/labs');link(row,'Расчетные тренажёры','sysadmin/drills');link(row,'Проверить офлайн','ready');note(h,'Теория, карточки и проверки работают офлайн. Командные задания моделируют вывод; настоящая ОС нужна для домашних лабораторий. Пройденные базовые уроки 2.6 не сброшены — расширенную проверку можно пройти отдельно.');modulesGrid();return}
  if(id==='labs'){const h=header('Практикум системного администратора','12 сценариев · 48 пошаговых заданий. Тренируйся на вымышленных узлах без интернета.',['Курс','sysadmin']);metrics(h,[[stats.labs+' / 12','Пройдено'],['48','Шагов'],['12','Домашних руководств']]);labsGrid();return}
   if(id==='drills'){header('Расчетные тренажёры','Новые задачи генерируются на устройстве. Все вычисления выполняются локально.',['Курс','sysadmin']);const c=section(root,'Тренируй навыки');link(c,'IPv4 · подсети','sysadmin/subnets',true);link(c,'Linux · права доступа','sysadmin/permissions',true);return}
  if(id==='subnets'||id==='permissions'){

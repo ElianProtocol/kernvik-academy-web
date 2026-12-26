@@ -1,0 +1,23 @@
+.homelab33{width:100%;min-width:0}
+.homelab33 .hl-panel{min-width:0;overflow-wrap:anywhere;margin-bottom:16px}
+.homelab33 .hl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;margin:12px 0}
+.homelab33 .hl-tile{min-width:0;border:1px solid var(--line,#7996aa50);background:#7996aa0a;padding:16px;border-radius:14px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;color:inherit;text-decoration:none}
+.homelab33 a.hl-tile:hover,.homelab33 a.hl-tile:focus-visible{border-color:#68dabc;background:#68dabc12}
+.homelab33 .hl-tile h3,.homelab33 .hl-tile p{margin:0}.homelab33 .hl-tile strong{margin-top:auto;color:var(--text,inherit)}.homelab33 progress{width:100%;height:8px;accent-color:#58c6a9}
+.homelab33 .hl-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px;margin:14px 0}
+.homelab33 .hl-meter{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line,#7996aa50);padding:12px;border-radius:12px;min-width:0}.homelab33 .hl-meter strong{font-size:1.35rem}
+.homelab33 .hl-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.homelab33 :is(button,.btn){white-space:normal;overflow-wrap:anywhere;min-height:44px;max-width:100%}
+.homelab33 .hl-note{padding:12px 14px;border-left:3px solid #68dabc;background:#68dabc10;border-radius:4px;line-height:1.6}
+.homelab33 .hl-step{border-top:1px solid var(--line,#7996aa50);padding:16px 0;min-width:0}.homelab33 .hl-step h3{margin:0 0 8px}
+.homelab33 .hl-where{display:inline-block;background:#7996aa18;padding:5px 9px;border-radius:8px;color:inherit;margin-bottom:8px}
+.homelab33 .hl-code{background:#0b141f;color:#d4ede6;border:1px solid #516a81;padding:10px;border-radius:10px;min-width:0;max-width:100%;margin:12px 0}
+.homelab33 .hl-code button{color:#d4ede6;background:#203044}.homelab33 .hl-code pre{overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 ui-monospace,monospace;color:inherit;background:transparent;padding:4px;margin:6px 0 0;max-width:100%;border:0}
+.homelab33 .hl-expected{background:#68dabc0d;padding:12px;border-radius:10px;margin:10px 0}.homelab33 .hl-expected p{margin:8px 0 0}
+.homelab33 .hl-check{display:flex;gap:10px;align-items:flex-start;min-height:44px;cursor:pointer;padding:9px 0;line-height:1.45;max-width:100%}.homelab33 .hl-check input{width:20px;height:20px;flex:none;accent-color:#42bda0;margin:2px 0 0}
+.homelab33 details summary{cursor:pointer;padding:10px 0;font-weight:600}.homelab33 .hl-choices{display:grid;gap:8px}.homelab33 .hl-choices button{text-align:left}
+.homelab33 .hl-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px;margin:14px 0}
+.homelab33 .hl-fields label,.homelab33 .hl-evidence-label{display:flex;flex-direction:column;gap:6px;min-width:0}
+.homelab33 :is(input[type=number],select,textarea){font:inherit;width:100%;box-sizing:border-box;min-width:0;max-width:100%;background:var(--panel,#152435);color:inherit;border:1px solid var(--line,#7996aa60);border-radius:8px;padding:10px;min-height:44px}
+[data-theme=light] .homelab33 :is(input[type=number],select,textarea){background:#fff;color:#152435}
+.homelab33 textarea{min-height:100px;resize:vertical}.homelab33 .hl-evidence{white-space:pre-wrap}.homelab33 .hl-node code{white-space:normal;overflow-wrap:anywhere}.homelab33 .hl-answer{min-height:2em}
