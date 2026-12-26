@@ -169,7 +169,7 @@ function insights21(period){
  });
  const max=Math.max(1,...forecast.map(x=>x.n));
  const first=batch[0];
- A.innerHTML=pageTitle('Академия 2.6 · Курс ИБ','Повторение и аналитика','Карточки, результаты проверок и время из учебного календаря.')+memNav()+
+ A.innerHTML=pageTitle('Академия 3.0 · Курс ИБ','Повторение и аналитика','Карточки, результаты проверок и время из учебного календаря.')+memNav()+
  `<div class="smart21"><section class="card">
  <div class="eyebrow">${esc(mode.name)} · до ${mode.limit} карточек в день</div>
  <h2>${batch.length?'Повторить сегодня · '+batch.length:due.length?'Лимит на сегодня выполнен':deck.length?'На сегодня всё':'Собери первую подборку'}</h2>
@@ -243,7 +243,7 @@ function skills24(raw){
  const task=picked.tasks.find(t=>!t[1]);
  const card=n=>`<a href="#skills/${n.id}" class="node24 ${n.done?'won24':''}" ${n===picked?'aria-current="true"':''}><small>${n.done?'Освоено':n===next?'Следующий шаг':'Этап '+(order.indexOf(n.id)+1)}</small><b>${short[n.id-1]}</b><progress value="${n.count}" max="${n.tasks.length}"></progress><small>${n.count} из ${n.tasks.length}</small></a>`;
  const extra=nodes.filter(n=>!order.includes(n.id));
- A.innerHTML=`<section class="tree24"><div class="eyebrow">KERNVIK 2.6 · Курс ИБ</div><h1>Дерево навыков</h1>
+ A.innerHTML=`<section class="tree24"><div class="eyebrow">KERNVIK 3.0 · Курс ИБ</div><h1>Дерево навыков</h1>
  <section class="card rank24"><div><small>Игровой ранг</small><h2>${esc(r.cur.name)} · ${r.xp} XP</h2>${bar(r.progress)}<p>${r.next?'До ранга «'+esc(r.next.name)+'» ещё '+(r.next.min-r.xp)+' XP':'Высший ранг достигнут'}</p></div>
  <div><small>Серия · дней</small><b>${streakCount()}</b><small>Рекорд · ${longestStreak()}</small></div>
  <a href="#inventory"><small>Знаки 2.4</small><b>${earned} / 7</b><small>Инвентарь →</small></a></section>
@@ -274,7 +274,7 @@ function overview20(){
  const d=document.createElement('div');d.className='dash20';
  const count=C.lessons.filter(lessonDone).length,weak=memStats().weak;
  const tile=(id,title,sub)=>'<a href="#'+id+'"><strong>'+title+'</strong><small>'+sub+'</small></a>';
- d.innerHTML=`<section class="lead20"><div><div class="eyebrow">KERNVIK 2.6 · ${new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</div>
+ d.innerHTML=`<section class="lead20"><div><div class="eyebrow">KERNVIK 3.0 · ${new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</div>
  <h1>${esc(n.title)}</h1><p>${esc(n.goal)}</p><div class="actions">${link('lesson/'+n.id,count===C.lessons.length?'Повторить урок':n===last?'Продолжить урок':'Начать урок',true)}${link('map','Карта курса')}</div></div>
  <a href="#map" class="dial20" aria-label="Прогресс курса ИБ ${pct()}%"><span><b>${pct()}%</b>Курс ИБ</span></a></section>
  <div class="strip20">${tile('theory','Уроки ИБ',count+' из '+C.lessons.length)}${tile('calendar','За 7 дней',timeLabel(sum(7)))}${tile('calendar','За 30 дней',timeLabel(sum(30)))}${tile('ready','Офлайн','Копия и загрузки')}</div>
@@ -301,8 +301,8 @@ function overview20(){
 function academyHomeSA(){
  const sys=KVWork.sysStats(S),en=S.meta.english||{},enDone=Array.from({length:30},(_,i)=>i).filter(i=>Array.from({length:8},(_,j)=>en['basic'+i+'_'+j]).every(x=>x===1)).length,ibDone=C.lessons.filter(lessonDone).length;
  const tile=(key,title,desc,done,total,count,action)=>`<a class="academy-track track-${key}" href="#${key}"><span class="track-symbol" aria-hidden="true">${key==='ib'?'ИБ':key==='sysadmin'?'IT':'EN'}</span><div class="track-content"><h2>${title}</h2><p>${desc}</p><small>${count} · ${done} из ${total} уроков</small><progress max="${total}" value="${done}" aria-label="Прогресс — ${title}"></progress><strong>${action} →</strong></div></a>`;
- A.innerHTML=`<div class="academy-home"><header class="academy-welcome"><div class="eyebrow">KERNVIK ACADEMY · 2.6</div><h1>Твои направления</h1><p>Выбери курс, чтобы продолжить обучение.</p></header><div class="academy-tracks">
- ${tile('sysadmin','Системное администрирование','Компьютеры, сети, Linux, Windows, серверы и практика поддержки.',sys.done,sys.total,'9 модулей',sys.ready?'Открыть курс':'Обновить копию')}
+ A.innerHTML=`<div class="academy-home"><header class="academy-welcome"><div class="eyebrow">KERNVIK ACADEMY · 3.0</div><h1>Твои направления</h1><p>Выбери курс, чтобы продолжить обучение.</p></header><div class="academy-tracks">
+ ${tile('sysadmin','Системное администрирование','Компьютеры, сети, Linux, Windows, серверы и практика поддержки.',sys.done,sys.total,sys.modules+' модулей',sys.ready?'Открыть курс':'Обновить копию')}
  ${tile('ib','Информационная безопасность','Техническая ИБ, защита инфраструктуры, SOC, расследования и повторение.',ibDone,C.lessons.length,'Теория и лаборатории','Открыть курс')}
  ${tile('english','Английский','Английский с нуля, аудио, базовая грамматика и профессиональная лексика.',enDone,30,'30 базовых уроков','Открыть курс')}
  </div><section class="card academy-shared"><h2>Учебные инструменты</h2><div class="academy-quick">
@@ -438,7 +438,7 @@ function library25({A,C,S,save,noteTitle,exportProgress,storage},page){
  }
  const search=page==='search';
  A.replaceChildren();const root=make(A,'section');root.className='hub25';
- make(root,'div','KERNVIK 2.6').className='eyebrow';
+ make(root,'div','KERNVIK 3.0').className='eyebrow';
  make(root,'h1',search?'Поиск по академии':'Личная база знаний');
  const controls=make(root,'div');controls.className='actions';
  link25(controls,search?'Моя база':'По всей академии',search?'knowledge':'search');
@@ -505,7 +505,8 @@ function library25({A,C,S,save,noteTitle,exportProgress,storage},page){
    for(const p of C.labs)add('Практика',p.title,'lab/'+p.id,Object.values(p));
    const m=supplement||{};
    m.dstu27?.textbook?.forEach((t,i)=>t.sections.forEach(([h,v],j)=>add('ДГТУ',t.title+' · '+h,'dstu/read/'+i+'/'+j,v)));
-   m.sysadmin?.lessons?.forEach((l,i)=>add('Сисадминство',l.title,'sysadmin/lesson-'+i,[l.goal,l.theory,l.practice[0],l.independent[0]]));
+   (m.sysadmin30?.lessons||m.sysadmin?.lessons)?.forEach((l,i)=>add('Сисадминство',l.title,'sysadmin/lesson-'+i,[l.goal,l.intro,l.terms,l.error,l.theory,l.practice[0],l.independent[0]]));
+   m.sysadmin30?.labs?.forEach((l,i)=>add('Сисадминство · лаборатории',l.title,'sysadmin/lab-'+i,[l.case,l.guide,l.steps.map(s=>s[0])]));
    m.beginner?.lessons?.forEach((l,i)=>add('Английский',l.title,'english/day'+i,[l.rule,l.words,l.phrases,l.say]));
    m.english?.forEach((l,i)=>add('Английский для ИБ',l.intro[0],'english/it'+i,[l.intro,l.words]));
    m.englishLab?.topics?.forEach(([title,groups],i)=>add('Термины',title,'english/terms'+i,groups));
