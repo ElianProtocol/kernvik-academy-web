@@ -22,16 +22,17 @@ function showMenu(){const sidebar=document.querySelector('#sidebar');if(sidebar.
 function makePlayer(){dialog=document.createElement('dialog');dialog.className='kv-player-dialog';dialog.setAttribute('aria-labelledby','kv-player-title');dialog.innerHTML='<header><div><p>Видеоплеер</p><h2 id="kv-player-title"></h2></div><button type="button" class="ghost" aria-label="Закрыть плеер">✕</button></header><div class="kv-player-slot"></div><footer><p>Если ролик недоступен во встроенном плеере, открой оригинал.</p><div class="kv-player-actions"><a class="btn" target="_blank" rel="noopener noreferrer">Открыть на платформе ↗</a><button type="button" class="primary kv-player-mark">✓ Просмотрено</button></div></footer>';document.body.append(dialog);dialog.querySelector('header button').onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});dialog.addEventListener('close',()=>{dialog.querySelector('.kv-player-slot').replaceChildren();dialog.querySelector('.kv-player-mark').onclick=null;try{lastFocus?.focus({preventScroll:true})}catch{}lastFocus=null});}
 function play(raw,title,mark,focus){const url=embedURL(raw);if(!url||!navigator.onLine)return false;if(!dialog)makePlayer();lastFocus=focus||document.activeElement;dialog.querySelector('h2').textContent=title;dialog.querySelector('footer a').href=raw;const btn=dialog.querySelector('.kv-player-mark');btn.hidden=typeof mark!=='function';btn.onclick=()=>{mark?.();dialog.close()};const player=document.createElement('iframe');player.title=title;player.referrerPolicy='strict-origin-when-cross-origin';player.allow='encrypted-media; picture-in-picture; fullscreen';player.allowFullscreen=true;player.src=url;dialog.querySelector('.kv-player-slot').replaceChildren(player);if(!dialog.open)dialog.showModal();return true;}
 function expandMedia(parsed,data){
- if(!Array.isArray(data?.videos))return;
+ const oldVideos=Array.isArray(data?.videos)?data.videos:[];
  const sections=[...parsed.querySelectorAll('.section .items')];
  const entries=()=>[...parsed.querySelectorAll('.entry')];
  const original=entries();
  if(!original.length)return;
+ original.forEach(c=>c.dataset.track='ib');
  const valid=id=>/^[a-f0-9]{32}$/.test(id);
  const rutube=id=>'https://rutube.ru/video/'+id+'/';
  const byId=new Map(original.map(c=>[Number(c.dataset.id),c]));
  const added=new Map();
- for(const [id,g,title,desc,channel,time] of data.videos){
+ for(const [id,g,title,desc,channel,time] of oldVideos){
   if(!valid(id)||!sections[g]||added.has(id))continue;
   const card=original[0].cloneNode(true);
   Object.assign(card.dataset,{id:'rt-'+id,group:sections[g].querySelector('.entry').dataset.group,star:'0',new:'1'});
@@ -45,7 +46,7 @@ function expandMedia(parsed,data){
  }
  // Move existing cards so the archive, export IDs and category filters stay intact.
  const alternatives=new Set();
- for(const [index,id,relation] of data.alt||[]){
+ for(const [index,id,relation] of data?.alt||[]){
   const card=byId.get(index);if(!card)continue;
   const vk=/^-\d+_\d+$/.test(id);
   if(!vk&&!valid(id))continue;
@@ -74,6 +75,22 @@ function expandMedia(parsed,data){
   items.append(...alternatives);block.append(heading,items);
   sections[0].closest('.section').before(block);
  }
+ if(KVWork.validVideos31(data?.saVideos31)){
+  const catalog=parsed.querySelector('#catalog'),more=parsed.querySelector('#more');let anchor=sections.at(-1).closest('.section');
+  for(const [g,name] of KVWork.videoGroups31.entries()){
+   const section=parsed.createElement('section');section.className='section';
+   const heading=parsed.createElement('h2');heading.textContent=name+' ';const number=parsed.createElement('small');number.dataset.sectionCount='';heading.append(number);
+   const items=parsed.createElement('div');items.className='items';section.append(heading,items);
+   if(more?.parentElement===catalog)catalog.insertBefore(section,more);else{anchor.after(section);anchor=section}
+   for(const [id,group,title,channel,time] of data.saVideos31.filter(x=>x[1]===g)){
+    const card=original[0].cloneNode(true);for(const n of card.querySelectorAll('.kv-alt'))n.remove();for(const key of Object.keys(card.dataset))delete card.dataset[key];
+    Object.assign(card.dataset,{id:'sa-'+id,group:name,track:'sysadmin',star:items.children.length===0?'1':'0',new:'1'});card.classList.remove('done');card.hidden=false;card.setAttribute('data-track-excluded','');
+    const meta=card.querySelector('.meta');meta.replaceChildren();for(const label of [channel,time]){const tag=parsed.createElement('span');tag.textContent=label;meta.append(tag)}
+    card.querySelector('h3').textContent=title;card.querySelector('p').textContent='Системное администрирование · '+name;
+    const a=card.querySelector('.actions a');a.href=rutube(id);a.textContent='RUTUBE ↗';card.querySelector('[data-watch]').dataset.watch=card.dataset.id;items.append(card);
+   }
+  }
+ }
  const stats=parsed.querySelectorAll('.stats b');
  if(stats.length>=2){
   stats[0].textContent=entries().length;
@@ -81,8 +98,16 @@ function expandMedia(parsed,data){
   stats[1].textContent=entries().filter(c=>c.dataset.new==='1').length;
  }
 }
+function patchVideo31(code){return code
+ .replace('const archived=cards.filter(c=>seen[c.dataset.id]).length;', 'const activeCards=cards.filter(c=>!c.hasAttribute("data-track-excluded"));const archived=activeCards.filter(c=>seen[c.dataset.id]).length;')
+ .replace('cards.length-archived','activeCards.filter(c=>!seen[c.dataset.id]&&!c.hasAttribute("data-local-copy")).length')
+ .replace("+' из '+cards.length","+' из '+activeCards.length")
+ .replace('const match=(view===','const match=!c.hasAttribute("data-track-excluded")&&!c.hasAttribute("data-excluded")&&(view!=="queue"||!c.hasAttribute("data-local-copy"))&&(view===')
+ .replace('for(const id of ids)if(Object.prototype.hasOwnProperty.call(obj,id)&&obj[id]===true)','for(const id of Object.keys(obj))if((ids.has(id)||/^sa-[a-f0-9]{32}$/.test(id))&&obj[id]===true)')
+ .replaceAll("cards.find(c=>c.dataset.id===id).querySelector('a').getAttribute('href')","(cards.find(c=>c.dataset.id===id)?.querySelector('a')?.getAttribute('href')||'https://rutube.ru/video/'+id.slice(3)+'/')")
+ }
 let supplement;
-function mount(){if(frame)return;const parsed=new DOMParser().parseFromString(source,'text/html');expandMedia(parsed,supplement);const allowed=new Set(['assets/pwa.js','assets/sync-core.js','assets/cloud-sync.js']);for(const old of parsed.querySelectorAll('script')){const src=old.getAttribute('src');if(src&&!allowed.has(src))throw Error('Неожиданный скрипт видеотеки');if(src==='assets/pwa.js'){old.remove();continue}const script=parsed.createElement('script');if(src)script.src=new URL(src,location.href).href;else{const url=URL.createObjectURL(new Blob([old.textContent.replace('cards.length-archived','cards.filter(c=>!seen[c.dataset.id]&&!c.hasAttribute("data-local-copy")).length').replace('const match=(view===', 'const match=!c.hasAttribute("data-excluded")&&(view!=="queue"||!c.hasAttribute("data-local-copy"))&&(view===')],{type:'text/javascript'}));urls.push(url);script.src=url;}old.replaceWith(script);}
+function mount(){if(frame)return;const parsed=new DOMParser().parseFromString(source,'text/html');expandMedia(parsed,supplement);const allowed=new Set(['assets/pwa.js','assets/sync-core.js','assets/cloud-sync.js']);for(const old of parsed.querySelectorAll('script')){const src=old.getAttribute('src');if(src&&!allowed.has(src))throw Error('Неожиданный скрипт видеотеки');if(src==='assets/pwa.js'){old.remove();continue}const script=parsed.createElement('script');if(src)script.src=new URL(src,location.href).href;else{const url=URL.createObjectURL(new Blob([patchVideo31(old.textContent)],{type:'text/javascript'}));urls.push(url);script.src=url;}old.replaceWith(script);}
 const css=parsed.createElement('link');css.rel='stylesheet';css.href=asset('library.css');parsed.head.append(css);for(const node of parsed.querySelectorAll('link[rel="stylesheet"]')){if(!node.getAttribute('href').startsWith('https:'))node.href=new URL(node.getAttribute('href'),location.href).href;}
 const bridge=parsed.createElement('script');bridge.src=asset('library.js');parsed.body.append(bridge);
 frame=document.createElement('iframe');frame.title='Видеотека KERNVIK';frame.allow='fullscreen';frame.srcdoc='<!doctype html>'+parsed.documentElement.outerHTML;frame.addEventListener('load',()=>{urls.forEach(URL.revokeObjectURL);urls=[];try{window.KVIntegrated.theme();if(!frame.contentWindow.KVProgress)library.dataset.error='true'}catch{library.dataset.error='true'}});library.append(frame);}
@@ -90,7 +115,7 @@ function route(r){currentRoute=r;if(window.KVProgress?.writable?.()===false)stor
  document.body.classList.toggle('reading20',r==='lesson');
  const toggle=document.getElementById('fold20');
  if(toggle)toggle.setAttribute('aria-expanded',String(!document.body.classList.contains('fold20')));const open=r==='watchlist';document.body.classList.toggle('kv-library-active',open);library.hidden=!open;closeMenu();const active=(['map','theory','practice','tools','studio','soc','exams','exam','work','skills','insights','memory','cards','adaptive','mistakes','mastery','lesson','lab'].includes(r)?'ib':r);for(const link of bar.querySelectorAll('a')){const yes=link.hash==='#'+active;link.classList.toggle('active',yes);if(yes)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
- if(open){document.querySelector('#crumb').textContent='Видеотека';try{mount()}catch{library.dataset.error='true'}window.KVIntegrated.theme();}else {if(dialog?.open)dialog.close();document.querySelector('#kv-file-player[open]')?.close()}}
+ if(open){document.querySelector('#crumb').textContent='Видеотека';try{mount();frame?.contentWindow.KVTrack31?.select(location.hash==='#watchlist/sysadmin'?'sysadmin':'ib')}catch{library.dataset.error='true'}window.KVIntegrated.theme();}else {if(dialog?.open)dialog.close();document.querySelector('#kv-file-player[open]')?.close()}}
 function theme(){try{if(frame)frame.contentDocument.documentElement.dataset.theme=document.documentElement.dataset.theme||'dark'}catch{}}
 function setup(raw,media){const progressLabel=document.getElementById('sidePct')?.previousElementSibling;if(progressLabel)progressLabel.textContent='Прогресс ИБ';source=raw;supplement=media;KVWork.init(media);KVDstu.init(media);document.body.classList.add('kv-academy-shell');const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=asset('integrated.css');document.head.append(sheet);
 library=document.createElement('section');library.id='kv-integrated-library';library.hidden=true;library.innerHTML='<p class="kv-library-error">Не удалось загрузить видеотеку. <button type="button">Повторить</button></p>';library.querySelector('button').onclick=()=>{frame?.remove();frame=null;delete library.dataset.error;mount()};document.querySelector('.main').append(library);
@@ -285,7 +310,7 @@ function overview20(){
  <div class="actions">${link('insights','Аналитика ИБ')}${link('calendar','Записать время')}<small>Сегодня в журнале · ${timeLabel(sum(1))}</small></div>
  <h2>Быстрый доступ</h2><div class="tasks20">
  ${tile('knowledge','Моя база','Записи и выделения')}${tile('skills','Дерево навыков',esc(rankState().cur.name)+' · '+calcXP()+' XP')}${tile('studio','Лаборатории','Офлайн-практикум')}${tile('dstu','Магистратура','ДГТУ · 2027')}${tile('english','Английский','С нуля и для ИБ')}${tile('soc','Виртуальный SOC','Разобрать события')}
- ${tile('work','На работе','Короткие занятия')}${tile('notes','Конспекты','Личные записи')}${tile('watchlist','Видеотека','Видео и загрузки')}</div>
+ ${tile('company/soc','Виртуальная IT-компания','Рабочая смена SOC')+tile('work','На работе','Короткие занятия')}${tile('notes','Конспекты','Личные записи')}${tile('watchlist','Видеотека','Видео и загрузки')}</div>
  <details><summary>До поступления · <span></span></summary><label>Дата на этом устройстве <input type="date"></label></details>`;
  d.querySelector('.dial20').style.setProperty('--arc',pct()+'%');
  const input=d.querySelector('input'),key='kv-deadline20:'+JSON.parse(localStorage.getItem('kv-cloud-session-v1'))?.user?.id;
@@ -301,12 +326,12 @@ function overview20(){
 function academyHomeSA(){
  const sys=KVWork.sysStats(S),en=S.meta.english||{},enDone=Array.from({length:30},(_,i)=>i).filter(i=>Array.from({length:8},(_,j)=>en['basic'+i+'_'+j]).every(x=>x===1)).length,ibDone=C.lessons.filter(lessonDone).length;
  const tile=(key,title,desc,done,total,count,action)=>`<a class="academy-track track-${key}" href="#${key}"><span class="track-symbol" aria-hidden="true">${key==='ib'?'ИБ':key==='sysadmin'?'IT':'EN'}</span><div class="track-content"><h2>${title}</h2><p>${desc}</p><small>${count} · ${done} из ${total} уроков</small><progress max="${total}" value="${done}" aria-label="Прогресс — ${title}"></progress><strong>${action} →</strong></div></a>`;
- A.innerHTML=`<div class="academy-home"><header class="academy-welcome"><div class="eyebrow">KERNVIK ACADEMY · 3.0</div><h1>Твои направления</h1><p>Выбери курс, чтобы продолжить обучение.</p></header><div class="academy-tracks">
+ A.innerHTML=`<div class="academy-home"><header class="academy-welcome"><div class="eyebrow">KERNVIK ACADEMY · 3.1</div><h1>Твои направления</h1><p>Выбери курс, чтобы продолжить обучение.</p></header><div class="academy-tracks">
  ${tile('sysadmin','Системное администрирование','Компьютеры, сети, Linux, Windows, серверы и практика поддержки.',sys.done,sys.total,sys.modules+' модулей',sys.ready?'Открыть курс':'Обновить копию')}
  ${tile('ib','Информационная безопасность','Техническая ИБ, защита инфраструктуры, SOC, расследования и повторение.',ibDone,C.lessons.length,'Теория и лаборатории','Открыть курс')}
  ${tile('english','Английский','Английский с нуля, аудио, базовая грамматика и профессиональная лексика.',enDone,30,'30 базовых уроков','Открыть курс')}
  </div><section class="card academy-shared"><h2>Учебные инструменты</h2><div class="academy-quick">
- ${[['dstu','Магистратура ДГТУ 2027','75 тем'],['watchlist','Видеотека','Видео и загрузки'],['knowledge','Моя база знаний','Записи, закладки и выделения'],['calendar','Календарь','Время занятий'],['ready','Без интернета','Офлайн-копия и проверки'],['notes','Конспекты','Учебная библиотека'],['search','Глобальный поиск','По всем материалам'],['settings','Настройки','Прогресс и экспорт']].map(([id,title,sub])=>`<a href="#${id}"><strong>${title}</strong><small>${sub}</small></a>`).join('')}
+ ${[['company','Виртуальная IT-компания','18 заявок · 20 серверов'],['dstu','Магистратура ДГТУ 2027','75 тем'],['watchlist','Видеотека','Видео и загрузки'],['knowledge','Моя база знаний','Записи, закладки и выделения'],['calendar','Календарь','Время занятий'],['ready','Без интернета','Офлайн-копия и проверки'],['notes','Конспекты','Учебная библиотека'],['search','Глобальный поиск','По всем материалам'],['settings','Настройки','Прогресс и экспорт']].map(([id,title,sub])=>`<a href="#${id}"><strong>${title}</strong><small>${sub}</small></a>`).join('')}
  </div></section></div>`;
 }
 function groupMenu(active){
@@ -314,7 +339,7 @@ function groupMenu(active){
  const remaining=new Map(Array.from(nav.querySelectorAll('a.navlink')).map(a=>[a.getAttribute('href').replace(/^#/,''),a]));
  nav.replaceChildren();const make=(parent,tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;parent.append(e);return e};
  const primary=make(nav,'div');primary.className='academy-nav-primary';
- for(const id of ['home','sysadmin','ib','english']){const a=remaining.get(id);if(!a)continue;remaining.delete(id);a.classList.add('academy-nav-track','nav-track-'+id);primary.append(a);if(id===active)a.setAttribute('aria-current','page')}
+ for(const id of ['home','sysadmin','ib','english','company']){const a=remaining.get(id);if(!a)continue;remaining.delete(id);a.classList.add('academy-nav-track','nav-track-'+id);primary.append(a);if(id===active)a.setAttribute('aria-current','page')}
  function group(title,ids){const d=make(nav,'details');d.className='academy-nav-group';make(d,'summary',title);let selected=false;for(const id of ids){const a=remaining.get(id);if(!a)continue;remaining.delete(id);d.append(a);if(id===active){selected=true;a.setAttribute('aria-current','page')}}d.open=selected;if(d.querySelectorAll('a').length===0)d.remove()}
  group('ИБ · обучение и практика',['map','theory','practice','tools','studio','soc','exams','work','skills','insights','memory','cards','adaptive','mistakes','mastery']);
  group('Мой прогресс',['calendar','profile','bosses','achievements','inventory']);
@@ -506,6 +531,7 @@ function library25({A,C,S,save,noteTitle,exportProgress,storage},page){
    const m=supplement||{};
    m.dstu27?.textbook?.forEach((t,i)=>t.sections.forEach(([h,v],j)=>add('ДГТУ',t.title+' · '+h,'dstu/read/'+i+'/'+j,v)));
    (m.sysadmin30?.lessons||m.sysadmin?.lessons)?.forEach((l,i)=>add('Сисадминство',l.title,'sysadmin/lesson-'+i,[l.goal,l.intro,l.terms,l.error,l.theory,l.practice[0],l.independent[0]]));
+   if(KVWork.validCompany31(m.company31))m.company31.tickets.forEach(t=>add('Виртуальная компания',t.title,'company/'+t.id,[t.impact,t.report,t.host]));
    m.sysadmin30?.labs?.forEach((l,i)=>add('Сисадминство · лаборатории',l.title,'sysadmin/lab-'+i,[l.case,l.guide,l.steps.map(s=>s[0])]));
    m.beginner?.lessons?.forEach((l,i)=>add('Английский',l.title,'english/day'+i,[l.rule,l.words,l.phrases,l.say]));
    m.english?.forEach((l,i)=>add('Английский для ИБ',l.intro[0],'english/it'+i,[l.intro,l.words]));
@@ -516,6 +542,7 @@ function library25({A,C,S,save,noteTitle,exportProgress,storage},page){
    KVLabs.names.forEach((name,i)=>add('Тренажёры',name,'dstu/labs/'+i,[m.dstu27?.study?.labs?.hints?.[i]]));
    const doc=new DOMParser().parseFromString(source,'text/html');
    doc.querySelectorAll('.entry h3').forEach(h=>add('Видео',h.textContent,'watchlist',[]));
+   if(KVWork.validVideos31(supplement?.saVideos31))supplement.saVideos31.forEach(v=>add('Видео',v[2],'watchlist/sysadmin',[KVWork.videoGroups31[v[1]],v[3]]));
    for(const n of await KVNotes.catalog25())add('Библиотека',n.title,'notes/n'+n.id,[n.body]);
    return list
   })();
@@ -540,14 +567,14 @@ function patchAcademy(code){code=expandPractice(code)
  .replace('function renderHome()',()=>[steps24,bonus24,badges24,skills24,rank21,spread21,insights21,overview20,academyHomeSA].join('\n')+'\nfunction renderHome()')
  .replace("['calendar','Календарь','notes'],['profile'", "['calendar','Календарь','notes']]],['Мой прогресс',[['profile'")
  .replace("['inventory','Инвентарь','tool'],['theory'", "['inventory','Инвентарь','tool']]],['Курс ИБ',[['theory'")
- .replace("['home','Обзор']", "['home','Обзор'],['sysadmin','Системное администрирование','tool'],['ib','Информационная безопасность','book'],['knowledge','Моя база','notes'],['skills','Дерево навыков','map'],['studio','Лаборатории','lab'],['dstu','Магистратура ДГТУ 2027','book'],['ready','Без интернета','exam'],['soc','Виртуальный SOC','lab'],['english','Английский','book'],['work','На работе','book']")
+ .replace("['home','Обзор']", "['home','Обзор'],['company','Виртуальная IT-компания','lab'],['sysadmin','Системное администрирование','tool'],['ib','Информационная безопасность','book'],['knowledge','Моя база','notes'],['skills','Дерево навыков','map'],['studio','Лаборатории','lab'],['dstu','Магистратура ДГТУ 2027','book'],['ready','Без интернета','exam'],['soc','Виртуальный SOC','lab'],['english','Английский','book'],['work','На работе','book']")
  .replace(/function memDue\(\)\{[^\n]*?\}/, 'function memDue(){return spread21(memPool().filter(q=>memCard(q).due<=todayKey()))}')
  .replace("['memory','План на сегодня','home']", "['insights','Аналитика ИБ','map'],['memory','План на сегодня','home']")
  .replace("['memory','Сегодня']", "['insights','Аналитика'],['memory','Сегодня']")
  .replace("['adaptive','exam','errors']", "['adaptive','exam','errors','weekly']")
  .replace("errors:'Ошибки'", "errors:'Ошибки',weekly:'Проверка недели'")
  .replace('nav(active);','nav(active);window.KVIntegrated.groupMenu(active);')
- .replace('home:renderHome,','home:academyHomeSA,ib:overview20,sysadmin:id=>KVWork.sysadmin(A,S,save,id),skills:skills24,studio:id=>KVWork.studio(A,S,save,id),insights:insights21,dstu:()=>KVDstu.render(A,S,save),ready:()=>KVWork.ready(A,exportProgress),soc:()=>KVWork.soc(A),english:()=>KVWork.english(A,S,save),work:()=>KVWork.work({A,C,S,MEM_BANK,memStats,memEnroll,labOf,nextLesson,lessonDone,labDone,examDone}),');if(code.includes('function render(){const [r,id]=location.hash')){code=code.replace('function noteTitle(k){','function noteTitle(k){if(k.startsWith("vault:"))return window.KVNotes?.title(+k.slice(6))||k;').replace('notes:renderNotes,', 'notes:window.KVNotes?()=>window.KVNotes.render({A,C,S,save,lessonDone,moduleDone,labDone,examDone,lessonsOf,labOf,renderNotes,download,exportProgress,bindCommon,esc,noteTitle}):renderNotes,').replaceAll('href="watchlist.html"','href="#watchlist"').replace('class="navlink" href="#watchlist"', "class=\"navlink ${active==='watchlist'?'active':''}\" href=\"#watchlist\"").replace('fn(id);bindCommon();updateSide();window.scrollTo(0,0)',"KVDstu.stop();KVWork.stop();if(route!=='watchlist'){fn(id);bindCommon();}updateSide();window.KVIntegrated.route(route);window.KVIntegrated.library25({A,C,S,save,noteTitle,exportProgress,storage:()=>storageOK},route);window.scrollTo(0,0)").replace('if(!enabled||document.hidden||time-last<33)return','if(!enabled||document.hidden||document.body.classList.contains("kv-library-active")||document.querySelector(".kv-player-dialog[open]")||time-last<(innerWidth<821?65:33))return');}if(code.includes('function bindLessonVideos(){'))code=code.replace("const opening=player.hidden;", "if(window.KVIntegrated.embedURL(video.url)&&navigator.onLine){window.KVIntegrated.play(video.url,video.title,()=>{const check=[...section.querySelectorAll('[data-lv-check]')].find(x=>x.dataset.lvCheck===video.id);if(check&&!check.checked){check.checked=true;check.dispatchEvent(new Event('change',{bubbles:true}));}},button);return;}const opening=player.hidden;");return code;}
+ .replace('home:renderHome,','home:academyHomeSA,company:id=>KVWork.company(A,S,save,id),ib:overview20,sysadmin:id=>KVWork.sysadmin(A,S,save,id),skills:skills24,studio:id=>KVWork.studio(A,S,save,id),insights:insights21,dstu:()=>KVDstu.render(A,S,save),ready:()=>KVWork.ready(A,exportProgress),soc:()=>KVWork.soc(A),english:()=>KVWork.english(A,S,save),work:()=>KVWork.work({A,C,S,MEM_BANK,memStats,memEnroll,labOf,nextLesson,lessonDone,labDone,examDone}),');if(code.includes('function render(){const [r,id]=location.hash')){code=code.replace('function noteTitle(k){','function noteTitle(k){if(k.startsWith("vault:"))return window.KVNotes?.title(+k.slice(6))||k;').replace('notes:renderNotes,', 'notes:window.KVNotes?()=>window.KVNotes.render({A,C,S,save,lessonDone,moduleDone,labDone,examDone,lessonsOf,labOf,renderNotes,download,exportProgress,bindCommon,esc,noteTitle}):renderNotes,').replaceAll('href="watchlist.html"','href="#watchlist"').replace('class="navlink" href="#watchlist"', "class=\"navlink ${active==='watchlist'?'active':''}\" href=\"#watchlist\"").replace('fn(id);bindCommon();updateSide();window.scrollTo(0,0)',"KVDstu.stop();KVWork.stop();if(route!=='watchlist'){fn(id);bindCommon();}updateSide();window.KVIntegrated.route(route);window.KVIntegrated.library25({A,C,S,save,noteTitle,exportProgress,storage:()=>storageOK},route);window.scrollTo(0,0)").replace('if(!enabled||document.hidden||time-last<33)return','if(!enabled||document.hidden||document.body.classList.contains("kv-library-active")||document.querySelector(".kv-player-dialog[open]")||time-last<(innerWidth<821?65:33))return');}if(code.includes('function bindLessonVideos(){'))code=code.replace("const opening=player.hidden;", "if(window.KVIntegrated.embedURL(video.url)&&navigator.onLine){window.KVIntegrated.play(video.url,video.title,()=>{const check=[...section.querySelectorAll('[data-lv-check]')].find(x=>x.dataset.lvCheck===video.id);if(check&&!check.checked){check.checked=true;check.dispatchEvent(new Event('change',{bubbles:true}));}},button);return;}const opening=player.hidden;");return code;}
 function storageNotice(ok){
  let n=document.getElementById('kv-write-warning');
  if(ok){n?.remove();return}
@@ -557,5 +584,5 @@ function storageNotice(ok){
  const a=document.createElement('a');a.textContent='Экспорт прогресса';a.href='#settings';n.append(a);
  document.body.prepend(n)
 }
-window.KVIntegrated={groupMenu,storageNotice,library25,reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
+window.KVIntegrated={expandMedia,patchVideo31,groupMenu,storageNotice,library25,reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
 })();

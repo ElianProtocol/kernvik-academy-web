@@ -96,3 +96,7 @@ html[data-theme=light] .kv-alternatives h2{color:#16685b}
 .manager22>div{max-height:45vh;overflow:auto}
 .manager22>div>div{border-top:1px solid #7996aa66;padding:6px 0}
 .manager22 button{min-height:44px;margin:3px}
+.kv-track31{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.kv-track31 button{padding:14px 12px;min-height:54px;font:inherit;font-weight:700;white-space:normal;color:inherit;cursor:pointer;background:transparent;border:1px solid #7996aa66;border-radius:12px}
+.kv-track31 button[aria-pressed=true]{background:#68dabc;color:#082721;border-color:#68dabc}
+.kv-track-note{font-size:13px;opacity:.8;margin:0 0 12px}.entry[data-track-excluded]{display:none!important}

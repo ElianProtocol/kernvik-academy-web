@@ -247,3 +247,15 @@ a.step24:hover{color:var(--accent)}
 .sa30 .sa-terms{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,2.4fr);gap:0;margin:20px 0;border:1px solid color-mix(in srgb,currentColor,transparent 83%);border-radius:14px;overflow:hidden}.sa30 .sa-terms dt,.sa30 .sa-terms dd{margin:0;padding:13px;border-bottom:1px solid color-mix(in srgb,currentColor,transparent 88%);overflow-wrap:anywhere;line-height:1.55}.sa30 .sa-terms dt{font-weight:700;background:color-mix(in srgb,#65d5bf,transparent 92%)}.sa30 .sa-source,.sa30 .sa-guide{margin:16px 0;padding:14px;border:1px solid color-mix(in srgb,currentColor,transparent 80%);border-radius:12px}.sa30 .sa-source summary,.sa30 .sa-guide summary{min-height:44px;display:list-item;line-height:1.5}.sa30 .sa-source h3,.sa30 .sa-guide h3{margin-top:20px}.sa-flash{background:color-mix(in srgb,#65d5bf,transparent 94%);border:1px solid color-mix(in srgb,#65d5bf,transparent 70%);padding:clamp(16px,4vw,36px);border-radius:16px;min-height:170px;margin-top:12px}.sa-flash h3{font-size:clamp(19px,3vw,26px);line-height:1.42;overflow-wrap:anywhere}.sa30 .sa-answers button{padding:12px;font-size:15px;line-height:1.42}.sa30 .sa-section>progress{margin:15px 0}.sa30 .sa-section small{display:block;color:inherit;opacity:.8;margin:8px 0}
 @media(max-width:540px){.sa30 .sa-terms{grid-template-columns:1fr}.sa30 .sa-terms dt{border-bottom:0;padding-bottom:5px}.sa30 .sa-terms dd{padding-top:6px}.sa30 .sa-guide,.sa30 .sa-source{padding:12px}.sa30 .sa-lesson-link{gap:8px}.sa30 .sa-lesson-link span{font-size:11px}}
 .sa30 .sa-drill-field{flex:1 1 190px;display:grid;min-width:0;gap:6px}.sa30 .sa-drill-field input{width:100%;box-sizing:border-box;min-width:0}
+/* 3.1 company desk */
+.company31 .company-ticket-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:12px 0}
+.company31 .company-ticket{display:flex;flex-direction:column;gap:8px;min-width:0;padding:16px;border:1px solid var(--line,#54718755);border-radius:14px;background:var(--panel2,#7996aa0e);color:inherit;text-decoration:none}
+.company31 a.company-ticket:hover,.company31 a.company-ticket:focus-visible{border-color:#68dabc}
+.company31 .company-ticket h3,.company31 .company-ticket p{margin:0;overflow-wrap:anywhere}
+.company31 .company-ticket small{opacity:.8}.company31 .company-ticket progress{width:100%}
+.company31 .company-depts{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px}
+.company31 .company-depts>div{display:grid;padding:12px;border:1px solid var(--line,#54718755);border-radius:12px}
+.company31 .company-depts strong{font-size:1.75rem}.company31 .company-nav{margin:12px 0}
+.company31 .company-choices{display:grid;gap:10px;margin:14px 0}.company31 .company-choices button{white-space:normal;text-align:left;min-height:50px;padding:12px}
+.company31 .company-wrong{opacity:.65;border-color:#ef8181!important}.company31 .company-log{border-top:1px solid var(--line,#54718755);padding:12px 0}
+.company31 [hidden]{display:none!important}.company31 .sa-metrics{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}

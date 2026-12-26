@@ -17,6 +17,17 @@ app.guard(document);app.theme();
 const controls=document.querySelector('#catalog .controls');
 if(!controls)return;
 const key='kernvik:local-video:v1';
+let activeTrack=parent.location.hash==='#watchlist/sysadmin'?'sysadmin':'ib';
+const trackMatch=card=>card?.dataset.track===activeTrack;
+const trackBar=document.createElement('nav');trackBar.className='kv-track31';trackBar.setAttribute('aria-label','Разделы видеотеки');
+const head=document.querySelector('header');head.after(trackBar);
+const trackButtons=new Map();
+for(const [id,title] of [['ib','ИБ'],['sysadmin','Системное администрирование']]){
+ const b=document.createElement('button');b.type='button';b.textContent=title;b.setAttribute('aria-pressed','false');
+ b.onclick=()=>{parent.KVIntegrated.go(id==='ib'?'watchlist':'watchlist/sysadmin');selectTrack(id)};trackBar.append(b);trackButtons.set(id,b);
+}
+const trackNote=document.createElement('p');trackNote.className='kv-track-note';trackBar.after(trackNote);
+
 const rows=new Map();
 const bar=document.createElement('div');
 bar.className='kv-local-bar';
@@ -90,7 +101,7 @@ function select(host,label,values,initial){
  for(const [v,t] of values)el('option',box,t).value=v;
  box.value=initial;return box;
 }
-const platform=select(bar,'Источник',[['','Все площадки'],['alt','Замены YouTube'],['rt','RUTUBE'],['yt','YouTube'],['vk','Есть VK Видео'],['other','Другие'],['fresh','Новые 40']],'');
+const platform=select(bar,'Источник',[['','Все площадки'],['alt','Замены YouTube'],['rt','RUTUBE'],['yt','YouTube'],['vk','Есть VK Видео'],['other','Другие'],['fresh','Новые видео']],'');
 bar.prepend(platform);
 const mirrors=new Map();
 for(const card of document.querySelectorAll('.entry')){
@@ -111,7 +122,7 @@ for(const card of document.querySelectorAll('.entry')){
  }
  if(card.dataset.mirror)types.push('rt');
  if(card.dataset.vk)types.push('vk');
- if(card.dataset.id.startsWith('rt-'))types.push('fresh');
+ if(card.dataset.id.startsWith('rt-')||card.dataset.id.startsWith('sa-'))types.push('fresh');
  card.dataset.sources=types.join(' ');
 }
 platform.onchange=()=>{
@@ -120,9 +131,13 @@ platform.onchange=()=>{
 };
 const quality=select(bar,'Качество загрузки',[360,480,720,1080].map(h=>[h,'До '+h+'p']),'720');
 const send=button(bar,''),clear=button(bar,'Сбросить выбор');
-const addAlternatives=button(bar,'');
+const addAlternatives=button(bar,''),addTrack=button(bar,'');
+const activeQueue=()=>[...queue].filter(id=>trackMatch(rows.get(id)?.card));
+const canQueue=()=>[...rows].filter(([id,r])=>trackMatch(r.card)&&!r.card.classList.contains('done')&&!saved.has(id)&&!queue.has(id));
+addTrack.onclick=()=>{for(const [id] of canQueue())queue.add(id);updateQueue()};
+
 function availableAlternatives(){
- return [...rows].filter(([id,r])=>r.card.dataset.alternative&&!r.card.dataset.vk&&!r.card.classList.contains('done')&&!saved.has(id)&&!queue.has(id)&&!r.card.hidden);
+ return [...rows].filter(([id,r])=>trackMatch(r.card)&&r.card.dataset.alternative&&!r.card.dataset.vk&&!r.card.classList.contains('done')&&!saved.has(id)&&!queue.has(id)&&!r.card.hidden);
 }
 addAlternatives.onclick=()=>{
  for(const [id] of availableAlternatives())queue.add(id);
@@ -140,9 +155,9 @@ const rows22=el('div',manager);
 try{
  const old=JSON.parse(localStorage.getItem(queueKey)||'{}');
  if(['360','480','720','1080'].includes(old.quality))quality.value=old.quality;
- for(const id of old.ids||[])if(rows.has(id)&&!saved.has(id))queue.add(id);
+ for(const id of old.ids||[])if(typeof id==='string'&&/^(?:[a-f0-9]{32}|[\w-]{11})$/i.test(id)&&!saved.has(id))queue.add(id);
 }catch{}
-nextBatch.onclick=()=>share([...queue].slice(0,5));
+nextBatch.onclick=()=>share(activeQueue().slice(0,5));
 scan22.onclick=async()=>{
  if(!token){msg22.textContent='Подключи Termux во вкладке «Офлайн».';return}
  if(busy){msg22.textContent='Проверка уже идёт.';return}
@@ -152,15 +167,15 @@ scan22.onclick=async()=>{
 function draw22(){
  try{localStorage.setItem(queueKey,JSON.stringify({quality:quality.value,ids:[...queue]}))}
  catch{msg22.textContent='Не хватает места для сохранения очереди.'}
- heading.textContent='Менеджер загрузок · '+queue.size+' в очереди · до '+quality.value+'p';
- nextBatch.disabled=!queue.size;
+ const ids=activeQueue();
+ heading.textContent='Менеджер загрузок · '+ids.length+' в разделе · всего '+queue.size+' · до '+quality.value+'p';
+ nextBatch.disabled=!ids.length;
  rows22.replaceChildren();
- const ids=[...queue];
  if(!ids.length)el('p',rows22,'Нажми «В очередь» под нужным видео.');
  ids.forEach((id,i)=>{
   const div=el('div',rows22);
   el('strong',div,(i+1)+'. '+rows.get(id).card.querySelector('h3').textContent);
-  if(i)button(div,'В начало').onclick=()=>{queue.clear();queue.add(id);ids.forEach(x=>queue.add(x));updateQueue()};
+  if(i)button(div,'В начало').onclick=()=>{const all=[...queue];queue.clear();queue.add(id);all.forEach(x=>queue.add(x));updateQueue()};
   button(div,'Передать').onclick=()=>share([id]);
   button(div,'Из очереди').onclick=()=>{queue.delete(id);updateQueue()};
  });
@@ -170,14 +185,14 @@ function updateQueue(){
  for(const id of saved)queue.delete(id);
  draw22();
  updateQueueCount();
- send.textContent='В Termux · '+queue.size;send.disabled=!queue.size;clear.hidden=!queue.size;
+ const n=activeQueue().length;send.textContent='В Termux · '+n;send.disabled=!n;clear.hidden=!n;
  fallback.hidden=true;
  for(const [id,r] of rows){
   r.add.disabled=saved.has(id);r.add.setAttribute('aria-pressed',String(queue.has(id)));
   r.add.textContent=saved.has(id)?'Уже отмечено':(queue.has(id)?'✓ В очереди':'+ В очередь')+(r.card.dataset.vk?' YouTube':'');
  }
 }
-clear.onclick=()=>{queue.clear();updateQueue()};
+clear.onclick=()=>{for(const id of activeQueue())queue.delete(id);updateQueue()};
 quality.onchange=updateQueue;
 async function share(ids){
  ids=[...new Set(ids.filter(id=>!saved.has(id)).map(id=>rows.get(id)?.card.dataset.mirror||id))];
@@ -190,7 +205,7 @@ async function share(ids){
   else {await parent.navigator.clipboard.writeText(url);note.textContent='Ссылка скопирована. Запусти ~/bin/termux-url-opener и вставь её.'}
  }catch{fallback.scrollIntoView({block:'center'});fallback.select()}
 }
-send.onclick=()=>share([...queue]);
+send.onclick=()=>share(activeQueue());
 const tab=button(document.querySelector('.tabs'),'Офлайн');
 tab.className='tab';tab.setAttribute('role','tab');tab.setAttribute('aria-selected','false');
 const offline=el('div',document.querySelector('#catalog').parentElement);
@@ -463,6 +478,8 @@ function refreshOffline(){
  for(const id of new Set([...saved,...extraFiles.keys()])){
   const card=rows.get(id)?.card,file=files.get(id)||extraFiles.get(id);
   if(!card&&!file)continue;
+  if(card&&!trackMatch(card))continue;
+  if(!card&&activeTrack!=='ib')continue;
   const done=checked(id);
   const title=card?.querySelector('h3').textContent||file?.title;
   const seconds=duration(id,file);
@@ -579,6 +596,7 @@ function updateQueueCount(){
  const count=availableAlternatives().length;
  addAlternatives.hidden=!count;
  addAlternatives.textContent='+ Замены с RUTUBE · '+count;
+ const n=canQueue().length;addTrack.hidden=!n||activeTrack!=='sysadmin';addTrack.textContent='+ Все новые в очередь · '+n;
 }
 const localBase='http://127.0.0.1:38671';
 const authKey='kv-tablet-key-v1',autoKey='kv-tablet-files-v1';
@@ -690,24 +708,26 @@ unlink.onclick=()=>{
 };
 retry.onclick=()=>scanFolder();
 function focusQueue22(){
- if(parent.KVVideo25&&parent.location.hash==='#watchlist'){
+ if(parent.KVVideo25&&/^#watchlist(?:\/(?:ib|sysadmin))?$/.test(parent.location.hash)){
   const title=parent.KVVideo25;parent.KVVideo25='';
   const card=Array.from(document.querySelectorAll('.entry')).find(x=>x.querySelector('h3')?.textContent===title);
+  if(card?.dataset.track&&card.dataset.track!==activeTrack)selectTrack(card.dataset.track);
   normal.find(t=>t.dataset.tab===(card?.classList.contains('done')?'archive':'queue'))?.click();
   setOffline(false);platform.value='';platform.onchange();
   const q=document.querySelector('#q');q.value=title;q.dispatchEvent(new Event('input'));
   requestAnimationFrame(()=>{if(card?.getClientRects().length)card.scrollIntoView({block:'center'});else q.scrollIntoView({block:'center'})});
  }
 
- if(parent.KVOpenQueue22&&parent.location.hash==='#watchlist'){
+ if(parent.KVOpenQueue22&&/^#watchlist(?:\/(?:ib|sysadmin))?$/.test(parent.location.hash)){
   parent.KVOpenQueue22=false;
   normal.find(t=>t.dataset.tab==='queue')?.click();setOffline(false);
   manager.open=true;requestAnimationFrame(()=>manager.scrollIntoView({block:'center'}));
  }
 }
 function checkActive(){
+ if(/^#watchlist(?:\/(?:ib|sysadmin))?$/.test(parent.location.hash))selectTrack(parent.location.hash==='#watchlist/sysadmin'?'sysadmin':'ib');
  focusQueue22();
- if(!document.hidden&&parent.location.hash==='#watchlist')scanFolder()
+ if(!document.hidden&&/^#watchlist(?:\/(?:ib|sysadmin))?$/.test(parent.location.hash))scanFolder()
 }
 parent.addEventListener('focus',checkActive);
 parent.addEventListener('hashchange',checkActive);
@@ -715,5 +735,19 @@ document.addEventListener('visibilitychange',checkActive);
 setInterval(checkActive,15000);
 scanFolder();
 
-updateQueue();paint();focusQueue22();
+function selectTrack(track,force=false){
+ if(!trackButtons.has(track)||(!force&&track===activeTrack))return;
+ activeTrack=track;const cards=[...document.querySelectorAll('.entry')],active=cards.filter(trackMatch);
+ for(const card of cards)card.toggleAttribute('data-track-excluded',!trackMatch(card));
+ for(const [id,b] of trackButtons){b.setAttribute('aria-pressed',String(id===track));b.textContent=(id==='ib'?'ИБ':'Системное администрирование')+' · '+cards.filter(c=>c.dataset.track===id).length}
+ const group=document.querySelector('#group');group.replaceChildren();el('option',group,'Все категории').value='';
+ for(const name of new Set(active.map(c=>c.dataset.group)))el('option',group,name).value=name;
+ const q=document.querySelector('#q');q.value='';platform.value='';for(const card of cards)card.removeAttribute('data-excluded');
+ const stats=document.querySelectorAll('.stats b');if(stats.length>=2){stats[0].textContent=active.length;stats[0].nextElementSibling.textContent='материалов в разделе';stats[1].textContent=active.filter(c=>c.dataset.new==='1').length}
+ const desc=document.querySelector('header p');if(desc)desc.textContent=track==='ib'?'Интервью, расследования и материалы по информационной безопасности.':'100 видео по системному администрированию: Windows, Linux, сети, серверы, автоматизация и поддержка.';
+ trackNote.textContent=track==='sysadmin'&&!active.length?'Обнови офлайн-копию в разделе «Без интернета», чтобы получить новый каталог.':track==='ib'?'Непривязанные файлы Termux остаются доступными здесь во вкладке «Офлайн».':'Выбери качество и добавь ролики в очередь. Файлы загружаются через Termux, когда доступна сеть.';
+ chosen=[];playSet.hidden=true;description.textContent='';if(offline.hidden)normal.find(t=>t.dataset.tab==='queue')?.click();paint();
+}
+window.KVTrack31={select:selectTrack};
+selectTrack(activeTrack,true);focusQueue22();
 })();

@@ -39,7 +39,7 @@ async function video(progress){
  return tickets.length;
 }
 function ready(A,backup){
- A.innerHTML=`<section class="card"><div class="eyebrow">Академия 3.0 · Хранилище</div>
+ A.innerHTML=`<section class="card"><div class="eyebrow">Академия 3.1 · Хранилище</div>
  <h1>Без интернета</h1><h2 role="status">Проверяем…</h2>
  <div id="kv-results"></div>
  <p>Для полной проверки введи пароль от офлайн-копии. Он используется только на этом устройстве.</p>
@@ -122,6 +122,8 @@ function ready(A,backup){
    else{
     row('Уроки',true,'Копия открылась, целостность курса и видеотеки подтверждена.');
     row('Системное администрирование 3.0',data.sysadmin30,data.sysadmin30?'130 уроков · 12 лабораторий · 1300 карточек':data.sysadmin?'Сохранён базовый курс 2.6 (36 уроков). Обнови копию.':'Обнови копию в меню облака.');
+    row('Виртуальная IT-компания',data.company31,data.company31?'18 заявок · 54 решения · 20 узлов':'Обнови копию в меню облака.');
+    row('Видео сисадминства',data.saVideos31,data.saVideos31?'100 ссылок на видео · файлы скачиваются отдельно':'Обнови копию в меню облака.');
     row('Лаборатории',data.studio,data.studio?'5 сценариев · 21 шаг':'Обнови копию в меню облака.');
     row('Конспекты',!!data.notes,data.notes?data.notes+' шт.':'Обнови копию.',true);
     row('Магистратура ДГТУ 2027',data.dstu,data.dstu?'75 полных уроков · 1375 вопросов и задач · 7 тренажёров':'Обнови копию в меню облака.');
@@ -148,6 +150,7 @@ function basicOK(b){
  return Array.isArray(b?.lessons)&&b.lessons.length===30&&b.lessons.every(d=>d?.words?.length===4&&d.phrases?.length===3&&d.quiz?.length===5&&d.rule?.length===2&&!!d.title&&!!d.say)&&Array.isArray(b.audio)&&b.audio.length===236&&b.audio.every(a=>typeof a==='string'&&a.length>2000&&a.startsWith('SUQz'));
 }
 function init(media){
+ company31=validCompany31(media?.company31)?media.company31:null;
  course30=sysValid30(media?.sysadmin30,media?.sysadmin)?media.sysadmin30:null;books30=media?.dstu27?.textbook;
  sysCourse=sysValid(media?.sysadmin)?media.sysadmin:null;
  scenarios=valid23(media?.labs23)?media.labs23:null;
@@ -972,7 +975,7 @@ function sysadmin30(A,S,save,id){
  function guide(host,m){const d=el(host,'details');d.className='sa-guide';el(d,'summary','Руководство по домашней лаборатории');labs[m].guide.forEach((g,j)=>{el(d,'h3','Шаг '+(j+1));el(d,'p',g)});}
  function modulesGrid(){const grid=el(root,'div');grid.className='sa-module-grid';modules.forEach(([name,desc,ids],m)=>{const a=el(grid,'a');a.className='card sa-module';a.href='#sysadmin/track-'+m;el(a,'small','Модуль '+(m+1)+' · '+moduleCount(m)+'/'+ids.length);el(a,'h2',name);el(a,'p',desc);meter(a,moduleCount(m),ids.length,name);el(a,'span','Открыть модуль →')})}
  function labsGrid(){const grid=el(root,'div');grid.className='sa-module-grid';labs.forEach((l,m)=>{const a=el(grid,'a');a.className='card sa-module';a.href='#sysadmin/lab-'+m;el(a,'small',labCount(m)+'/4 шагов');el(a,'h2',l.title);el(a,'p',modules[m][0]);meter(a,labCount(m),4,l.title);el(a,'span','В лабораторию →')})}
- if(!id){const h=header('Системное администрирование с нуля','Учебная дорожная карта — от ПК и сетей до серверов, доменной инфраструктуры, автоматизации, ИБ и первой работы.',['Все направления','home']);metrics(h,[[stats.done+' / 130','Уроки'],[stats.labs+' / 12','Лаборатории'],['12','Модулей']]);meter(h,stats.done,130,'Прогресс курса');const row=el(h,'div');row.className='actions';link(row,stats.done===130?'Повторить курс':stats.done?'Продолжить обучение':'Начать обучение','sysadmin/lesson-'+stats.next,true);link(row,'Практикум','sysadmin/labs');link(row,'Расчетные тренажёры','sysadmin/drills');link(row,'Проверить офлайн','ready');note(h,'Теория, карточки и проверки работают офлайн. Командные задания моделируют вывод; настоящая ОС нужна для домашних лабораторий. Пройденные базовые уроки 2.6 не сброшены — расширенную проверку можно пройти отдельно.');modulesGrid();return}
+ if(!id){const h=header('Системное администрирование с нуля','Учебная дорожная карта — от ПК и сетей до серверов, доменной инфраструктуры, автоматизации, ИБ и первой работы.',['Все направления','home']);metrics(h,[[stats.done+' / 130','Уроки'],[stats.labs+' / 12','Лаборатории'],['12','Модулей']]);meter(h,stats.done,130,'Прогресс курса');const row=el(h,'div');row.className='actions';link(row,stats.done===130?'Повторить курс':stats.done?'Продолжить обучение':'Начать обучение','sysadmin/lesson-'+stats.next,true);link(row,'Виртуальная IT-компания','company/it',true);link(row,'Видео сисадминства','watchlist/sysadmin');link(row,'Практикум','sysadmin/labs');link(row,'Расчетные тренажёры','sysadmin/drills');link(row,'Проверить офлайн','ready');note(h,'Теория, карточки и проверки работают офлайн. Командные задания моделируют вывод; настоящая ОС нужна для домашних лабораторий. Пройденные базовые уроки 2.6 не сброшены — расширенную проверку можно пройти отдельно.');modulesGrid();return}
  if(id==='labs'){const h=header('Практикум системного администратора','12 сценариев · 48 пошаговых заданий. Тренируйся на вымышленных узлах без интернета.',['Курс','sysadmin']);metrics(h,[[stats.labs+' / 12','Пройдено'],['48','Шагов'],['12','Домашних руководств']]);labsGrid();return}
   if(id==='drills'){header('Расчетные тренажёры','Новые задачи генерируются на устройстве. Все вычисления выполняются локально.',['Курс','sysadmin']);const c=section(root,'Тренируй навыки');link(c,'IPv4 · подсети','sysadmin/subnets',true);link(c,'Linux · права доступа','sysadmin/permissions',true);return}
  if(id==='subnets'||id==='permissions'){
@@ -1011,5 +1014,56 @@ function sysadmin30(A,S,save,id){
 }
 function linkLegacy(a){const b=el(a,'a',' Обновить офлайн-копию');b.href='#ready'}
 
-window.KVWork={sysadmin:sysadmin30,sysStats:sysStats30,sysValid,sysValid30,studio,valid23,basicOK,ready,init,soc,work,stop,english};
+const videoGroups31=['ПК и Windows','Компьютерные сети','Linux','Windows Server и AD','Виртуализация и Docker','Серверные службы','Мониторинг и резервирование','Автоматизация','Карьера и поддержка'];
+let company31=null;
+function validVideos31(v){return Array.isArray(v)&&v.length===100&&new Set(v.map(x=>x?.[0])).size===100&&v.every(x=>Array.isArray(x)&&x.length===5&&/^[a-f0-9]{32}$/.test(x[0])&&Number.isInteger(x[1])&&x[1]>=0&&x[1]<videoGroups31.length&&x.slice(2).every(y=>typeof y==='string'&&y.length>0)&&/^\d\d:\d\d:\d\d$/.test(x[4]))}
+function validCompany31(c){
+ return c?.name==='KERNVIK LAB'&&Array.isArray(c.departments)&&c.departments.length===6&&c.departments.every(d=>Array.isArray(d)&&typeof d[0]==='string'&&Number.isInteger(d[1])&&d[1]>0)&&c.departments.reduce((n,d)=>n+d[1],0)===150&&Array.isArray(c.hosts)&&c.hosts.length===20&&new Set(c.hosts.map(h=>h.id)).size===20&&new Set(c.hosts.map(h=>h.ip)).size===20&&c.hosts.every(h=>/^[a-z0-9]+$/.test(h.id)&&/^10\.31\.[1-4]\.\d+$/.test(h.ip)&&[h.role,h.os].every(x=>typeof x==='string')&&[1,2,3,4].includes(h.segment)&&(!h.depends||c.hosts.some(x=>x.id===h.depends)))&&Array.isArray(c.tickets)&&c.tickets.length===18&&new Set(c.tickets.map(t=>t.id)).size===18&&c.tickets.every(t=>/^ticket-\d\d$/.test(t.id)&&['it','soc'].includes(t.team)&&[1,2,3].includes(t.priority)&&c.hosts.some(h=>h.id===t.host)&&[t.title,t.impact,t.report,t.result].every(x=>typeof x==='string')&&t.steps?.length===3&&t.steps.every(s=>Array.isArray(s)&&typeof s[0]==='string'&&s[1]?.length===3&&s[1].every(o=>Array.isArray(o)&&o.length===2&&o.every(x=>typeof x==='string'))&&[0,1,2].includes(s[2])));
+}
+function companyStats(S,c=company31){
+ const tickets=c?.tickets||[],state=S.meta?.company31?.tickets||{};
+ const done=t=>t.steps.every((_,j)=>state[t.id]?.steps?.[j]===true);
+ const wrong=t=>Object.values(state[t.id]?.wrong||{}).reduce((n,x)=>n+Object.values(x||{}).filter(v=>v===true).length,0);
+ const solved=tickets.filter(done).length,steps=tickets.reduce((n,t)=>n+t.steps.filter((_,j)=>state[t.id]?.steps?.[j]===true).length,0);
+ const status=h=>{const open=tickets.filter(t=>t.host===h.id&&!done(t));return !open.length?'Норма':open.some(t=>wrong(t))?'Риск повышен':'Требует внимания'};
+ return {tickets,state,done,wrong,solved,steps,status,healthy:c?.hosts?.filter(h=>status(h)==='Норма').length||0,errors:tickets.reduce((n,t)=>n+wrong(t),0)}
+}
+function companyRender(A,S,save,id){
+ A.replaceChildren();const root=el(A,'div');root.className='sa-page company31';
+ function section(title){const c=el(root,'section');c.className='card sa-section';if(title)el(c,'h2',title);return c}
+ function link(host,label,path,primary=false){const a=el(host,'a',label);a.href='#'+path;a.className='btn'+(primary?' primary':'');return a}
+ const c=company31,h=section();el(h,'div','KERNVIK LAB · 3.1').className='eyebrow';
+ el(h,'h1','Виртуальная IT-компания');el(h,'p','Учебная инфраструктура: работа с обращениями, устранение сбоев и реагирование на сигналы ИБ. Все сотрудники и события вымышлены. Решения не выполняют команды на настоящих системах.').className='muted';
+ if(!c){el(h,'p','Новые сценарии появятся после обновления зашифрованной офлайн-копии. Старые материалы и прогресс доступны.');link(h,'Обновить копию','ready',true);return}
+ const stats=companyStats(S),nav=el(h,'div');nav.className='actions company-nav';
+ for(const [k,l] of [['','Обзор'],['it','ИТ-поддержка'],['soc','SOC / ИБ'],['hosts','Инфраструктура'],['history','Журнал решений']])link(nav,l,'company'+(k?'/'+k:''),(id||'')===k);
+ const meters=el(h,'div');meters.className='sa-metrics company-metrics';
+ for(const [n,l] of [['150','Сотрудников'],[stats.healthy+'/20','Узлы в норме'],[stats.solved+'/18','Заявки закрыты'],[stats.steps+'/54','Решения выполнены']]){const cell=el(meters,'div');cell.className='sa-metric';el(cell,'strong',n);el(cell,'small',l)}
+ function tickets(host,items){const grid=el(host,'div');grid.className='company-ticket-grid';for(const t of [...items].sort((a,b)=>Number(stats.done(a))-Number(stats.done(b))||a.priority-b.priority)){const a=el(grid,'a');a.className='company-ticket';a.href='#company/'+t.id;el(a,'small','P'+t.priority+' · '+(t.team==='it'?'ИТ':'ИБ')+' · '+t.host+' · '+(stats.done(t)?'Закрыта':stats.wrong(t)?'Риск повышен':'Открыта'));el(a,'h3',t.title);el(a,'p',t.impact);const p=el(a,'progress');p.max=3;p.value=t.steps.filter((_,i)=>stats.state[t.id]?.steps?.[i]).length;p.setAttribute('aria-label','Этапы заявки')}} 
+ if(id==='hosts'){
+  const departments=section('Отделы');const d=el(departments,'div');d.className='company-depts';for(const [name,n] of c.departments){const x=el(d,'div');el(x,'strong',String(n));el(x,'span',name)}
+  const servers=section('Сетевая карта и инвентарь');for(const [segment,label] of [[1,'Управление и домен'],[2,'Внутренние сервисы'],[3,'Пограничная зона'],[4,'Инфраструктура и наблюдение']]){el(servers,'h3',label+' · 10.31.'+segment+'.0/24');const grid=el(servers,'div');grid.className='company-ticket-grid';for(const host of c.hosts.filter(x=>x.segment===segment)){const x=el(grid,'div');x.className='company-ticket';el(x,'strong',host.id+' · '+host.ip);el(x,'p',host.role+' · '+host.os);el(x,'small',stats.status(host)).className=stats.status(host)==='Норма'?'sa-correct':'sa-wrong';if(host.depends)el(x,'p','Зависит от '+host.depends);c.tickets.filter(t=>t.host===host.id).forEach(t=>link(x,t.title,'company/'+t.id))}}return
+ }
+ if(id==='it'||id==='soc'){const box=section(id==='it'?'Очередь IT-поддержки':'Очередь SOC / ИБ');tickets(box,c.tickets.filter(t=>t.team===id));return}
+ if(id==='history'){const box=section('Журнал решений');el(box,'p','Уникальных ошибочных вариантов: '+stats.errors+'. Журнал фиксирует изученные решения без реальных рабочих данных.');for(const t of c.tickets.filter(t=>stats.done(t)||stats.wrong(t)||Object.values(stats.state[t.id]?.steps||{}).some(Boolean))){const item=el(box,'div');item.className='company-log';link(item,t.title,'company/'+t.id);t.steps.forEach((s,j)=>{if(stats.state[t.id]?.steps?.[j])el(item,'p','✓ '+s[1][s[2]][0]);for(const k of Object.keys(stats.state[t.id]?.wrong?.[j]||{}))if(stats.state[t.id].wrong[j][k]===true&&s[1][k])el(item,'p','✗ '+s[1][k][0]+' — '+s[1][k][1])})}if(!stats.steps&&!stats.errors)el(box,'p','Журнал пока пуст. Открой заявку.');return}
+ const t=c.tickets.find(t=>t.id===id);
+ if(t){
+  const box=section(t.title);el(box,'p','P'+t.priority+' · '+t.host+' · '+t.impact);el(box,'h3','Данные обращения');el(box,'p',t.report);
+  const state=stats.state[t.id]||{};
+  function write(j,k,ok){S.meta.company31??={};S.meta.company31.tickets??={};const a=S.meta.company31.tickets[t.id]??={};if(ok)(a.steps??={})[j]=true;else ((a.wrong??={})[j]??={})[k]=true;save()}
+  const i=t.steps.findIndex((_,j)=>state.steps?.[j]!==true);
+  if(i<0){el(box,'h3','✓ Заявка закрыта').className='sa-correct';el(box,'p',t.result);link(box,'Следующая заявка','company/'+t.team,true);link(box,'Журнал','company/history');return}
+  for(let j=0;j<i;j++)el(box,'p','✓ '+t.steps[j][1][t.steps[j][2]][0]).className='sa-correct';
+  const [q,options,correct]=t.steps[i];el(box,'h3','Этап '+(i+1)+' из 3 · '+q);
+  const wrap=el(box,'div');wrap.className='company-choices';
+  const feedback=el(box,'p','Выбери действие.');feedback.setAttribute('role','status');
+  const next=el(box,'button','Продолжить →',()=>companyRender(A,S,save,id));next.className='primary';next.hidden=true;
+  const buttons=options.map(([label,why],k)=>{const b=el(wrap,'button',label,()=>{const ok=k===correct;write(i,k,ok);feedback.className=ok?'sa-correct':'sa-wrong';feedback.textContent=(ok?'Верно. ':'Риск повышен. ')+why+(window.KVProgress?.writable?.()===false?' · Сохранение не подтверждено.':'');b.disabled=true;if(ok){buttons.forEach(x=>x.disabled=true);next.hidden=false}else b.classList.add('company-wrong')});if(state.wrong?.[i]?.[k]){b.classList.add('company-wrong');b.disabled=true}return b});
+  link(box,'Назад к очереди','company/'+t.team);return
+ }
+ const overview=section('Начать рабочую смену');const grid=el(overview,'div');grid.className='company-ticket-grid';for(const [team,title,desc] of [['it','IT-поддержка','Сети, Windows, Linux, Active Directory, резервные копии, виртуальные машины и серверы.'],['soc','SOC / ИБ','Триаж, анализ сигналов, фиксация доказательств, сдерживание и передача на L2.']]){const a=el(grid,'a');a.href='#company/'+team;a.className='company-ticket';const tt=c.tickets.filter(t=>t.team===team);el(a,'h3',title);el(a,'p',desc);el(a,'strong',tt.filter(stats.done).length+' из '+tt.length+' закрыто · открыть →')}
+ const urgent=section('Открытые критичные заявки');const open=c.tickets.filter(t=>t.priority===1&&!stats.done(t));if(open.length)tickets(urgent,open);else el(urgent,'p','Все критичные заявки закрыты.');link(urgent,'Вся инфраструктура','company/hosts');link(urgent,'Без интернета','ready');
+}
+
+window.KVWork={company:companyRender,companyStats,validCompany31,validVideos31,videoGroups31,sysadmin:sysadmin30,sysStats:sysStats30,sysValid,sysValid30,studio,valid23,basicOK,ready,init,soc,work,stop,english};
 })();
