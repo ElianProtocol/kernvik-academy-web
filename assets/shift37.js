@@ -11,30 +11,9 @@ function select(p,t,list,v,fn){const l=el(p,'label',t),s=el(l,'select');list.for
 function download(name,text){const a=document.createElement('a');a.download=name+'.txt';a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
 const day=()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000};
 const apps=['Windows Server','Active Directory','GPO','Linux','MikroTik','Zabbix','Docker','SIEM'];
-const configs=[
-[0,'print01','Очередь печати остановилась','Spooler','Остановлена|Работает|Отключена',1,'Для обработки заданий нужна запущенная служба печати. Проверь тестовую страницу.'],
-[0,'backup01','Задание должно запускаться каждую ночь','Период запуска','Вручную|Раз в неделю|Каждые сутки',2,'Проверь следующую дату запуска и результат пробного восстановления.'],
-[0,'fs01','Стажёр должен читать документы без изменений','Права общей папки','Изменение|Чтение|Полный доступ',1,'Оставь минимальные права и проверь эффективный доступ с учётом NTFS.'],
-[1,'dc01','Новичок из финансов согласован только для чтения отчётов','Группа','Поддержка|Отчёты · чтение|Управление',1,'Утверждена только роль чтения отчётов. Проверь доступ от имени пользователя.'],
-[1,'dc02','Сотрудник уволен. Сохрани запись для аудита','Учётная запись','Активна|Удалена|Отключена',2,'Отключение блокирует новые входы. Действующие сеансы проверяют отдельно.'],
-[2,'dc01','Обновление проверяют только на пилотных ПК','Область политики','Весь домен|OU Pilot|Контроллеры',1,'Привяжи политику к тестовой OU и проверь результат на одном ПК.'],
-[2,'dc02','По регламенту экран блокируется через 5 минут','Тайм-аут, секунд','60|600|300',2,'Пять минут равны 300 секундам. Проверь блокировку в тестовой сессии.'],
-[3,'web01','Веб-служба работает, после перезапуска узла не стартует','nginx · автозапуск','disabled|enabled|masked',1,'Включи автозапуск. Убедись, что служба доступна после тестовой перезагрузки.'],
-[3,'app01','Файл отчёта доступен владельцу на запись, группе на чтение, остальным запрещён','Режим файла','644|600|640',2,'Владелец получает 4+2, группа 4, остальные 0.'],
-[3,'db01','Нужно найти заполненный раздел, изменения запрещены','Диагностика','uptime|df -h|free -m',1,'df показывает занятое место файловых систем. free показывает память.'],
-[4,'r01','Для гостевой сети 10.37.5.0/24 выделен первый адрес шлюза','Адрес интерфейса','10.37.5.0|10.37.5.255|10.37.5.1',2,'В этой подсети .0 обозначает сеть, .255 — широковещательный адрес.'],
-[4,'r01','Согласно схеме гостевой порт должен быть в VLAN 50','PVID ether5','10|50|1',1,'PVID назначает VLAN входящим нетегированным кадрам. Проверь таблицу VLAN.'],
-[4,'r01','Для офиса зарезервированы адреса .1–.99 и .201–.254','Пул DHCP /24','1–254|200–254|100–200',2,'Диапазон выдачи не должен пересекаться с резервами.'],
-[5,'monitor01','Оповещение должно срабатывать при заполнении диска свыше 90%','Триггер','used < 90|used > 90|free > 90',1,'Проверь срабатывание на 91% и восстановление на 89%.'],
-[5,'nas01','Плановое обслуживание с 02 до 03. Продолжай сбор метрик','Режим','Удалить узел|Отключить агент|Обслуживание со сбором',2,'Задай окно обслуживания и проверь возврат уведомлений после него.'],
-[6,'docker01','Данные должны пережить пересоздание контейнера','Хранилище','Слой контейнера|Именованный том|tmpfs',1,'Именованный том существует отдельно от контейнера. Резервная копия всё равно нужна.'],
-[6,'docker01','Дай доступ только локальному прокси на порту 8080 к приложению на 80','Публикация порта','0.0.0.0:8080:80|127.0.0.1:80:8080|127.0.0.1:8080:80',2,'Указывают адрес хоста, порт хоста и затем порт контейнера.'],
-[6,'app01','Деплой остановлен. Нужен вывод приложения без перезапуска','Действие','docker restart api|docker logs api|docker stop api',1,'Журнал помогает найти причину без изменения состояния приложения.'],
-[7,'log01','Найди неудачные попытки входа Windows','Event ID','4624|4634|4625',2,'4625 означает отказ входа, 4624 — успешный вход. Сопоставь время и источник.'],
-[7,'log01','Сравни события двух филиалов с разными часовыми поясами','Временная шкала','Локальное время без зоны|Привести к UTC|Дата без времени',1,'Сохраняй исходное время с зоной и сравнивай нормализованные метки.']
-];
+let configs=[];
 const teams=['Продажи','Финансы','Логистика','Поддержка','ИТ'],rights=['Сотрудники','Отчёты · чтение','Поддержка','Управление'];
-const staff=Array.from({length:50},(_,i)=>({id:'U'+String(i+1).padStart(3,'0'),name:'Анна Илья Мария Олег Елена Павел Дарья Максим Ирина Артём'.split(' ')[i%10]+' '+'Ким Ли Кравчук Шевченко Бондарь'.split(' ')[Math.floor(i/10)],team:teams[i%5],role:['Менеджер','Бухгалтер','Координатор','Оператор','Инженер'][i%5]}));
+let staff=[];
 function words(){
  if(dict)return dict;const map=new Map();
  function add(items,path){for(const x of items||[]){if(!Array.isArray(x)||typeof x[0]!=='string'||typeof x[1]!=='string')continue;const k=x[0].trim().toLowerCase();if(k&&!map.has(k))map.set(k,[x[0],x[1],path||'lesson/'+x[2]])}}
@@ -44,6 +23,7 @@ function words(){
 const verdict=['Инцидент','Штатная активность','Нужна проверка'],levels=['Низкая','Средняя','Высокая','Критическая'];
 function jobs(){
  if(queue)return queue;const a=media.company31?.tickets||[],b=media.cdc34?.cases||[],c=media.sysadmin30?.labs||[];
+ if(configs.length!==20||a.length!==18||b.length!==50||c.length!==12)return []; // Never compact the job list: saved IDs address its original ordering.
  const it=a.map(t=>[t.host,t.title,t.report,t.priority,t.steps.map(([q,o,k])=>[q,o.map(x=>x[0]),k,o[k][1],o.map(x=>x[1])]),'company/'+t.id]);
  const soc=b.map(t=>['log01',t.title,t.brief+'\n'+t.events.map(x=>x.join(' · ')).join('\n'),({critical:1,high:1,medium:2,low:3})[t.priority]||2,[['Как классифицировать?',verdict,['incident','benign','review'].indexOf(t.classification),t.verdictWhy],['Тяжесть события',levels,['low','medium','high','critical'].indexOf(t.severity),t.severityWhy],['Действие дежурного',...t.response]],'cdc/'+t.id]);
  const labs=c.map((l,i)=>['ws'+(i+1),l.title,l.case,2,l.steps.map(([q,keys,why])=>[q,keys,-1,why]),'sysadmin/lab-'+i]);
@@ -51,15 +31,7 @@ function jobs(){
  const out=[];for(let i=0;i<10;i++)out.push(...it.slice(i*2,i*2+2),...tasks.slice(i*2,i*2+2),...labs.slice(i,i+1),...soc.slice(i*5,i*5+5));out.push(...labs.slice(10));return queue=out
 }
 const tabs=[['','Обзор'],['queue','Заявки'],['lab','Инфраструктура'],['staff','Сотрудники'],['book','Справочник'],['repeat','Повторение'],['career','Карьера']];
-const tips=[
- ['Linux','df -h · место на диске\nfree -h · оперативная память\nsystemctl status nginx · состояние службы\njournalctl -u nginx -n 20 · последние 20 записей\nls -la · скрытые файлы и разрешения'],
- ['PowerShell','Get-Service · службы\nGet-Process · процессы\nGet-WinEvent -LogName System -MaxEvents 20 · журнал системы\nGet-NetIPConfiguration · адреса интерфейсов\nResolve-DnsName portal.lab · проверка DNS'],
- ['Порты и протоколы','22 TCP · SSH, удалённая консоль\n25 TCP · SMTP, передача почты\n53 UDP/TCP · DNS, имена\n67/68 UDP · DHCP, адреса\n80 TCP · HTTP\n123 UDP · NTP, время\n389 TCP/UDP · LDAP, каталог\n443 TCP · HTTPS, веб с TLS\n445 TCP · SMB, файлы\n3389 TCP/UDP · RDP, рабочий стол'],
- ['Ошибки Windows','0x80070005 · доступ запрещён. Проверь права на объект.\n0x80070002 · файл не найден. Проверь путь и наличие файла.\n0x80070070 · недостаточно места. Проверь целевой диск.\n0x80070035 · сетевой путь не найден. Проверь DNS и доступность ресурса.\n0x80070422 · служба отключена. Проверь тип запуска и политику.'],
- ['Шаблон заявки','Номер и время\nЗаявитель и затронутый сервис\nВлияние и приоритет\nПроверки и результат\nРешение и подтверждение пользователя'],
- ['Шаблон инцидента','Время и часовой пояс\nИсточник и объект\nПодтверждённые факты\nГипотезы\nДействия и согласование\nСледующая проверка'],
- ['Шаблон изменения','Цель и ответственный\nСогласование и окно работ\nРиски\nРезервная копия\nПлан изменения\nПроверка и откат']
-];
+let tips=[];
 const completed=v=>Object.values(v.tickets||{}).filter(x=>x.done).length;
 function home(root,S){
  const v=S.meta?.shift37||{};if(v.hide)return;
@@ -83,6 +55,7 @@ function render({A,C,S,save,lessonDone},id=''){
  el(head,'div','KERNVIK   /   4.5    ·    IT OPERATIONS','eyebrow');el(head,'h1','Стажировка');
  const nav=row(head);for(const [k,t] of tabs)link(nav,t,'shift'+(k?'/'+k:''),id===k);
  const warn=el(head,'p','','warn36');warn.setAttribute('role','status');
+ if((configs.length!==20||staff.length!==50||list.length!==100)&&!(id==='book'||id.startsWith('term-')||id==='career'||id==='repeat')){const b=box(root,'Нужна защищённая копия стажировки');el(b,'p','Прежние заявки, настройки и прогресс сохранены. Обнови офлайн-копию с интернетом.');link(b,'Без интернета','ready',true);return;}
  function write(){S.meta??={};S.meta.shift37=v;save();if(window.KVProgress?.writable?.()===false)warn.textContent='Не удалось сохранить. Проверь место на устройстве.'}
  function set(k,x){v[k]=x;write()}
  function again(){render({A,C,S,save,lessonDone},id)}
@@ -194,7 +167,7 @@ function render({A,C,S,save,lessonDone},id=''){
    if(items.length>limit)btn(result,'Ещё 20',()=>{limit+=20;paint()})
   }
   f.oninput=()=>{limit=20;paint()};paint();
-  const cheats=box(root,'Шпаргалки и документация');tips.forEach(([t,body])=>{const d=el(cheats,'details');el(d,'summary',t);el(d,'p',body,'text36');btn(d,'Скачать TXT',()=>download(t,body))});b.insertBefore(cheats,result);return
+  const cheats=box(root,'Шпаргалки и документация');if(!tips.length){el(cheats,'p','Для шпаргалок нужна обновлённая защищённая копия.');link(cheats,'Без интернета','ready')}tips.forEach(([t,body])=>{const d=el(cheats,'details');el(d,'summary',t);el(d,'p',body,'text36');btn(d,'Скачать TXT',()=>download(t,body))});b.insertBefore(cheats,result);return
  }
  if(id==='repeat'){
   const b=box(root,'Повторение · 1 / 3 / 7 / 14 / 30 дней');
@@ -204,7 +177,7 @@ function render({A,C,S,save,lessonDone},id=''){
    const [kind,number]=k.split('-'),i=+number;
    if(kind==='job'&&list[i]){const x=list[i];return [x[1],x[4].map(([q,o,j,why])=>q+' — '+o[Math.max(j,0)]+'. '+why).join('\n'),path(i)]}
    if(kind==='config'&&configs[i]){const x=configs[i];return [x[2],x[4].split('|')[x[5]]+' · '+x[6],'shift/config-'+i]}
-   return words()[i]
+   return kind==='term'?words()[i]:null
   }
   const week=Math.floor((day()+3)/7),pool=words();
   function start(count,weekly=false){
@@ -252,5 +225,5 @@ function render({A,C,S,save,lessonDone},id=''){
  link(root,'Вернуться','shift')
 }
 function index(add){words().forEach(([t,d],i)=>add('Справочник',t,'shift/term-'+i,[d]));jobs().forEach(([h,t,d],i)=>add('Стажировка',t,'shift/job-'+i,[h,d]));tips.forEach(([t,d])=>add('Шпаргалки',t,'shift/book',[d]))}
-return {jobs,render,home,index,decorate,faults:S=>configs.flatMap((x,i)=>S.meta?.shift37?.fault?.[i]?[[x[1],x[2],i]]:[]),init:m=>{media=m||{};dict=queue=null}}
+return {jobs,render,home,index,decorate,available:()=>configs.length===20&&staff.length===50,faults:S=>configs.flatMap((x,i)=>S.meta?.shift37?.fault?.[i]?[[x[1],x[2],i]]:[]),init:m=>{media=m||{};const pack=window.KVSimulations?.valid(media.simulations47)?media.simulations47.shift:null;configs=pack?.configs||[];tips=pack?.tips||[];staff=pack?.staff||[];dict=queue=null}}
 })();

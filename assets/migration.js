@@ -1,0 +1,189 @@
+/* Explicit, local-only migration between Academy origins. Never export credentials or unrelated origin storage. */
+(function(root){'use strict';
+const FORMAT='KERNVIK-device-migration-v1',SESSION='kv-cloud-session-v1',LIMIT=64*1024*1024;
+const PROGRESS=['kernvik-academy-v1','kernvik-watchlist-v1'];
+const FIXED=new Set([...PROGRESS,'kernvik:local-video:v1','kernvik:playback:v2','kv-offline-links-v1','kv-fold20','kv-tablet-files-v1','kv-video-recent-v1','kv-cloud-v1:owner:academy','kv-cloud-v1:owner:watchlist']);
+const OWNED=['kv-queue22','kv-video38','kv-look39','kv-ux35','kv-deadline20','kv-backup38','kv-soc-v1','kv-shift-v1'];
+const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const enc=new TextEncoder(),dec=new TextDecoder();
+function allowed(k,owner){
+ if(typeof k!=='string'||!ID.test(owner)||k.length>400)return false;
+ if(FIXED.has(k)||OWNED.some(p=>k===p+':'+owner))return true;
+ if(k==='kv-cloud-v1:'+owner+':academy'||k==='kv-cloud-v1:'+owner+':watchlist')return true;
+ if(/^(?:kernvik:position:|kv-local-seen:|kv-timestamps:)[\w-]{1,160}$/.test(k)||/^kv-duration:[\w-]{1,160}:\d{1,20}$/.test(k))return true;
+ for(const p of ['kv44','kv-career32','kv-position38']){
+  const prefix=p+':'+owner+':';if(k.startsWith(prefix)&&/^[\w/-]{1,150}$/.test(k.slice(prefix.length)))return true;
+ }
+ return false;
+}
+function currentOwner(storage,online=false){
+ let s;try{s=JSON.parse(storage.getItem(SESSION)||'null')}catch{}
+ if(!s||!ID.test(s.user?.id)||online&&(s.reauth||!s.access_token))throw Error('Для переноса войди в тот же аккаунт.');
+ return s.user.id;
+}
+function checkOwnerMarkers(storage,owner){
+ for(const section of ['academy','watchlist']){
+  const raw=storage.getItem('kv-cloud-v1:owner:'+section);
+  if(raw!==null&&JSON.parse(raw)!==owner)throw Error('Локальные данные принадлежат другому аккаунту.');
+ }
+}
+function collect(storage,owner){
+ if(currentOwner(storage)!==owner)throw Error('Аккаунт изменился.');
+ checkOwnerMarkers(storage,owner);
+ const entries=[];
+ for(let i=0;i<storage.length;i++){
+  const k=storage.key(i);if(!allowed(k,owner))continue;const v=storage.getItem(k);
+  if(v!==null)entries.push([k,v]);
+ }
+ return entries;
+}
+function snapshotValid(x,owner){
+ return x&&x.owner===owner&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&Number.isFinite(x.time)&&typeof x.raw==='string'&&x.raw.length<=5*1024*1024&&x.stats&&typeof x.stats==='object'&&!Array.isArray(x.stats);
+}
+const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+function validEntry(k,v,owner){
+ if(k.startsWith('kv-cloud-v1:owner:'))return JSON.parse(v)===owner;
+ if(k==='kv-fold20'||k.startsWith('kv-local-seen:'))return v==='0'||v==='1';
+ if(k.startsWith('kernvik:position:')||k.startsWith('kv-position38:')||k.startsWith('kv-duration:'))return Number.isFinite(Number(v))&&Number(v)>=0;
+ if(k.startsWith('kv-deadline20:'))return !v||/^\d{4}-\d{2}-\d{2}$/.test(v);
+ const parsed=JSON.parse(v);
+ if(k===PROGRESS[0])return object(parsed)&&Number.isInteger(parsed.version)&&parsed.version>0&&object(parsed.lessons);
+ if(k===PROGRESS[1])return object(parsed)&&Object.values(parsed).every(v=>v===true);
+ if(k.startsWith('kv-cloud-v1:'))return object(parsed)&&Number.isInteger(parsed.revision)&&object(parsed.payload);
+ if(['kernvik:local-video:v1','kv-tablet-files-v1','kv-video-recent-v1'].includes(k)||k.startsWith('kv-timestamps:')||k.startsWith('kv-backup38:')||k.startsWith('kv-video38:'))return Array.isArray(parsed);
+ // Device-only stand state may legitimately be null (an interrupted interview), an array, or an object.
+ return parsed===null||Array.isArray(parsed)||object(parsed);
+}
+function payloadValid(p,owner){
+ if(!p||p.format!==FORMAT||p.owner!==owner||!ID.test(owner)||!Array.isArray(p.entries)||p.entries.length>50000||!Array.isArray(p.snapshots)||p.snapshots.length>7)throw Error('Архив не относится к этому аккаунту или имеет неизвестный формат.');
+ const keys=new Set(),dates=new Set();
+ for(const x of p.entries){
+  if(!Array.isArray(x)||x.length!==2||!allowed(x[0],owner)||keys.has(x[0])||typeof x[1]!=='string'||x[1].length>5*1024*1024)throw Error('В архиве есть недопустимые или повторяющиеся записи.');
+  if(!validEntry(x[0],x[1],owner))throw Error('В архиве есть недопустимое значение прогресса.');
+  keys.add(x[0]);
+ }
+ for(const s of p.snapshots){
+  if(!snapshotValid(s,owner)||dates.has(s.date))throw Error('Недопустимый снимок прогресса.');
+  if(!validEntry(PROGRESS[0],s.raw,owner))throw Error('Недопустимый снимок прогресса.');dates.add(s.date);
+ }
+ return p;
+}
+function bytesBase64(bytes){
+ let s='';for(let i=0;i<bytes.length;i+=0x6000)s+=String.fromCharCode(...bytes.subarray(i,i+0x6000));return btoa(s);
+}
+function base64Bytes(text){
+ if(typeof text!=='string'||text.length>Math.ceil((LIMIT+32)*4/3)+4||text.length%4!==0||/[^A-Za-z0-9+/=]/.test(text)||/=/.test(text.slice(0,-2))||!/^[^=]*={0,2}$/.test(text.slice(-2)))throw Error('Повреждённый архив.');
+ const s=atob(text),out=new Uint8Array(s.length);for(let i=0;i<s.length;i++)out[i]=s.charCodeAt(i);return out;
+}
+async function keyFor(password,salt){
+ const base=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function seal(payload,password){
+ if(typeof password!=='string'||password.length<12)throw Error('Используй пароль архива длиной от 12 символов.');
+ payloadValid(payload,payload.owner);
+ const raw=enc.encode(JSON.stringify(payload));if(raw.byteLength>LIMIT)throw Error('Архив слишком большой.');
+ const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await keyFor(password,salt);
+ const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(FORMAT)},key,raw);
+ return JSON.stringify({format:FORMAT,salt:bytesBase64(salt),iv:bytesBase64(iv),cipher:bytesBase64(new Uint8Array(cipher))});
+}
+async function unseal(text,password,owner){
+ if(typeof text!=='string'||text.length>Math.ceil(LIMIT*4/3)+1000)throw Error('Архив слишком большой.');
+ const v=JSON.parse(text);if(v?.format!==FORMAT)throw Error('Неизвестный формат архива.');
+ const salt=base64Bytes(v.salt),iv=base64Bytes(v.iv),cipher=base64Bytes(v.cipher);
+ if(salt.length!==16||iv.length!==12||cipher.length<16||cipher.length>LIMIT+16)throw Error('Повреждённый архив.');
+ let plain;
+ try{const key=await keyFor(password,salt);plain=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:enc.encode(FORMAT)},key,cipher);}
+ catch{throw Error('Не удалось открыть архив. Проверь пароль.');}
+ return payloadValid(JSON.parse(dec.decode(plain)),owner);
+}
+function planImport(payload,owner,storage,destSnapshots){
+ payloadValid(payload,owner);
+ if(currentOwner(storage,true)!==owner)throw Error('Аккаунт изменился.');
+ checkOwnerMarkers(storage,owner);
+ const writes=[],snapshots=[],conflicts=[];
+ for(const [k,v] of payload.entries){
+  const current=storage.getItem(k);
+  if(current===null)writes.push([k,v]);else if(current!==v)conflicts.push(k);
+ }
+ const byDate=new Map(destSnapshots.map(x=>[x.date,x]));
+ for(const s of payload.snapshots){
+  const previous=byDate.get(s.date);
+  if(!previous)snapshots.push(s);else if(JSON.stringify(previous)!==JSON.stringify(s))conflicts.push('snapshot:'+s.date);
+ }
+ if(conflicts.length)throw Error('В новом браузере уже есть отличающиеся данные ('+conflicts.length+'). Ничего не заменено. Перенос выполняется до начала учёбы на новом адресе.');
+ return {writes,snapshots};
+}
+async function apply(payload,owner,storage,adapter){
+ const operation=async()=>{
+  const existing=await adapter.list(owner),plan=planImport(payload,owner,storage,existing),written=[];
+  try{
+   for(const [k,v] of plan.writes){
+    if(currentOwner(storage,true)!==owner||storage.getItem(k)!==null)throw Error('Данные изменились во время переноса.');
+    storage.setItem(k,v);written.push([k,v]);
+   }
+   if(currentOwner(storage,true)!==owner)throw Error('Аккаунт изменился.');
+   await adapter.insert(plan.snapshots,owner);
+  }catch(e){for(const [k,v] of written.reverse())if(storage.getItem(k)===v)storage.removeItem(k);throw e;}
+  return {keys:plan.writes.length,snapshots:plan.snapshots.length};
+ };
+ return root.navigator?.locks?.request?root.navigator.locks.request('kv-device-migration-v1',operation):operation();
+}
+function db(){return new Promise((ok,no)=>{
+ const r=indexedDB.open('kv-snapshots39',1);
+ r.onupgradeneeded=()=>r.result.createObjectStore('daily',{keyPath:['owner','date']});
+ r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);
+});}
+const adapter={
+ async list(owner){const conn=await db();try{return await new Promise((ok,no)=>{
+  const t=conn.transaction('daily','readonly'),r=t.objectStore('daily').getAll(IDBKeyRange.bound([owner,''],[owner,'9999-99-99']));
+  t.oncomplete=()=>ok(r.result);t.onabort=()=>no(t.error);t.onerror=()=>no(t.error);
+ })}finally{conn.close()}},
+ async insert(rows,owner){if(!rows.length)return;const conn=await db();try{await new Promise((ok,no)=>{
+  const t=conn.transaction('daily','readwrite'),s=t.objectStore('daily');
+  for(const row of rows){if(!snapshotValid(row,owner)){t.abort();break;}s.add(row);}
+  t.oncomplete=()=>ok();t.onabort=()=>no(t.error||Error('Не удалось перенести снимки.'));t.onerror=()=>no(t.error);
+ })}finally{conn.close()}}
+};
+function element(host,tag,label){const node=document.createElement(tag);if(label)node.textContent=label;host.append(node);return node;}
+function passwordField(host,label){
+ const l=element(host,'label',label),f=element(l,'input');f.type='password';f.minLength=12;f.autocomplete='new-password';f.setAttribute('data-lpignore','true');f.setAttribute('data-1p-ignore','true');return f;
+}
+function renderExport(container){
+ const button=element(container,'button','Архив переноса адреса');button.type='button';
+ button.onclick=()=>{
+  const modal=element(document.body,'dialog');element(modal,'h3','Защищённый архив для переноса');element(modal,'p','Переносятся только данные Академии: прогресс, отметки, позиции, привязки и снимки. Пароли, ключ Termux, сессия и чужие приложения не входят. Содержимое шифруется отдельным паролем. Видео остаются в папке Termux, учебные материалы будут заново сохранены на новом адресе.');
+  const form=element(modal,'form'),pw=passwordField(form,'Пароль архива (от 12 символов)'),repeat=passwordField(form,'Повтори пароль');pw.required=repeat.required=true;
+  const submit=element(form,'button','Скачать архив'),cancel=element(form,'button','Отмена'),status=element(form,'p');status.setAttribute('role','status');cancel.type='button';cancel.onclick=()=>modal.close();
+  form.onsubmit=async e=>{e.preventDefault();if(pw.value!==repeat.value){status.textContent='Пароли не совпадают.';return;}submit.disabled=cancel.disabled=true;
+   try{
+    if(root.KVProgress?.key!==PROGRESS[0])throw Error('Формат прогресса изменился. Обнови Академию.');
+    const video=document.querySelector('#kv-integrated-library iframe')?.contentWindow?.KVProgress;
+    if(video&&video.key!==PROGRESS[1])throw Error('Формат видеотеки изменился. Обнови Академию.');
+    const owner=currentOwner(localStorage),entries=collect(localStorage,owner),snapshots=await adapter.list(owner);if(currentOwner(localStorage)!==owner)throw Error('Аккаунт изменился.');
+    const text=await seal({format:FORMAT,owner,created:Date.now(),sourceOrigin:location.origin,entries,snapshots},pw.value);
+    const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=element(modal,'a');a.href=url;a.download='KERNVIK-migration-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),20000);
+    modal.close();
+   }catch(e){status.textContent=e.message||'Архив не создан.';}finally{pw.value=repeat.value='';submit.disabled=cancel.disabled=false;}
+  };
+  modal.onclose=()=>modal.remove();modal.showModal();
+ };
+}
+let importFile,importPassword;
+function renderImport(form){
+ const details=document.createElement('details');element(details,'summary','Перенос с прежнего адреса (необязательно)');element(details,'p','До первого входа выбери архив именно этого устройства и введи пароль архива. Войди в тот же аккаунт. Уже существующие данные не будут перезаписаны.');
+ const l=element(details,'label','Архив переноса'),file=element(l,'input');file.type='file';file.accept='.json,application/json';
+ const pw=passwordField(details,'Пароль архива');importFile=file;importPassword=pw;
+ form.insertBefore(details,form.querySelector('button[type="submit"]'));
+}
+async function applySelected(owner){
+ if(!importFile?.files?.length)return null;
+ try{
+  const file=importFile.files[0];if(file.size>Math.ceil(LIMIT*4/3)+1000)throw Error('Архив слишком большой.');
+  const payload=await unseal(await file.text(),importPassword.value,owner);
+  const result=await apply(payload,owner,localStorage,adapter);importFile.value='';return result;
+ }finally{importPassword.value='';}
+}
+root.KVMigration={FORMAT,allowed,collect,seal,unseal,planImport,apply,renderExport,renderImport,applySelected,hasSelected:()=>!!importFile?.files?.length};
+if(typeof module!=='undefined')module.exports=root.KVMigration;
+})(typeof window!=='undefined'?window:globalThis);

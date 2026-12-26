@@ -573,7 +573,21 @@ function library25({A,C,S,save,noteTitle,exportProgress,storage},page){
  }else draw()
 }
 
-function patchAcademy(code){code=expandPractice(code)
+function correctCourse(course,pack=supplement?.coreCorrections47){
+ // Only update existing quiz wording with an exact source match. Correct indices,
+ // number/order of questions and existing progress keys are deliberately unchanged.
+ if(pack?.revision!==1||!Array.isArray(pack.entries)||pack.entries.length>38||!Array.isArray(course?.lessons))return 0;
+ let applied=0;const good=x=>typeof x==='string'&&x.trim()&&x.length<=2000;
+ for(const row of pack.entries){
+  if(!row||!Number.isInteger(row.id)||!Number.isInteger(row.index)||row.index<0||row.index>20||![row.expectedQuestion,row.expectedAnswer,row.question,row.answer,row.explanation].every(good))continue;
+  const lesson=course.lessons.find(x=>x.id===row.id),quiz=lesson?.quiz?.[row.index];
+  if(!quiz||!Array.isArray(quiz.options)||!Number.isInteger(quiz.correct)||quiz.q!==row.expectedQuestion||quiz.options[quiz.correct]!==row.expectedAnswer)continue;
+  if(quiz.options.some((x,i)=>i!==quiz.correct&&x===row.answer))continue;
+  quiz.q=row.question;quiz.options[quiz.correct]=row.answer;quiz.why=row.explanation;applied++;
+ }
+ return applied;
+}
+function patchAcademy(code){code=code.replace('const C=window.COURSE,','window.KVIntegrated.correctCourse(window.COURSE);const C=window.COURSE,');code=expandPractice(code)
  .replace('window.KVProgress={section:', 'window.KVProgress={writable:()=>storageOK,section:')
  .replace('catch(e){storageOK=false}updateSide();','catch(e){storageOK=false}window.KVIntegrated.storageNotice(storageOK);updateSide();')
 
@@ -603,5 +617,5 @@ function storageNotice(ok){
  const a=document.createElement('a');a.textContent='Экспорт прогресса';a.href='#settings';n.append(a);
  document.body.prepend(n)
 }
-window.KVIntegrated={expandMedia,patchVideo31,groupMenu,storageNotice,library25,reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
+window.KVIntegrated={correctCourse,expandMedia,patchVideo31,groupMenu,storageNotice,library25,reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
 })();

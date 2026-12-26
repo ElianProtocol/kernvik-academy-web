@@ -100,7 +100,8 @@ function render(ctx,id=''){
  if(id==='desk'){
   const box=section(root,'Рабочий стол · учебная смена');e(box,'p','Вымышленная инфраструктура. Команды выполняются в локальной модели. Прогресс заданий общий с Career Mode.');
   const tools=div(box,'tools36'),screen=div(box,'screen36');
-  const apps=[['linux','Linux','Проверь службу nginx и открой журнал командой journalctl -u nginx.'],['ps','Windows','Открой PowerShell. Проверь службы командой Get-Service.'],['cisco','Коммутатор','Проверь текущую конфигурацию учебного коммутатора.'],['logs','Журналы','Отфильтруй события, затем открой расследование в SIEM.'],['memo','Блокнот','Зафиксируй факты, гипотезу и следующую проверку.']];
+  const apps=window.KVSimulations?.data?.hub?.apps||[];
+  if(!apps.length){e(box,'p','Учебные сценарии рабочего стола требуют обновлённой защищённой копии.');link(box,'Без интернета','ready',true);const t=e(box,'textarea');t.value=v.memo||'';t.maxLength=3500;t.placeholder='Заметки смены';t.onchange=()=>write({memo:t.value});button(row(box),'Сохранить заметки',()=>write({memo:t.value}));return;}
   function open(key){
    const app=apps.find(x=>x[0]===key)||apps[0];
    for(const b of tools.children)b.setAttribute('aria-pressed',String(b.value===app[0]));
@@ -108,7 +109,7 @@ function render(ctx,id=''){
    if(key==='memo'){const t=e(screen,'textarea');t.value=v.memo||'';t.maxLength=3500;t.placeholder='Заметки смены без паролей и личных данных';t.onchange=()=>write({memo:t.value});button(row(screen),'Сохранить',()=>write({memo:t.value}));return}
    if(key==='logs'){
     const q=e(screen,'input');q.type='search';q.placeholder='Поиск по узлу, времени или событию';const list=div(screen,'logs36');
-    const events=['08:00  WEB-02  nginx  service started','08:02  DC-01  4625  user=anna  failed logon','08:03  DC-01  4624  user=anna  logon success','08:05  WEB-02  nginx  HTTP 503','08:06  WEB-02  nginx  upstream unavailable','08:09  WS-14  DNS  timeout','08:12  WEB-02  nginx  HTTP 200'];
+    const events=window.KVSimulations.data.hub.events;
     q.oninput=()=>{list.textContent=events.filter(x=>x.toLowerCase().includes(q.value.toLowerCase())).join('\n')||'Нет совпадений'};q.oninput();link(row(screen),'К расследованиям SIEM','career/siem',true);return
    }
    const frame=div(screen,'frame36');KVCareer.render(frame,S,save,'terminal-'+app[0],{C,lessonDone});

@@ -6,14 +6,45 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 
-PREFIX = 'https://elianprotocol.github.io/kernvik-academy-web/#kv1='
+LEGACY_ORIGIN = 'https://elianprotocol.github.io'
+ORIGINS_FILE = Path.home()/'.kernvik-academy-origins'
+
+def exact_origin(text):
+    """Explicit HTTPS origin; no wildcard, path, credentials or port."""
+    u = urlsplit(text.strip())
+    if (u.scheme != 'https' or not u.hostname or not re.fullmatch(r'[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+', u.hostname)
+            or u.netloc != u.hostname or u.path not in ('','/') or u.query or u.fragment):
+        raise ValueError('Нужен точный HTTPS-адрес без пути, например https://academy.pages.dev')
+    return 'https://'+u.hostname
+
+def allowed_origins():
+    origins = {LEGACY_ORIGIN}
+    try:
+        for line in ORIGINS_FILE.read_text().splitlines():
+            if line.strip():
+                try: origins.add(exact_origin(line))
+                except ValueError: pass
+    except (OSError, UnicodeError):
+        pass
+    return origins
+
+def allow_origin(text):
+    value = exact_origin(text)
+    origins = allowed_origins()
+    origins.add(value)
+    with tempfile.NamedTemporaryFile(mode='w', dir=ORIGINS_FILE.parent, delete=False) as f:
+        f.write('\n'.join(sorted(origins))+'\n')
+    os.replace(f.name, ORIGINS_FILE)
+    return value
 
 def parse(text):
     text = text.strip()
-    if text.startswith(PREFIX):
-        height, *ids = text[len(PREFIX):].split('.')
+    u = urlsplit(text)
+    origin = u.scheme+'://'+u.netloc
+    expected_path = '/kernvik-academy-web/' if origin == LEGACY_ORIGIN else '/'
+    if (origin in allowed_origins() and u.path == expected_path and not u.query and u.fragment.startswith('kv1=')):
+        height, *ids = u.fragment[4:].split('.')
     else:
-        u = urlsplit(text)
         height = '720'
         if u.scheme != 'https':
             raise ValueError
@@ -49,7 +80,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HOST = '127.0.0.1'
 PORT = 38671
-ORIGIN = 'https://elianprotocol.github.io'
+ORIGIN = LEGACY_ORIGIN
 ROOT = Path.home()/'storage/downloads/KERNVIK'
 KEY = Path.home()/'.kernvik-video-key'
 TICKETS = {}
@@ -173,7 +204,8 @@ class Video(BaseHTTPRequestHandler):
 
     def reply(self,status,length=0,kind='text/plain',headers=None):
         self.send_response(status)
-        self.send_header('Access-Control-Allow-Origin',ORIGIN)
+        self.send_header('Access-Control-Allow-Origin',self.headers.get('Origin'))
+        self.send_header('Vary','Origin')
         self.send_header('Access-Control-Allow-Private-Network','true')
         self.send_header('Access-Control-Allow-Headers','Authorization, Range')
         self.send_header('Access-Control-Allow-Methods','GET, HEAD, OPTIONS, DELETE')
@@ -186,7 +218,7 @@ class Video(BaseHTTPRequestHandler):
         self.end_headers()
 
     def handle_video(self):
-        if self.headers.get('Host')!=f'{HOST}:{PORT}' or self.headers.get('Origin')!=ORIGIN:
+        if self.headers.get('Host')!=f'{HOST}:{PORT}' or self.headers.get('Origin') not in allowed_origins():
             return self.send_error(403)
         if self.command=='OPTIONS':
             return self.reply(204)
@@ -278,18 +310,18 @@ def serve():
         server.key=secret()
         server.serve_forever()
 
-def verify_service(key):
+def verify_service(key, origin=ORIGIN):
     client=HTTPConnection(HOST,PORT,timeout=8)
     try:
         # Never pass the key to an unknown listener on the local port.
         path='/pair/'+secrets.token_hex(16)
-        client.request('GET',path,headers={'Origin':ORIGIN})
+        client.request('GET',path,headers={'Origin':origin})
         proof=client.getresponse()
         expected=hmac.digest(key.encode(),path.encode(),'sha256').hex().encode()
         if proof.status!=200 or not hmac.compare_digest(proof.read(65),expected):
             raise SystemExit('Старая или другая служба на порту 38671. Перезагрузи планшет и повтори --pair.')
         client.close()
-        client.request('GET','/videos',headers={'Origin':ORIGIN,'Authorization':'Bearer '+key})
+        client.request('GET','/videos',headers={'Origin':origin,'Authorization':'Bearer '+key})
         response=client.getresponse()
         if response.status!=200:
             raise SystemExit(f'HTTP {response.status}. Проверь доступ Termux к папке Download/KERNVIK.')
@@ -307,7 +339,8 @@ def start():
     for attempt in range(30):
         try:
             if pairing:
-                verify_service(key)
+                for origin in sorted(allowed_origins()):
+                    verify_service(key, origin)
             else:
                 import socket
                 with socket.create_connection((HOST,PORT),timeout=1):
@@ -401,6 +434,16 @@ def main():
         batch(urls,h,folder)
 
 if __name__ == '__main__':
+    if len(sys.argv)==3 and sys.argv[1]=='--allow-origin':
+        try:
+            print('Разрешён точный адрес:',allow_origin(sys.argv[2]))
+            print('Старая Академия остаётся доступной. Ключ и видео не изменены.')
+        except ValueError as exc:
+            raise SystemExit(str(exc))
+        sys.exit()
+    if sys.argv[1:]==['--list-origins']:
+        print('\n'.join(sorted(allowed_origins())))
+        sys.exit()
     if sys.argv[1:]==['--serve']:
         serve()
         sys.exit()
