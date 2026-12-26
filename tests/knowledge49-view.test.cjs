@@ -78,3 +78,26 @@ test('gap view is filterable; old offline cache without graph mapping is safe',(
  assert.equal(JSON.stringify(S),before);
  ctx.api.init({});ctx.api.render({A,S,C:{lessons:[]},save(){throw Error('no write')}},'');assert.match(A.textContent,/Карта знаний пока не сохранена/);assert.equal(cls(A,'k49-node').length,0);assert.equal(JSON.stringify(S),before)
 });
+
+test('captions are in screen pixels and skip collisions with each other, nodes and toolbar',()=>{
+ const {api}=context(),obstacles=[{x:34,y:34,w:20,h:20},{x:200,y:150,w:100,h:50}];
+ const candidates=Array.from({length:40},(_,i)=>({x:44+(i%8)*32,y:44+Math.floor(i/8)*29,r:10,width:100,text:'Label '+i}));
+ const placed=api.labelPositions(candidates,obstacles,320,220),overlap=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+ assert.ok(placed.length>0&&placed.length<candidates.length);
+ for(let i=0;i<placed.length;i++){const a=placed[i].box;assert.ok(a.x>=4&&a.y>=4&&a.x+a.w<=316&&a.y+a.h<=216);assert.ok(obstacles.every(b=>!overlap(a,b)));assert.ok(placed.slice(i+1).every(b=>!overlap(a,b.box)))}
+});
+test('visual preferences change real node and edge geometry, filter groups, reset, and never write learning progress',()=>{
+ const ctx=context(),prefs=new Map();ctx.window.localStorage={getItem:k=>prefs.get(k)||null,setItem:(k,v)=>prefs.set(k,v)};
+ const {A,S,before}=page(ctx,''),nodes=cls(A,'k49-node'),edge=cls(A,'k49-edge-visible')[0],svg=find(A,n=>n.tagName==='SVG'&&n.getAttribute('role')==='group');
+ const initial=nodes.map(n=>n.getAttribute('transform')),edgeInitial=edge.getAttribute('d');
+ const spacing=find(A,n=>n.type==='range');spacing.value='250';spacing.oninput();assert.notDeepEqual(nodes.map(n=>n.getAttribute('transform')),initial);assert.notEqual(edge.getAttribute('d'),edgeInitial);
+ const selects=walk(A,n=>n.tagName==='SELECT');selects[2].value='focus';selects[2].onchange();assert.equal(cls(A,'k49-skill-caption').length,0);
+ selects[3].value='none';selects[3].onchange();assert.equal(svg.getAttribute('data-edge-mode'),'none');
+ const persisted=JSON.parse([...prefs.values()][0]);assert.deepEqual(persisted,{spacing:2.5,labels:'focus',edges:'none'});
+ getButton(A,'Развернуть карту').onclick();assert.equal(cls(A,'k49-expanded').length,1);getButton(A,'Свернуть карту').onclick();assert.equal(cls(A,'k49-expanded').length,0);
+ const group=cls(A,'k49-group-btn').find(x=>x.textContent==='ИБ');group.onclick();assert.equal(group.getAttribute('aria-pressed'),'true');assert.equal(nodes.filter(n=>n.style.display!=='none').length,1);
+ group.onclick();assert.equal(nodes.filter(n=>n.style.display!=='none').length,4);
+ getButton(A,'Сбросить настройки').onclick();assert.deepEqual(nodes.map(n=>n.getAttribute('transform')),initial);assert.equal(edge.getAttribute('d'),edgeInitial);assert.deepEqual(JSON.parse([...prefs.values()][0]),{spacing:1.3,labels:'auto',edges:'auto'});
+ assert.equal(JSON.stringify(S),before);
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.api.settings({spacing:100,labels:'invalid',edges:'invalid'}))),{spacing:3,labels:'auto',edges:'auto'});
+});
