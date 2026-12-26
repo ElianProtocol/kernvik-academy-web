@@ -232,6 +232,6 @@ function show(ctx,m,unit){
  draw(wrap,make(m,ctx.C,type,i,unit))
 }
 function valid46(t){return t?.revision===1&&Object.keys(t.lessons||{}).length===38&&Array.from({length:38},(_,k)=>extended({theory46:t},'i',k+1)).every(Boolean)}
-function validSys46(t){const required=[1,2,3,20,21,22,23,26,27,32,33];return t?.revision===1&&required.every(i=>extended({sysadmin46:t},'s',i))&&Object.keys(t.lessons||{}).every(k=>/^s(?:0|[1-9]\d{0,2})$/.test(k)&&+k.slice(1)<130&&extended({sysadmin46:t},'s',+k.slice(1)))}
+function validSys46(t){const required=[1,2,3,5,6,7,8,9,10,14,20,21,22,23,26,27,28,32,33,85];return t?.revision===1&&required.every(i=>extended({sysadmin46:t},'s',i))&&Object.keys(t.lessons||{}).every(k=>/^s(?:0|[1-9]\d{0,2})$/.test(k)&&+k.slice(1)<130&&extended({sysadmin46:t},'s',+k.slice(1)))}
 return {valid,valid46,validSys46,show,make}
 })();
