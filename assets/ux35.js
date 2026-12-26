@@ -28,31 +28,74 @@ function toolbar(){
  const b=button(host,'Фокус',()=>{const on=!document.body.classList.contains('kv35-focus');focus(on);set({focus:on})});
  b.id='kv35-focus';b.title='Режим концентрации';b.setAttribute('aria-label','Переключить режим концентрации');focus(read().focus===true);
 }
+function connection(a){
+ a.textContent=(navigator.onLine?'В сети':'Без сети')+'  ·  Проверить копию →';
+ a.classList.toggle('disconnected',!navigator.onLine);
+}
+function refreshConnection(){
+ const a=document.querySelector('.kv35-network');if(a)connection(a);
+ const panel=document.querySelector('.kv35-storage');if(panel)diagnostics(panel).catch(()=>{});
+}
+window.addEventListener('online',refreshConnection);
+window.addEventListener('offline',refreshConnection);
+function constellation(host){
+ const canvas=el(host,'canvas');canvas.setAttribute('aria-hidden','true');
+ canvas.width=760;canvas.height=460;
+ const g=canvas.getContext('2d');if(!g)return;
+ g.scale(2,2);g.translate(190,115);
+ const circle=(x,y,r,color,fill=false)=>{g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.strokeStyle=g.fillStyle=color;fill?g.fill():g.stroke()};
+ const glow=g.createRadialGradient(0,0,2,0,0,110);
+ glow.addColorStop(0,'#53e4de55');glow.addColorStop(1,'#5897ff00');circle(0,0,110,glow,true);
+ for(const r of [56,65,91,107])circle(0,0,r,'#82dfff35');
+ for(let i=0;i<3;i++){
+  g.save();g.rotate([-.34,.54,-1.34][i]);const a=165-i*32,b=46+i*9;
+  g.beginPath();g.ellipse(0,0,a,b,0,0,Math.PI*2);g.strokeStyle=['#86f9e390','#8faaff85','#7ddcff70'][i];g.stroke();
+  for(const t of [.4+i,3.55+i*.23,5.9-i*.54]){
+   const x=a*Math.cos(t),y=b*Math.sin(t);
+   circle(x,y,9,'#94faff20',true);circle(x,y,4,'#102b46',true);circle(x,y,3,i===1?'#afbfff':'#86fdea',true);
+  }g.restore();
+ }
+ const paint=g.createLinearGradient(-40,-40,35,38);paint.addColorStop(0,'#97fff1');paint.addColorStop(1,'#719fff');
+ g.beginPath();g.moveTo(0,-42);g.lineTo(35,-28);g.bezierCurveTo(35,12,30,26,0,44);g.bezierCurveTo(-30,26,-35,12,-35,-28);g.closePath();
+ g.fillStyle='#102947';g.fill();g.lineWidth=3;g.strokeStyle=paint;g.stroke();
+ g.beginPath();g.moveTo(-15,0);g.lineTo(-4,11);g.lineTo(16,-12);g.lineWidth=6;g.lineCap=g.lineJoin='round';g.stroke();
+}
 function home(ctx){
  const {A,S,C,lessonDone,labDone,labOf,nextLesson}=ctx;
  const root=A.querySelector('.academy-home'),header=root?.querySelector('.academy-welcome');
  if(!root||!header||root.querySelector('.kv35-dashboard'))return;
  const m=metrics(S,C,lessonDone,labDone,labOf),panel=document.createElement('section');panel.className='kv35-dashboard';
  const hero=el(panel,'div',null,'kv35-hero');const left=el(hero,'div');
- el(left,'small','ЛИЧНАЯ АКАДЕМИЯ','kv35-kicker');
- el(left,'h2','Продолжай с того места, где остановился');
  const last=read().last;
  const next=C.lessons.find(l=>l.id===S.last&&!lessonDone(l))||nextLesson();
- el(left,'p',next?.title?'Следующая тема ИБ: '+next.title:'Выбери урок или практическую задачу.');
+ const resume=allowedRoute(last||'')&&(!last.startsWith('sysadmin/')||m.sys.ready);
+ const path=resume?last:next?.id!=null?'lesson/'+next.id:'ib';
+ const [track,unit='']=path.split('/');
+ const course={ib:'Информационная безопасность',lesson:'Информационная безопасность',lab:'Практика ИБ',sysadmin:'Системное администрирование',english:'Английский',homelab:'Homelab',cdc:'Cyber Defense Center',dstu:'Магистратура ДГТУ'}[track];
+ const title=track==='lesson'&&C.lessons.find(l=>String(l.id)===unit)?.title;
+ const number=unit.match(/^(lesson-|lab-|case-|day|)(\d+)$/);
+ const detail=number&&({lesson:'Урок',lab:'Лабораторная','lesson-':'Урок','lab-':'Лабораторная','case-':'Расследование',day:'День'})[number[1]||track];
+ el(left,'small','KERNVIK ACADEMY  /  3.5.1','kv35-kicker');
+ el(left,'h1',title||course);
+ el(left,'p',title?course:detail?detail+' '+number[2]:resume?'Последний открытый раздел':'Выбери тему для занятий');
  const actions=el(left,'div',null,'kv35-actions');
- if(allowedRoute(last||''))link(actions,'Продолжить обучение',last,true);
- else link(actions,'Продолжить ИБ',next?.id?'lesson/'+next.id:'ib',true);
- link(actions,'Сисадмин · продолжить',Number.isInteger(m.sys.next)?'sysadmin/lesson-'+m.sys.next:'sysadmin');
- const badge=el(hero,'div',null,'kv35-connection');el(badge,'small','Подключение');el(badge,'strong',navigator.onLine?'В сети':'Без сети');link(badge,'Проверить офлайн','ready');
+ link(actions,resume?'Продолжить →':'К обучению →',path,true);
+ link(actions,'План на сегодня','career/plan');
+ const badge=link(left,'','ready');badge.className='kv35-network';badge.setAttribute('aria-live','polite');connection(badge);
+ constellation(hero);
  const grid=el(panel,'div',null,'kv35-metrics');
- for(const [name,value,path] of [['Время по календарю',Math.floor(m.mins/60)+' ч '+m.mins%60+' мин','calendar'],['Уроки ИБ',m.theory+' / '+C.lessons.length,'ib'],['Уроки сисадминства',m.sys.ready?m.sys.done+' / '+m.sys.total:'Нет копии','sysadmin'],['Практика ИБ',m.lab+' / '+C.modules.length,'practice'],['Homelab',m.hl+' / 30','homelab'],['Расследования SOC',m.cdc+' / 50','cdc']]){
+ for(const [name,value,path] of [['Учебное время',Math.floor(m.mins/60)+' ч '+m.mins%60+' мин','calendar'],['Уроки ИБ',m.theory+' / '+C.lessons.length,'ib'],['Сисадминство',m.sys.ready?m.sys.done+' / '+m.sys.total:'Нет копии','sysadmin'],['Практика ИБ',m.lab+' / '+C.modules.length,'practice'],['Homelab',m.hl+' / 30','homelab'],['Дела SOC',m.cdc+' / 50','cdc']]){
   const a=el(grid,'a',null,'kv35-metric');a.href='#'+path;el(a,'small',name);el(a,'strong',value);
+  const [done,total]=value.split(' / ').map(Number);
+  if(total){const bar=el(a,'progress');bar.max=total;bar.value=done;bar.setAttribute('aria-label',name)}
  }
  const row=el(panel,'div',null,'kv35-shortcuts');
- for(const [title,sub,path] of [['План на сегодня','Подбор заданий по пробелам','career/plan'],['Готовность к работе','SOC и системное администрирование','career/ready'],['Повторение','Ошибки и интервальные карточки','memory'],['Моя база знаний','Закладки и конспекты','knowledge']]){
+ for(const [title,sub,path] of [['Готовность к работе','SOC и системное администрирование','career/ready'],['Повторение','Ошибки и интервальные карточки','memory'],['Моя база знаний','Закладки и конспекты','knowledge']]){
   const a=el(row,'a',null,'kv35-shortcut');a.href='#'+path;el(a,'strong',title);el(a,'small',sub);
  }
- header.after(panel);
+ header.replaceWith(panel);
+ const tracks=root.querySelector('.academy-tracks');
+ if(tracks){el(panel,'h2','Направления','kv35-section');tracks.after(row)}
 }
 async function diagnostics(host){
  const result=host.querySelector('[data-kv35-status]');result.textContent='Проверяем…';
@@ -74,7 +117,7 @@ function storage(ctx){
  const actions=el(panel,'div',null,'kv35-actions');button(actions,'Обновить состояние',()=>diagnostics(panel));
  button(actions,'Сохранить резервную копию прогресса',()=>exportProgress());
  link(actions,'Открыть настройки импорта','settings');
- button(actions,'Проверить синхронизацию',()=>{const b=document.querySelector('.kv-account-button');b?.click()});
+ button(actions,'Открыть синхронизацию',()=>{const b=document.querySelector('.kv-account-button');b?.click()});
  diagnostics(panel).catch(()=>{out.textContent='Не удалось проверить хранилище.'});
 }
 function afterRender(ctx,route){

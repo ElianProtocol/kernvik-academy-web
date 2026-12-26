@@ -45,7 +45,15 @@ const grid=p=>el(p,'div',null,'cdc-grid');
 function tile(p,title,desc,route,extra){const a=el(p,'a',null,'cdc-tile');a.href='#cdc/'+route;el(a,'h3',title);el(a,'p',desc,'muted');if(extra)el(a,'strong',extra);return a}
 function download(name,text){const u=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1200)}
 function reportText(c,m){return [c.id.toUpperCase()+' · '+c.title,'Статус учебного кейса — '+status(c,m),'Выбранный вердикт — '+(labels[m.answers?.[0]]||'не выбран'),'Тяжесть — '+(labels[m.answers?.[1]]||'не выбрана'),'Доказательства — '+(m.evidence||[]).map(i=>'E'+(i+1)).join(', '),'Факты и наблюдения: '+(m.report?.facts||''),'Масштаб и неизвестное: '+(m.report?.impact||''),'Действия и передача: '+(m.report?.next||'')].join('\n')}
+let pending=null,timer;
+function cancelDraft(){clearTimeout(timer);pending=null}
+function flushDraft(){const fn=pending;cancelDraft();fn?.()}
+function scheduleDraft(fn){cancelDraft();pending=fn;timer=setTimeout(flushDraft,450)}
+window.addEventListener?.('pagehide',flushDraft);
+window.addEventListener?.('hashchange',flushDraft,true);
+document.addEventListener?.('visibilitychange',()=>{if(document.hidden)flushDraft()});
 function render(A,S,save,id=''){
+ flushDraft();
  A.replaceChildren();let root=el(A,'div',null,'sa-page cdc34'),head=section(root);
  el(head,'div','KERNVIK ACADEMY · 3.4','eyebrow');el(head,'h1','Cyber Defense Center');el(head,'p','Учебный центр мониторинга SOC L1. Анализируй сигналы, сопоставляй журналы, расставляй приоритеты и передавай инциденты.','muted');
  const nav=actions(head);for(const [r,t] of [['','Обзор'],['queue','Очередь SOC'],['shifts','Смены'],['siem','Поиск событий'],['reports','Отчёты'],['guide','Справочник']])link(nav,t,'cdc'+(r?'/'+r:''),id===r);
@@ -112,11 +120,11 @@ function render(A,S,save,id=''){
  }
  const rep=section(root,'Отчёт и передача инцидента'),desc=el(rep,'p','Напиши собственный текст: факты с E-ID, масштаб и неизвестное, предложенное действие и ответственный. Минимум 12 символов в каждом поле. Не добавляй реальные данные.','muted'),form=el(rep,'div',null,'cdc-form'),inputs={};
  for(let [k,title,placeholder] of [['facts','Факты и доказательства','Что наблюдалось? Укажи ключевые E-ID.'],['impact','Масштаб и неизвестное','Что затронуто? Чего пока нельзя утверждать?'],['next','Действия и передача','Кому передаёшь и что нужно сделать/проверить?']]){
-  let label=el(form,'label',title,'cdc-field'),t=el(label,'textarea');t.maxLength=1800;t.placeholder=placeholder;t.value=m().report?.[k]||'';inputs[k]=t;t.oninput=()=>{dirty=true;reportStatus.textContent='Есть несохранённые изменения. Сохрани черновик или снова сдай отчёт.';update()}
+  let label=el(form,'label',title,'cdc-field'),t=el(label,'textarea');t.maxLength=1800;t.placeholder=placeholder;t.value=m().report?.[k]||'';inputs[k]=t;t.onblur=flushDraft;t.oninput=()=>{dirty=true;reportStatus.textContent='Сохраняем черновик…';update();scheduleDraft(()=>draft(false))}
  }
  const ra=actions(rep),reportStatus=el(rep,'p','','muted');reportStatus.setAttribute('role','status');
- function draft(submitNow){const vals=Object.fromEntries(fields.map(k=>[k,inputs[k].value.trim()]));if(submitNow&&(!readyForReport()||!fields.every(k=>vals[k].length>=12))){reportStatus.textContent='Проверь доказательства и три решения, затем заполни все три поля.';return}const ok=commit(v=>{const changed=fields.some(k=>(v.report?.[k]||'')!==vals[k]);v.report=vals;if(changed){v.submitted=false;v.reviewed=false}if(submitNow)v.submitted=true});if(ok)dirty=false;reportStatus.textContent=ok?(submitNow?'Отчёт сохранён. Сравни с эталоном и проведи самопроверку.':'Черновик сохранён.'):'Не удалось подтвердить сохранение.';paintExample()}
- btn(ra,'Сохранить черновик',()=>draft(false));submit=btn(ra,'Сдать отчёт',()=>draft(true),true);btn(ra,'Экспорт отчёта',()=>download(c.id+'-report.txt',reportText(c,m())));
+ function draft(submitNow){const vals=Object.fromEntries(fields.map(k=>[k,inputs[k].value.trim()]));if(submitNow&&(!readyForReport()||!fields.every(k=>vals[k].length>=12))){reportStatus.textContent='Проверь доказательства и три решения, затем заполни все три поля.';return}cancelDraft();const ok=commit(v=>{const changed=fields.some(k=>(v.report?.[k]||'')!==vals[k]);v.report=vals;if(changed){v.submitted=false;v.reviewed=false}if(submitNow)v.submitted=true});if(ok)dirty=false;reportStatus.textContent=ok?(submitNow?'Отчёт сохранён. Сравни с эталоном и проведи самопроверку.':'Черновик сохранён.'):'Не удалось подтвердить сохранение.';paintExample()}
+ btn(ra,'Сохранить черновик',()=>draft(false));submit=btn(ra,'Сдать отчёт',()=>draft(true),true);btn(ra,'Экспорт отчёта',()=>{if(dirty)draft(false);if(!dirty)download(c.id+'-report.txt',reportText(c,m()))});
  const example=el(rep,'div',null,'cdc-example');function paintExample(){example.replaceChildren();reviewButton=null;if(m().submitted!==true||!readyForReport()){el(example,'p','Эталон откроется после проверки доказательств, ответов и сдачи отчёта.','muted');update();return}el(example,'h3','Эталон для сравнения');el(example,'p',c.report);el(example,'p','Самопроверка: факты подкреплены E-ID; вывод не выходит за пределы доказанного; указаны масштаб/неизвестное и конкретное согласованное действие. Академия проверяет заполнение, но не оценивает автоматически качество свободного текста.','cdc-note');reviewButton=btn(example,m().reviewed?'Самопроверка подтверждена':'Подтверждаю самопроверку отчёта',()=>{commit(v=>v.reviewed=true);paintExample()},true);update()}
  paintExample();let foot=actions(rep),idx=data.cases.indexOf(c);if(idx<49)link(foot,'Следующий кейс →','cdc/'+data.cases[idx+1].id,true);link(foot,'Журнал отчётов','cdc/reports');
 }

@@ -479,6 +479,7 @@ async function removeFile(x){
  finally{busy=false;await scanFolder()}
 }
 function refreshOffline(){
+ if(!offline.hidden)normal.forEach(t=>t.setAttribute('aria-selected','false'));
  const entries=[];
  for(const id of new Set([...saved,...extraFiles.keys()])){
   const card=rows.get(id)?.card,file=files.get(id)||extraFiles.get(id);
@@ -515,9 +516,9 @@ function refreshOffline(){
  (known.length<scopedLocal.length?'Длительность известна для '+known.length+' из '+scopedLocal.length+'. ':'')+
  (disk?'Отметки и перемотка не добавляют времени.':'Для полной статистики подключи обновлённый Termux.');
  displayReport();
- const allLocal=[...files,...extraFiles].map(([id,f])=>({id,file:f,title:catalogCard(id)?.querySelector('h3').textContent||f.title,size:f.size,mediaId:f.name?.match(/\[([a-f0-9]{32}|[\w-]{11})\]\.[^.]+$/i)?.[1]}));
- const candidates=local.filter(x=>allLocal.some(y=>x.id!==y.id&&((x.mediaId&&x.mediaId===y.mediaId)||(x.file.sample&&x.file.sample===y.file.sample)||(x.title===y.title&&x.size===y.size))));
- const shown=entries.filter(x=>(!term||x.title.toLowerCase().includes(term))&&(subset.value==='resume'?x.t>0&&!x.done:subset.value==='done'?x.done:subset.value==='copies'?candidates.includes(x):true));
+ const allLocal=subset.value!=='copies'?[]:[...files,...extraFiles].map(([id,f])=>({id,file:f,title:catalogCard(id)?.querySelector('h3').textContent||f.title,size:f.size,mediaId:f.name?.match(/\[([a-f0-9]{32}|[\w-]{11})\]\.[^.]+$/i)?.[1]}));
+ const candidates=new Set(!allLocal.length?[]:local.filter(x=>allLocal.some(y=>x.id!==y.id&&((x.mediaId&&x.mediaId===y.mediaId)||(x.file.sample&&x.file.sample===y.file.sample)||(x.title===y.title&&x.size===y.size)))));
+ const shown=entries.filter(x=>(!term||x.title.toLowerCase().includes(term))&&(subset.value==='resume'?x.t>0&&!x.done:subset.value==='done'?x.done:subset.value==='copies'?candidates.has(x):true));
  shown.sort((a,b)=>direction*(order.value==='name'?a.title.localeCompare(b.title,'ru'):order.value==='duration'?b.seconds-a.seconds:b[order.value]-a[order.value]));
  list.replaceChildren();
  if(subset.value==='copies')el('p',list,'Показаны совпадения с файлами всего устройства. Сравни имена и размеры. Совпадает ID, часть содержимого или название и размер. Это могут быть разные версии.');
@@ -805,6 +806,7 @@ normal.find(t=>t.dataset.tab==='sources')?.addEventListener('click',renderChanne
 function selectTrack(track,force=false){
  if(!trackButtons.has(track)||(!force&&track===activeTrack))return;
  activeTrack=track;const cards=[...document.querySelectorAll('.entry')],active=cards.filter(trackMatch);
+ const link=document.querySelector('.kv-lesson-link');if(link){link.textContent=track==='sysadmin'?'Курс сисадминства →':'Видео к урокам →';link.onclick=()=>parent.KVIntegrated.go(track==='sysadmin'?'sysadmin':'videos');}
  for(const card of cards)card.toggleAttribute('data-track-excluded',!trackMatch(card));
  for(const [id,b] of trackButtons){b.setAttribute('aria-pressed',String(id===track));b.textContent=(id==='ib'?'ИБ':'Системное администрирование')+' · '+cards.filter(c=>c.dataset.track===id).length}
  const group=document.querySelector('#group');group.replaceChildren();el('option',group,'Все категории').value='';

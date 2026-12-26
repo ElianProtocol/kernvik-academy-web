@@ -25,7 +25,15 @@ function finished(m){return count(m.steps,6)===6&&count(m.quiz,2)===2&&m.verifie
 function stats(S){const a=data?.labs||[];return {labs:a.filter(l=>finished(mark(S,l.id))).length,steps:a.reduce((n,l)=>n+count(mark(S,l.id).steps,6),0),quiz:a.reduce((n,l)=>n+count(mark(S,l.id).quiz,2),0)}}
 function meter(p,v,max,title){const b=el(p,'div',null,'hl-meter');el(b,'strong',v+' / '+max);el(b,'small',title);let q=el(b,'progress');q.max=max;q.value=v;q.setAttribute('aria-label',title);return b}
 function tile(p,t,desc,r,extra){let a=el(p,'a',null,'hl-tile');a.href='#homelab/'+r;el(a,'h3',t);el(a,'p',desc,'muted');if(extra)el(a,'strong',extra);return a}
+let pending=null,timer;
+function cancelDraft(){clearTimeout(timer);pending=null}
+function flushDraft(){const fn=pending;cancelDraft();fn?.()}
+function scheduleDraft(fn){cancelDraft();pending=fn;timer=setTimeout(flushDraft,450)}
+window.addEventListener?.('pagehide',flushDraft);
+window.addEventListener?.('hashchange',flushDraft,true);
+document.addEventListener?.('visibilitychange',()=>{if(document.hidden)flushDraft()});
 function render(A,S,save,id=''){
+ flushDraft();
  A.replaceChildren();let root=el(A,'div',null,'sa-page homelab33'),head=section(root);
  el(head,'div','KERNVIK ACADEMY · 3.3','eyebrow');el(head,'h1','Homelab');el(head,'p','Настоящий домашний IT-стенд: создавай виртуальные машины на ПК, выполняй лабораторные по инструкции на планшете.','muted');
  const nav=actions(head);for(const [r,t] of [['','Обзор'],['plan','Планировщик и схема'],['prep','Подготовка офлайн'],['journal','Журнал']])link(nav,t,'homelab'+(r?'/'+r:''),id===r);
@@ -69,7 +77,9 @@ function render(A,S,save,id=''){
  let step=el(steps,'article',null,'hl-step');el(step,'h3',(i+1)+'. '+s[0]);el(step,'small',s[1],'hl-where');el(step,'p',s[2]);if(s[3]){let box=el(step,'div',null,'hl-code');let b=button(box,'Копировать',async()=>{try{await navigator.clipboard.writeText(s[3]);b.textContent='Скопировано'}catch{let t=el(box,'textarea');t.value=s[3];t.select();b.textContent=document.execCommand('copy')?'Скопировано':'Выдели и скопируй';if(b.textContent==='Скопировано')t.remove()}});el(box,'pre',s[3])}
  let expected=el(step,'div',null,'hl-expected');el(expected,'strong','Ожидаемый результат');el(expected,'p',s[4]);let details=el(step,'details');el(details,'summary','Если что-то не получается');el(details,'p',s[5]);check(step,'Подтверждаю, что получил ожидаемый результат',stateNow().steps?.[i]===true,on=>record(m=>{m.steps??={};m.steps[i]=on;if(!on)m.verified=false}));}
  let quiz=section(root,'Контрольные вопросы');for(let [i,q] of lab.quiz.entries()){let box=el(quiz,'article',null,'hl-step');el(box,'h3',q[0]);let feedback=el(box,'p',stateNow().quiz?.[i]===true?'Верно. '+q[3]:'Выбери ответ.','hl-answer');let choices=el(box,'div',null,'hl-choices');let bs=q[1].map((opt,j)=>button(choices,opt,()=>{let ok=j===q[2];if(ok){let saved=record(m=>{m.quiz??={};m.quiz[i]=true});feedback.textContent='Верно. '+q[3]+(saved?'':' (сохранение не подтверждено)');feedback.className='hl-answer sa-correct';bs.forEach(x=>x.disabled=true)}else{feedback.textContent='Не совсем. '+q[3]+' Попробуй ещё раз.';feedback.className='hl-answer sa-wrong'}}));if(stateNow().quiz?.[i]===true)bs.forEach(x=>x.disabled=true)}
- let end=section(root,'Результат и артефакт');el(end,'p',lab.artifact);let label=el(end,'label','Заметка о фактическом результате (без секретов)','hl-evidence-label'),t=el(label,'textarea');t.maxLength=2000;t.value=stateNow().evidence||'';t.placeholder='Что сделал, что проверил, где сохранил артефакт…';let status=el(end,'p','','muted');button(end,'Сохранить заметку',()=>status.textContent=record(m=>m.evidence=t.value.trim())?'Заметка сохранена.':'Не удалось сохранить.');verifiedBox=check(end,'Я действительно выполнил лабораторную и проверил указанный артефакт',stateNow().verified===true,on=>record(m=>m.verified=on));
+ let end=section(root,'Результат и артефакт');el(end,'p',lab.artifact);let label=el(end,'label','Заметка о фактическом результате (без секретов)','hl-evidence-label'),t=el(label,'textarea');t.maxLength=2000;t.value=stateNow().evidence||'';t.placeholder='Что сделал, что проверил, где сохранил артефакт…';let status=el(end,'p','','muted');function saveNote(){cancelDraft();status.textContent=record(m=>m.evidence=t.value.trim())?'Заметка сохранена.':'Не удалось сохранить.'}
+ t.oninput=()=>{status.textContent='Сохраняем…';scheduleDraft(saveNote)};t.onblur=flushDraft;
+ button(end,'Сохранить заметку',saveNote);verifiedBox=check(end,'Я действительно выполнил лабораторную и проверил указанный артефакт',stateNow().verified===true,on=>record(m=>m.verified=on));
  let rollback=el(end,'details');el(rollback,'summary','Безопасный откат / завершение');el(rollback,'p',lab.rollback);
  let a=actions(end),idx=data.labs.indexOf(lab);link(a,'Все лабораторные','homelab');if(idx<29)link(a,'Следующая лабораторная','homelab/'+data.labs[idx+1].id,true);link(a,'Журнал','homelab/journal');
 }
