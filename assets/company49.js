@@ -55,6 +55,37 @@ function status(d,s){
  }
  return {nodes,tickets,healthy:Object.values(nodes).filter(n=>n.status==='healthy').length,verified:Object.values(tickets).filter(t=>t.status==='verified').length};
 }
+// A structured snapshot of existing simulator state, not a new grade or an
+// assertion that an operator performed a real change. No free text is stored.
+function ticketEvidence(d,s){
+ if(!valid(d)||!stateValid(d,s))return null;
+ const view=status(d,s),out=Object.create(null);
+ for(const t of d.tickets){
+  const v=view.tickets[t.id],ever=s.everVerified[t.id]===true,blocked=t.requires.filter(k=>out[k]?.currentVerified!==true);
+  const currentVerified=v.status==='verified'&&ever&&v.read===v.total&&!blocked.length;
+  out[t.id]={read:v.read,total:v.total,everVerified:ever,currentVerified,blocked,reachable:blocked.length===0};
+ }
+ return out;
+}
+function ticketResult(d,s,ticketId){
+ if(!valid(d)||!stateValid(d,s))return null;
+ const t=d.tickets.find(x=>x.id===ticketId);if(!t)return null;
+ const st=status(d,s).tickets[t.id],ev=ticketEvidence(d,s)[t.id];
+ return {id:t.id,status:ev.currentVerified?'verified':ev.reachable?'open':'locked',everVerified:ev.everVerified,currentVerified:ev.currentVerified,
+  symptom:t.request,observed:t.evidence.map(e=>({id:e.id,label:e.label,collected:s.evidence[t.id]?.[e.id]===true})),
+  components:t.checks.map(f=>({id:f,label:d.flags[f],currentlyHealthy:s.values[f]===true})),
+  missing:st.missing.map(f=>d.flags[f]),blocked:ev.blocked.map(k=>d.tickets.find(x=>x.id===k).title),
+  failedNodes:st.failedNodes.map(k=>d.nodes.find(x=>x.id===k).name),rollbackAvailable:!!s.undo||!!s.checkpoint};
+}
+function workResultText(snapshot,draft){
+ if(!snapshot||!obj(draft)||!['symptom','observed','changed','postcheck','rollback'].every(k=>typeof draft[k]==='string'&&draft[k].trim().length>0&&draft[k].length<=1200))return null;
+ const s=snapshot;
+ return ['Учебная заявка · '+s.id,'Результат тренажёра: '+(s.currentVerified?'Проверено в текущей модели':s.everVerified?'Ранее проверялось; требуется повторная проверка':'Не проверено'),'Собранные подтверждения: '+s.observed.filter(e=>e.collected).length+'/'+s.observed.length,'Проверки: '+(s.observed.filter(e=>e.collected).map(e=>e.label).join('; ')||'нет'),
+ 'Состояние компонентов: '+s.components.map(c=>c.label+' — '+(c.currentlyHealthy?'готов':'не готов')).join('; '),
+ 'Ожидающие зависимости: '+(s.blocked.join('; ')||'нет'),'Неисправные узлы: '+(s.failedNodes.join('; ')||'нет'),
+ '--- Самостоятельный отчёт (текст не проверен автоматически) ---',
+ 'Симптом и влияние: '+draft.symptom.trim(),'Наблюдавшаяся проверка: '+draft.observed.trim(),'Что изменено и почему: '+draft.changed.trim(),'Результат после изменения: '+draft.postcheck.trim(),'Откат или оставшийся риск: '+draft.rollback.trim()].join('\n');
+}
 function log(s,kind,message){s.journal.push({time:Date.now(),kind,message});if(s.journal.length>240)s.journal=s.journal.slice(-240)}
 function invalidated(d,s){
  const view=status(d,s),lost=[];
@@ -194,6 +225,24 @@ function render(ctx,route='',notice=null){
   const verify=box(host,'3 · Контрольный результат');if(notice?.section==='verify')verify.append(message);el(verify,'p','Условия: '+t.checks.map(f=>d.flags[f]).join(' · '));el(verify,'p','Проверяем узлы, зависимости и собранные подтверждения.');
   btn(verify,st.status==='verified'?'Повторить контрольную проверку':'Проверить и закрыть заявку',()=>apply(transition(d,s,t.id,'verify'),route,'verify'),'primary');
   if(st.status==='verified'){el(verify,'p',t.success,'infra49-good-text');const next=d.tickets.find(x=>view.tickets[x.id].status==='open');if(next)link(verify,'Следующая доступная заявка →','ticket-'+next.id,'infra49-link')}
+  const snapshot=ticketResult(d,s,t.id),report=box(host,'4 · Рабочий результат · учебная заявка');
+  if(snapshot){
+   el(report,'p','Модель проверяет только собранные подтверждения и текущее состояние. Заполни краткую передачу смены сам; она не влияет на зачёт и не сохраняется в прогрессе.');
+   el(report,'strong',snapshot.currentVerified?'✓ Текущая проверка подтверждена':snapshot.everVerified?'Ранее подтверждено; сейчас требует повторной проверки':'Текущая проверка не подтверждена');
+   const observed=el(report,'ul');for(const e of snapshot.observed)el(observed,'li',(e.collected?'✓ ':'○ ')+e.label);
+   const comp=el(report,'ul');for(const c of snapshot.components)el(comp,'li',(c.currentlyHealthy?'✓ ':'○ ')+c.label+' · текущее состояние');
+   el(report,'p',snapshot.rollbackAvailable?'В модели доступна отмена последнего изменения либо контрольная точка. Уточни, какой откат подходит этой заявке.':'В модели нет сохранённой точки/отмены; укажи риск и нужный шаг.');
+   el(report,'p','Сначала выполни нужные действия в тренажёре, затем составь отчёт. При уходе со страницы или повторной проверке незагруженный черновик исчезает. Не используй реальные журналы, персональные данные или пароли.');
+   const fields={};for(const [k,name] of [['symptom','Симптом и влияние'],['observed','Какая проверка и что именно увидел'],['changed','Что изменил и почему (или почему не менял)'],['postcheck','Что проверил после изменения и результат'],['rollback','План отката или оставшийся риск']]){const label=el(report,'label',name);const input=el(label,'textarea');input.maxLength=1200;input.rows=2;fields[k]=input;}
+   const feedback=el(report,'p');feedback.setAttribute('role','status');
+   btn(report,'Скачать локальный отчёт TXT',()=>{
+    const current=S.meta?.company49===undefined?initial(d):S.meta.company49;const latest=ticketResult(d,current,t.id);if(!latest||JSON.stringify(latest)!==JSON.stringify(snapshot)){feedback.textContent='Состояние модели изменилось. Скопируй черновик и открой заявку заново для актуальной проверки.';return;}
+    const draft=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value])),out=workResultText(latest,draft);
+    if(!out){feedback.textContent='Заполни все пять полей своими словами.';return;}
+    try{const href=URL.createObjectURL(new Blob([out],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');a.href=href;a.download='kernvik-ticket-'+t.id+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(href),30000);feedback.textContent='Локальный файл подготовлен. Качество текста оценивается самостоятельно.'}catch{feedback.textContent='Не удалось подготовить файл. Текст отчёта остался в форме.'}
+   },'infra49-secondary');
+  }
+
   return;
  }
  if(route==='journal'){
@@ -216,6 +265,6 @@ function render(ctx,route='',notice=null){
  const todo=box(host,'Доступные заявки');const active=d.tickets.filter(t=>view.tickets[t.id].status==='open');
  if(active.length){const grid=el(todo,'div',null,'infra49-grid');for(const t of active)ticketCard(grid,t)}else el(todo,'p',view.verified===d.tickets.length?'Все заявки проверены. Учебная смена завершена.':'Открой очередь, чтобы посмотреть зависимости.');
 }
-const api={valid,init,initial,stateValid,health,status,transition,undo,checkpoint,restore,render};
+const api={valid,init,initial,stateValid,health,status,ticketEvidence,ticketResult,workResultText,transition,undo,checkpoint,restore,render};
 root.KVInfra49=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window==='object'?window:globalThis);

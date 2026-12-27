@@ -74,3 +74,46 @@ test('actual private challenge bank validates without embedding private data', {
  assert.equal(Object.values(h.m.practice56Challenges.domains).flat().length,12);
  for(const id of ['s45','s58','s9','s15','s83','s22']){const questions=h.api.challenges(id);assert.equal(questions.length,2);for(const q of questions)assert.equal(q.options[q.correct],q.answer)}
 });
+test('diagnosis evidence uses stored flags only, no false certainty for malformed records',()=>{
+ const h=harness();h.window.KVSimulations={valid:b=>b?.fixture===true};h.m.simulations47={fixture:true,study:{faults:Array.from({length:100},(_,i)=>['Case '+i])}};h.S.meta.learn38={cases:{33:{pass:true},55:{pass:'true'}}};
+ const before=JSON.stringify(h.S),v=h.api.evidence(h.ctx);assert.equal(v.items.filter(x=>x.type==='historical-diagnosis').length,100);assert.equal(item(v,'study:33').done,true);assert(item(v,'study:33').lessons.includes('i2'));assert.equal(item(v,'study:55').done,null);assert.equal(item(v,'study:59').route,'study/case-59');assert.equal(JSON.stringify(h.S),before);
+});
+test('actual private diagnosis and infrastructure banks, exact coverage and dependency/ever state', {skip:!process.env.KV_SIGNED_TEST_ROOT},()=>{
+ const path=require('node:path'),h=harness(),root=process.env.KV_SIGNED_TEST_ROOT,load=f=>JSON.parse(fs.readFileSync(path.join(root,f),'utf8'));
+ for(const n of ['company49.js','private-simulations.js'])vm.runInNewContext(source(n),{window:h.window,URL});
+ h.m.simulations47=load('audit52-root/after-simulations47.json');h.m.infrastructure49=load('audit51-root/after-infrastructure49.json');
+ let v=h.api.evidence(h.ctx),d=h.m.infrastructure49,X=h.window.KVInfra49;
+ assert.equal(v.items.filter(x=>x.type==='historical-diagnosis').length,100);assert.equal(v.items.filter(x=>x.type==='current-infrastructure').length,10);assert.equal(v.unresolved.filter(x=>/^(study|infra):/.test(x.id)).length,0);
+ assert.equal(item(v,'infra:net-vlan').done,false);assert.equal(item(v,'infra:net-vlan').reachable,true);assert.equal(item(v,'infra:dns-name').reachable,false);
+ const t=d.tickets[0];let st=X.initial(d);for(const e of t.evidence)st=X.transition(d,st,t.id,'evidence',e.id).state;
+ for(const f of t.checks)st.values[f]=true;st=X.transition(d,st,t.id,'verify').state;
+ assert.equal(st.everVerified[t.id],true);h.S.meta.company49=st;v=h.api.evidence(h.ctx);assert.equal(item(v,'infra:net-vlan').done,true);assert.equal(item(v,'infra:dns-name').reachable,true);
+ st.values[t.checks[0]]=false;v=h.api.evidence(h.ctx);assert.equal(item(v,'infra:net-vlan').done,false);assert.equal(item(v,'infra:net-vlan').everVerified,true);assert.equal(item(v,'infra:dns-name').reachable,false);
+ h.S.meta.company49={revision:99};assert.equal(item(h.api.evidence(h.ctx),'infra:net-vlan').done,null);
+});
+test('private gap bank validated independently and old cache retains original self-checks',()=>{
+ const h=harness();vm.runInNewContext(source('mastery54.js'),{window:h.window,URL});const M=h.window.KVMastery54;M.init(h.m);
+ const sampleGaps=()=>({revision:1,lessons:Object.fromEntries(['s69','s74','s114'].map((id,n)=>[id,['Fixture '+id,['X','Y','Z'],n,'Fixture explanation']]))});
+ const before=JSON.stringify(h.S);
+ assert.equal(h.api.challenges('s69').length,0);assert(M.diagnostic(h.ctx,'s69').length>=2);
+ h.m.practice58Gaps=sampleGaps();assert(h.api.validGaps(h.m.practice58Gaps));
+ for(const id of ['s69','s74','s114']){
+  const q=h.api.challenges(id);assert.equal(q.length,1);assert.equal(q[0].options[q[0].correct],q[0].answer);assert.equal(q[0].scenario,true);assert.equal(M.diagnostic(h.ctx,id)[0].q,'Fixture '+id);
+ }
+ delete h.m.practice56Challenges;assert.equal(h.api.challenges('s69').length,1);assert.equal(h.api.challenges('s9').length,0);
+ for(const mutate of [b=>b.revision=2,b=>delete b.lessons.s74,b=>b.lessons.extra=[],b=>b.lessons.s69[2]=3,b=>b.lessons.s74[1]=['X','X','Z'],b=>b.lessons.s114[3]='x'.repeat(1001)]){
+  const b=sampleGaps();mutate(b);h.m.practice58Gaps=b;assert.equal(h.api.validGaps(b),false);assert.equal(h.api.challenges('s69').length,0);assert(M.diagnostic(h.ctx,'s69').length>=2)
+ }
+ assert.equal(JSON.stringify(h.S),before);assert(!h.api.evidence(h.ctx).items.some(x=>x.id.startsWith('gap:')));
+});
+test('actual private three gap questions match live lesson entry, no persisted evidence', {skip:!process.env.KV_SIGNED_TEST_ROOT},()=>{
+ const path=require('node:path'),h=harness(),root=process.env.KV_SIGNED_TEST_ROOT,load=f=>JSON.parse(fs.readFileSync(path.join(root,f),'utf8'));
+ h.m.practice58Gaps=load('audit58-private/practice58Gaps.json');h.m.sysadmin30=load('audit52-root/after-sysadmin30.json');
+ assert(h.api.validGaps(h.m.practice58Gaps));vm.runInNewContext(source('mastery54.js'),{window:h.window,URL});const M=h.window.KVMastery54;M.init(h.m);
+ const before=JSON.stringify(h.S);
+ for(const id of ['s69','s74','s114']){
+  const [expected,opts,correct]=h.m.practice58Gaps.lessons[id];const q=h.api.challenges(id);assert.equal(q.length,1);assert.equal(q[0].q,expected);assert.equal(q[0].answer,opts[correct]);assert.equal(q[0].options[q[0].correct],opts[correct]);
+  const ds=M.diagnostic(h.ctx,id);assert.equal(ds[0].q,expected);assert.equal(ds[0].options[ds[0].correct],opts[correct]);
+ }
+ assert.equal(JSON.stringify(h.S),before);
+});

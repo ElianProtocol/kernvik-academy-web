@@ -44,6 +44,73 @@ function chip(p,key,text){return el(p,'span',text||labels[key]||key,'cdc-chip cd
 const grid=p=>el(p,'div',null,'cdc-grid');
 function tile(p,title,desc,route,extra){const a=el(p,'a',null,'cdc-tile');a.href='#cdc/'+route;el(a,'h3',title);el(a,'p',desc,'muted');if(extra)el(a,'strong',extra);return a}
 function download(name,text){const u=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1200)}
+// Handoff authoring is an optional local-only exercise. The bank contains
+// HH:MM:SS, not calendar dates; never infer UTC from the displayed clock.
+const eventID=x=>typeof x==='string'&&/^E[1-6]$/.test(x);
+const clockOK=x=>typeof x==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(x);
+const eventIndex=x=>eventID(x)?Number(x.slice(1))-1:-1;
+function clockZone(c){
+ const z=c?.timezone??c?.timeZone;
+ return z==='UTC'||z==='Z'?'UTC':typeof z==='string'&&/^[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00)$/.test(z)?'смещение '+z:'часовой пояс не указан';
+}
+const handoffOwners={soc:'SOC / дежурный аналитик',l2:'SOC L2 / реагирование',it:'IT / владелец сервиса',identity:'Команда управления доступом',network:'Сетевая команда',lead:'Ответственный руководитель / координатор',unknown:'Не определён — требуется уточнение'};
+const localText=(x,max)=>typeof x==='string'&&x.trim().length>0&&x.length<=max;
+function handoffGrade(c,d){
+ if(!c||!Array.isArray(c.events)||c.events.length!==6||!c.events.every(e=>Array.isArray(e)&&clockOK(e[0]))||!Array.isArray(c.evidence)||c.evidence.length!==3||!unique(c.evidence)||!c.evidence.every(i=>Number.isInteger(i)&&i>=0&&i<6)||!classes.includes(c.classification)||!severities.includes(c.severity)||!d||!Array.isArray(d.rows)||d.rows.length!==3)return null;
+ const rows=Array.from(d.rows);if(!rows.every(r=>r&&typeof r==='object')||!Array.from(c.events).every(e=>Array.isArray(e)&&clockOK(e[0])))return null;
+ const ids=rows.map(r=>eventIndex(r.id)),distinct=ids.every(i=>i>=0)&&unique(ids),validTimes=rows.every(r=>clockOK(r.time));
+ const evidenceCount=distinct?ids.filter(i=>c.evidence.includes(i)).length:0;
+ const exactTimes=distinct&&validTimes?d.rows.filter((r,i)=>r.time===c.events[ids[i]][0]).length:0;
+ // Equal timestamps are accepted in either order. The bank has no dates;
+ // use its declared clock, not a timezone/date inferred from a device.
+ const chronological=distinct&&validTimes&&d.rows.every((r,i)=>i===0||d.rows[i-1].time<=r.time)&&ids.every((x,i)=>i===0||c.events[ids[i-1]][0]<=c.events[x][0]);
+ const disposition=d.disposition===c.classification,severity=d.severity===c.severity;
+ const facts=d.rows.every(r=>localText(r?.fact,500)),impact=localText(d.impact,1000),unknown=localText(d.unknown,1000),owner=typeof d.owner==='string'&&Object.hasOwn(handoffOwners,d.owner),next=localText(d.next,1000);
+ const complete=distinct&&validTimes&&facts&&classes.includes(d.disposition)&&severities.includes(d.severity)&&impact&&unknown&&owner&&next;
+ const passed=complete&&evidenceCount===3&&exactTimes===3&&chronological&&disposition&&severity;
+ return {evidenceCount,exactTimes,chronological,disposition,severity,required:{facts,impact,unknown,owner,next},complete,passed}
+}
+function handoffText(c,d){
+ const g=handoffGrade(c,d);if(!g?.complete||d.selfReview!==true)return null;
+ return [c.id.toUpperCase()+' · '+c.title,'УЧЕБНАЯ ПЕРЕДАЧА SOC · локальный артефакт, не независимая оценка','Время событий HH:MM:SS; дата не задана; '+clockZone(c)+'.',
+  'Проверяемая структура: ID '+g.evidenceCount+'/3, точное время '+g.exactTimes+'/3, порядок '+(g.chronological?'верно':'требует сверки')+', вердикт '+(g.disposition?'верно':'требует сверки')+', тяжесть '+(g.severity?'верно':'требует сверки')+'.',
+  g.passed?'Проверяемая структура подтверждена. Свободный текст — самопроверка.':'ЧЕРНОВИК: проверяемая структура требует исправления; свободный текст — самопроверка.',
+  '', 'Хронология · ID → наблюдаемый факт',...d.rows.map(r=>r.time+' · '+r.id+' → '+r.fact.trim()),
+  '', 'Вердикт: '+labels[d.disposition], 'Тяжесть: '+labels[d.severity], 'Масштаб/воздействие: '+d.impact.trim(),'Неизвестное: '+d.unknown.trim(),'Предлагаемый следующий владелец: '+handoffOwners[d.owner], 'Дальнейшая проверка: '+d.next.trim(),
+  'Факты, неопределённость и следующий владелец проверены учеником; система не оценивала качество текста.'].join('\n');
+}
+function ownerID(){try{const id=JSON.parse(localStorage.getItem('kv-cloud-session-v1')||'null')?.user?.id;return typeof id==='string'&&id.length>0&&id.length<=128?id:null}catch{return null}}
+let renderToken=0;
+function handoffView(p,c,active){
+ const box=el(p,'details',null,'cdc-handoff58');el(box,'summary','Структурированная передача SOC · локальный артефакт');
+ el(box,'p','Выбери три ключевых E-ID, запиши время точно по журналу и сформулируй наблюдаемый факт. Порядок проверяется по часам учебных событий: '+clockZone(c)+'. Дата не задана.','cdc-note');
+ el(box,'p','Это отдельный черновик в открытом экране: он не сохраняется в прогрессе и не влияет на прежний отчёт, баллы или зачёт. Экспорт — локальный TXT. Используй только вымышленные учебные данные, не вставляй рабочие журналы, персональные данные и ключи.','muted');
+ const rows=[];
+ for(let i=0;i<3;i++){
+  const line=el(box,'section',null,'cdc-handoff-row');el(line,'h3','Запись '+(i+1));
+  const controls=el(line,'div',null,'cdc-fields'),id=field(controls,'Идентификатор события',[['','Выбери E-ID'],...c.events.map((_,j)=>['E'+(j+1),'E'+(j+1)])]),time=input(controls,'Время HH:MM:SS','','text');
+  time.maxLength=8;time.placeholder='HH:MM:SS';time.setAttribute('aria-label','Время записи '+(i+1));
+  const label=el(line,'label','Наблюдаемый факт по выбранной записи','cdc-field'),fact=el(label,'textarea');fact.maxLength=500;fact.placeholder='Что именно произошло? Не делай вывод о намерении.';
+  rows.push({id,time,fact})
+ }
+ const controls=el(box,'div',null,'cdc-fields'),disposition=field(controls,'Вердикт',[['','Выбери'],...classes.map(x=>[x,labels[x]])]),severity=field(controls,'Тяжесть',[['','Выбери'],...severities.map(x=>[x,labels[x]])]),owner=field(controls,'Следующий владелец / кому передаёшь',[['','Выбери'],...Object.entries(handoffOwners)]);
+ const textField=(label,placeholder)=>{const l=el(box,'label',label,'cdc-field'),t=el(l,'textarea');t.maxLength=1000;t.placeholder=placeholder;return t};
+ const impact=textField('Масштаб и воздействие','Что известно о затронутых активах и результате?'),unknown=textField('Что пока неизвестно','Какой важный вывод ещё нельзя сделать?'),next=textField('Следующая проверка / действие','Что именно должен сделать следующий владелец?');
+ const output=el(box,'div',null,'cdc-answer');output.setAttribute('role','status');
+ const checkRow=el(box,'label',null,'cdc-check'),self=el(checkRow,'input');self.type='checkbox';el(checkRow,'span','Самостоятельно сверил факты с журналом, отдельно обозначил неизвестное и предложил следующего владельца.');
+ const a=actions(box);let checked=null;
+ const draft=()=>({rows:rows.map(r=>({id:r.id.value,time:r.time.value.trim(),fact:r.fact.value})),disposition:disposition.value,severity:severity.value,owner:owner.value,impact:impact.value,unknown:unknown.value,next:next.value,selfReview:self.checked===true});
+ const exportBtn=btn(a,'Экспорт передачи (.txt)',()=>{if(!active()||!checked)return;const d=draft(),text=handoffText(c,d);if(text&&JSON.stringify({...d,selfReview:false})===checked)download(c.id+'-soc-handoff.txt',text)});
+ exportBtn.disabled=true;
+ const clear=()=>{checked=null;self.checked=false;exportBtn.disabled=true;output.textContent='Изменено: проверь структуру ещё раз.'};
+ for(const o of rows){o.id.onchange=clear;o.time.oninput=clear;o.fact.oninput=clear}
+ disposition.onchange=severity.onchange=owner.onchange=clear;impact.oninput=unknown.oninput=next.oninput=clear;
+ self.onchange=()=>{const d=draft();exportBtn.disabled=!active()||!checked||!handoffGrade(c,d)?.complete||!self.checked};
+ btn(a,'Проверить структуру',()=>{if(!active())return;const d=draft(),g=handoffGrade(c,d);checked=g?.complete?JSON.stringify({...d,selfReview:false}):null;
+  output.textContent=g?'ID '+g.evidenceCount+'/3 · точное время '+g.exactTimes+'/3 · хронология '+(g.chronological?'верно':'проверь порядок')+' · вердикт '+(g.disposition?'верно':'проверь')+' · тяжесть '+(g.severity?'верно':'проверь')+'. '+(g.complete?'Поля заполнены.':'Заполни факты, масштаб, неизвестное, владельца и действие, выбери 3 разных E-ID с временем.')+' Свободный текст и выбор владельца не оцениваются автоматически.':'Часы учебного журнала не удалось проверить.';
+  exportBtn.disabled=!g?.complete||!self.checked;
+ },true);
+}
 function reportText(c,m){return [c.id.toUpperCase()+' · '+c.title,'Статус учебного кейса — '+status(c,m),'Выбранный вердикт — '+(labels[m.answers?.[0]]||'не выбран'),'Тяжесть — '+(labels[m.answers?.[1]]||'не выбрана'),'Доказательства — '+(m.evidence||[]).map(i=>'E'+(i+1)).join(', '),'Факты и наблюдения: '+(m.report?.facts||''),'Масштаб и неизвестное: '+(m.report?.impact||''),'Действия и передача: '+(m.report?.next||'')].join('\n')}
 let pending=null,timer;
 function cancelDraft(){clearTimeout(timer);pending=null}
@@ -53,6 +120,7 @@ window.addEventListener?.('pagehide',flushDraft);
 window.addEventListener?.('hashchange',flushDraft,true);
 document.addEventListener?.('visibilitychange',()=>{if(document.hidden)flushDraft()});
 function render(A,S,save,id=''){
+ const view=++renderToken,authorized=ownerID(),bank=data;
  flushDraft();
  A.replaceChildren();let root=el(A,'div',null,'sa-page cdc34'),head=section(root);
  el(head,'div','KERNVIK ACADEMY · '+(window.KVRelease?.version||''),'eyebrow');el(head,'h1','Cyber Defense Center');el(head,'p','Учебный центр мониторинга SOC L1. Анализируй сигналы, сопоставляй журналы, расставляй приоритеты и передавай инциденты.','muted');
@@ -107,7 +175,7 @@ function render(A,S,save,id=''){
  update();if(!opened(m())){const start=btn(n,'Взять в работу',()=>{if(commit(()=>{})){start.disabled=true;start.textContent='В работе'}},true)}
  const log=section(root,'События · 6 записей'),p=el(log,'p','Выбери три наиболее важные записи для обоснования решения. Сверяй сущности и контекст — не каждый сигнал означает инцидент.','muted'),ctl=el(log,'div',null,'cdc-fields'),source=field(ctl,'Источник',[['','Все'],...[...new Set(c.events.map(e=>e[1]))].sort().map(x=>[x,x])]),search=input(ctl,'Поиск в журнале');
  let selection=new Set((Array.isArray(m().evidence)?m().evidence:[]).filter(i=>Number.isInteger(i)&&i>=0&&i<6)),selected=el(log,'p','','cdc-note'),list=el(log,'div',null,'cdc-event-list'),out=el(log,'p',m().evidencePassed?c.evidenceWhy:'','cdc-answer');out.setAttribute('role','status');
- function drawEvents(){selected.textContent='Выбрано '+selection.size+' / 3';list.replaceChildren();let q=search.value.toLowerCase().trim();for(let [i,e] of c.events.entries()){if(source.value&&e[1]!==source.value||q&&!e.join(' ').toLowerCase().includes(q)&&!('e'+(i+1)).includes(q))continue;let row=el(list,'article',null,'cdc-event');let top=el(row,'div',null,'cdc-event-head');el(top,'strong','E'+(i+1));el(top,'small',e[0]+' UTC · '+e[1]+' · '+e[2]);el(row,'h3',e[3]);el(row,'p',e[4]);check(row,'Включить E'+(i+1)+' в доказательства',selection.has(i),on=>{if(on)selection.add(i);else selection.delete(i);commit(v=>{v.evidence=[...selection].sort((a,b)=>a-b);v.evidencePassed=false;v.submitted=false;v.reviewed=false});out.textContent='';out.className='cdc-answer';drawEvents();paintExample()})}if(!list.children.length)el(list,'p','Записей не найдено.')}
+ function drawEvents(){selected.textContent='Выбрано '+selection.size+' / 3';list.replaceChildren();let q=search.value.toLowerCase().trim();for(let [i,e] of c.events.entries()){if(source.value&&e[1]!==source.value||q&&!e.join(' ').toLowerCase().includes(q)&&!('e'+(i+1)).includes(q))continue;let row=el(list,'article',null,'cdc-event');let top=el(row,'div',null,'cdc-event-head');el(top,'strong','E'+(i+1));el(top,'small',e[0]+' · '+clockZone(c)+' · '+e[1]+' · '+e[2]);el(row,'h3',e[3]);el(row,'p',e[4]);check(row,'Включить E'+(i+1)+' в доказательства',selection.has(i),on=>{if(on)selection.add(i);else selection.delete(i);commit(v=>{v.evidence=[...selection].sort((a,b)=>a-b);v.evidencePassed=false;v.submitted=false;v.reviewed=false});out.textContent='';out.className='cdc-answer';drawEvents();paintExample()})}if(!list.children.length)el(list,'p','Записей не найдено.')}
  source.onchange=search.oninput=drawEvents;drawEvents();btn(log,'Проверить доказательства',()=>{const ok=same([...selection],c.evidence);commit(v=>{v.evidence=[...selection].sort((a,b)=>a-b);v.evidencePassed=ok;v.evidenceAttempts=(Number(v.evidenceAttempts)||0)+1;if(!ok){v.submitted=false;v.reviewed=false}});out.className='cdc-answer '+(ok?'sa-correct':'sa-wrong');out.textContent=ok?'Верно. '+c.evidenceWhy:selection.size!==3?'Выбери ровно три записи.':'Пока не все ключевые записи выбраны. '+(m().evidenceAttempts>=2?c.evidenceWhy:'Сопоставь контекст, реальный результат и подтверждение владельца/системы.');paintExample()},true);
  const dec=section(root,'Решение аналитика'),qdata=[
  ['Что произошло?',classes.map(v=>[v,labels[v]]),c.classification,c.verdictWhy],
@@ -126,7 +194,7 @@ function render(A,S,save,id=''){
  function draft(submitNow){const vals=Object.fromEntries(fields.map(k=>[k,inputs[k].value.trim()]));if(submitNow&&(!readyForReport()||!fields.every(k=>vals[k].length>=12))){reportStatus.textContent='Проверь доказательства и три решения, затем заполни все три поля.';return}cancelDraft();const ok=commit(v=>{const changed=fields.some(k=>(v.report?.[k]||'')!==vals[k]);v.report=vals;if(changed){v.submitted=false;v.reviewed=false}if(submitNow)v.submitted=true});if(ok)dirty=false;reportStatus.textContent=ok?(submitNow?'Отчёт сохранён. Сравни с эталоном и проведи самопроверку.':'Черновик сохранён.'):'Не удалось подтвердить сохранение.';paintExample()}
  btn(ra,'Сохранить черновик',()=>draft(false));submit=btn(ra,'Сдать отчёт',()=>draft(true),true);btn(ra,'Экспорт отчёта',()=>{if(dirty)draft(false);if(!dirty)download(c.id+'-report.txt',reportText(c,m()))});
  const example=el(rep,'div',null,'cdc-example');function paintExample(){example.replaceChildren();reviewButton=null;if(m().submitted!==true||!readyForReport()){el(example,'p','Эталон откроется после проверки доказательств, ответов и сдачи отчёта.','muted');update();return}el(example,'h3','Эталон для сравнения');el(example,'p',c.report);el(example,'p','Самопроверка: факты подкреплены E-ID; вывод не выходит за пределы доказанного; указаны масштаб/неизвестное и конкретное согласованное действие. Академия проверяет заполнение, но не оценивает автоматически качество свободного текста.','cdc-note');reviewButton=btn(example,m().reviewed?'Самопроверка подтверждена':'Подтверждаю самопроверку отчёта',()=>{commit(v=>v.reviewed=true);paintExample()},true);update()}
- paintExample();let foot=actions(rep),idx=data.cases.indexOf(c);if(idx<49)link(foot,'Следующий кейс →','cdc/'+data.cases[idx+1].id,true);link(foot,'Журнал отчётов','cdc/reports');
+ paintExample();handoffView(rep,c,()=>authorized!==null&&ownerID()===authorized&&view===renderToken&&data===bank&&rep.isConnected!==false&&(typeof A.contains!=='function'||A.contains(rep)));let foot=actions(rep),idx=data.cases.indexOf(c);if(idx<49)link(foot,'Следующий кейс →','cdc/'+data.cases[idx+1].id,true);link(foot,'Журнал отчётов','cdc/reports');
 }
-return {valid,init,render,stats,completed,portfolio:S=>(data?.cases||[]).filter(c=>completed(c,mark(S,c.id))).map(c=>['SOC',c.title,'cdc/'+c.id,reportText(c,mark(S,c.id))])};
+return {valid,init,render,stats,completed,handoffGrade,handoffText,clockZone,portfolio:S=>(data?.cases||[]).filter(c=>completed(c,mark(S,c.id))).map(c=>['SOC',c.title,'cdc/'+c.id,reportText(c,mark(S,c.id))])};
 })();
