@@ -225,7 +225,7 @@ function draw(host,data){
   const deep=compact?detail(block,'Подробно · схема, шаги и типичная ошибка'):block;
   diagram(deep,{title:'Ключевые элементы',rows:extra.flow,sequence:false});
   slideDeck(deep,extra.walkthrough);
-  const review=detail(deep,'Проверь, что понял');extra.checkpoint.forEach(([q,a])=>{const check=detail(review,q);el(check,'strong',a)});
+  const review=detail(deep,'Проверь, что понял');review.setAttribute('data-reader57','skip');extra.checkpoint.forEach(([q,a])=>{const check=detail(review,q);el(check,'strong',a)});
   el(deep,'h4',extra.misconception[0]);el(deep,'p',extra.misconception[1],'example45')
  }
  const currentParts=compact&&!extra?(type==='et'&&relatedLinks.length?[]:parts.slice(0,1)):[];
@@ -258,29 +258,29 @@ function draw(host,data){
   if(selected.button.getAttribute('aria-selected')!=='true'){
    tabs.forEach(({button},j)=>{button.setAttribute('aria-selected',String(index===j));button.tabIndex=index===j?0:-1});
    body.setAttribute('aria-labelledby',selected.button.id);root.classList.toggle('practice-mode47',selected.immersive);
-   body.replaceChildren();selected.render(body)
+   body.setAttribute('data-reader57',selected.readable?'text':'skip');body.replaceChildren();selected.render(body)
   }
   if(focus)selected.button.focus()
  }
- function tab(label,render,immersive=false){
+ function tab(label,render,immersive=false,readable=false){
   const b=el(steps,'button',label),index=tabs.length;b.type='button';b.id=id+'-tab'+index;
   b.setAttribute('role','tab');b.setAttribute('aria-controls',body.id);b.setAttribute('aria-selected','false');b.tabIndex=-1;
-  tabs.push({button:b,render,immersive});b.onclick=()=>activate(index);
+  tabs.push({button:b,render,immersive,readable});b.onclick=()=>activate(index);
   b.onkeydown=e=>{
    let next=({ArrowRight:(index+1)%tabs.length,ArrowLeft:(index-1+tabs.length)%tabs.length,Home:0,End:tabs.length-1})[e.key];
    if(next!==undefined){e.preventDefault();activate(next,true)}
   }
   return index
  }
- if(compact)tab('Основное',p=>{el(p,'p','Сначала изучи текущую тему. Схемы, подробные примеры и дополнительные задания открывай по необходимости.');if(cases.length){const [name,text]=cases[0];el(p,'h3',name);el(p,'p',text,'example45')}});
+ if(compact)tab('Основное',p=>{el(p,'p','Сначала изучи текущую тему. Схемы, подробные примеры и дополнительные задания открывай по необходимости.');if(cases.length){const [name,text]=cases[0];el(p,'h3',name);el(p,'p',text,'example45')}},false,true);
  if(visuals.length||tables.length)tab('Схемы и таблицы',p=>{
   visuals.forEach(v=>diagram(p,v));
   for(const [title,rows] of tables){const a=el(p,'table');el(a,'caption',title);const g=el(a,'tbody');for(const [x,y] of rows){const tr=el(g,'tr');el(tr,'th',x).scope='row';el(tr,'td',y)}}
- });
+ },false,true);
  if(cases.length)tab('Примеры · '+cases.length,p=>{
   slideDeck(p,cases);
   const all=detail(p,'Все примеры текстом');cases.forEach(([x,y],j)=>{el(all,'h4',(j+1)+'. '+x);el(all,'p',y)})
- });
+ },false,true);
  if(shelves.length||relatedLinks.length&&!(compact&&type==='et'))tab('Смежные темы',p=>{
   el(p,'p','Не нужно перечитывать целые соседние главы. Открой только ту тему, которая нужна для текущего задания.');
   for(const ref of relatedLinks){const row=el(p,'div',null,'guide51-related');el(row,'small',ref.kind);const a=el(row,'a',ref.title,'btn');a.href='#'+ref.path}
@@ -291,7 +291,7 @@ function draw(host,data){
    }
   }
  });
- if(mistakes.length)tab('На что обратить внимание',p=>mistakes.forEach(([a,b])=>{el(p,'h3',a);el(p,'p',b)}));
+ if(mistakes.length)tab('На что обратить внимание',p=>mistakes.forEach(([a,b])=>{el(p,'h3',a);el(p,'p',b)}),false,true);
  function quiz(name,list){
   tab(name+' · '+list.length,p=>{
    el(p,'p','Ответь вслух или на бумаге, затем раскрой вопрос и сравни рассуждение. Здесь можно тренироваться без изменения оценок.');

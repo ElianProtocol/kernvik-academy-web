@@ -145,6 +145,6 @@ test('home / Study Center resume uses same owner session and contextual return i
  assert.ok(links(e.A).some(([t,p])=>t==='Продолжить занятие →'&&p==='#repeat50/5'));
  assert.equal(record(e).practiceId,r.practiceId);
  e.location.hash='#career/net-01';e.A.replaceChildren();api.decorate(e.ctx,'career');
- assert.ok(links(e.A).some(([t,p])=>t==='К чек-листу занятия'&&p==='#study'));
+ assert.ok(links(e.A).some(([t,p])=>t==='К чек-листу занятия'&&p==='#study/today-soc'));
  assert.equal(record(e).practiceId,r.practiceId);assert.equal(e.progressWrites(),0);
 });

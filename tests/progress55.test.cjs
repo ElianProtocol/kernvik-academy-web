@@ -5,7 +5,7 @@ test('legacy whole-object stale writes preserve disk and in-memory draft; reload
 test('clean live model may reload updated storage, then save against new baseline',()=>{const f=fixture(),g=f.guard(),s=g.boot({notes:{}});f.map.set('p','{"notes":{"other":"new"}}');const r=g.reload(s);assert.equal(r.value.notes.other,'new');r.value.notes.mine='mine';assert(g.save(r.value));assert.equal(JSON.parse(f.map.get('p')).notes.other,'new')});
 test('missing key with surviving cloud base never initializes or uploads fresh; only explicit restore and no dirty draft',()=>{const f=fixture();f.map.set('kv-cloud-v1:owner:academy','"owner"');f.map.set('kv-cloud-v1:owner:academy:dummy','ignored');const g=f.guard(),s=g.boot({notes:{}});assert.equal(g.reason(),'missing');assert.equal(f.map.has('p'),false);assert.equal(g.save(s),false);assert.equal(g.apply({notes:{cloud:'old'}},s),false);s.notes.mine='draft';assert.equal(g.apply({notes:{cloud:'old'}},s,true),false);assert.equal(s.notes.mine,'draft');assert.equal(f.map.has('p'),false);const h=f.guard(),fresh=h.boot({notes:{}});assert(h.apply({notes:{cloud:'old'}},fresh,true));assert.equal(JSON.parse(f.map.get('p')).notes.cloud,'old')});
 test('owner switches before first cloud sync and quota failures do not replace persisted progress',()=>{const f=fixture(),g=f.guard(),s=g.boot({notes:{}});f.user('different');s.notes.a='draft';assert.equal(g.save(s),false);assert.equal(g.reason(),'owner');assert.equal(JSON.parse(f.map.get('p')).notes.a,undefined);f.user('owner');const h=f.guard(),v=h.boot({notes:{}});f.fail(true);v.notes.b='draft';assert.equal(h.save(v),false);assert.equal(h.reason(),'storage');assert.equal(JSON.parse(f.map.get('p')).notes.b,undefined);assert.equal(v.notes.b,'draft')});
-test('corrupt local raw is preserved and not replaced by fresh or automatic cloud apply',()=>{const f=fixture();f.map.set('p','{bad');const g=f.guard(),s=g.boot({notes:{}});assert.equal(g.reason(),'storage');assert.equal(g.save(s),false);assert.equal(g.apply({notes:{cloud:'old'}},s),false);assert.equal(f.map.get('p'),'{bad')});
+test('corrupt local raw is preserved and not replaced by fresh or automatic cloud apply',()=>{const f=fixture();f.map.set('p','{bad');const g=f.guard(),s=g.boot({notes:{}});assert.equal(g.reason(),'unowned-corrupt');assert.equal(g.save(s),false);assert.equal(g.apply({notes:{cloud:'old'}},s),false);assert.equal(f.map.get('p'),'{bad')});
 const source=fs.readFileSync(require.resolve('../assets/cloud-sync.js'),'utf8');
 const resolveCode=source.slice(source.indexOf('async function resolve('),source.indexOf("$('.kv-cloud').onclick"));
 function resolver({duringRead=false,duringWrite=false,missing=false}={}){const row={revision:2,updated_at:'2025',payload:{notes:{cloud:'old'}}};let disk={notes:{local:'before'}},applied=0,written=0,conflicts=0;const local=()=>disk,raw=()=>JSON.stringify(disk),A={section:'academy',writable:()=>!missing,recovery:()=>missing?'missing':'',raw};const ctx={conflict:{id:'fixture',row,local:JSON.parse(JSON.stringify(disk)),raw:raw(),missing},busy:false,status(){},locked:async(n,f)=>f(),A,token:async()=>({user:{id:'fixture'}}),cloudRead:async()=>{if(duringRead)disk.notes.new='written while pending';return row},sameUser:()=>true,local,apply:p=>{applied++;disk=p},baseSave(){},cycle(){},message:'',failed:false,equal,clone:x=>JSON.parse(JSON.stringify(x)),canApply:()=>true,choiceCurrent:c=>equal(local(),c.local)&&raw()===c.raw,askConflict(){conflicts++},cloudWrite:async(s,r,p)=>{written++;if(duringWrite)disk.notes.new='new while writing';return {...r,revision:3,payload:p}}};vm.runInNewContext(resolveCode,ctx);return {resolve:x=>ctx.resolve(x),result:()=>({disk,applied,written,conflicts})}}
@@ -37,5 +37,48 @@ test('a successfully restored backup replaces only the obsolete missing-key choi
   let schedules=0;const env={window:{},A:{needsChoice:()=>needsChoice},conflict:initial,busy:false,failed:false,message:'',schedule:()=>schedules++};
   vm.runInNewContext(line+';window.KVCloud.changed()',env);
   assert.equal(schedules,1);assert.deepEqual(env.conflict,remaining);
+ }
+});
+test('persistent owner is written before first progress; later account cannot read or adopt owned state',()=>{
+ const f=fixture(),g=f.guard(),s=g.boot({notes:{}});assert.equal(f.map.get('kv-cloud-v1:owner:academy'),'"owner"');
+ assert.deepEqual([...f.map.keys()],['kv-cloud-v1:owner:academy','p']);
+ s.notes.a='private';assert(g.save(s));f.user('different');const h=f.guard();assert.deepEqual(h.boot({notes:{}}),{notes:{}});assert.equal(h.reason(),'owner');assert.equal(h.disk(),null);assert.equal(h.raw(),null);assert.equal(h.exportRaw(),null);assert.equal(h.adopt({notes:{}}),false);assert.equal(JSON.parse(f.map.get('p')).notes.a,'private');
+});
+test('unowned prior data remains unreadable and unwritable until explicit adoption; cloud choice survives reload',()=>{
+ const f=fixture(),old='{"notes":{"a":"prior"}}';f.map.set('p',old);const g=f.guard(),s=g.boot({notes:{}});assert.equal(g.reason(),'unowned');assert.deepEqual(s,{notes:{}});assert.equal(g.raw(),null);assert.equal(g.exportRaw(),null);assert.equal(g.save(s),false);assert.equal(f.map.get('p'),old);assert.equal(f.map.has('kv-cloud-v1:owner:academy'),false);assert(g.adopt(s));assert.equal(f.map.get('p'),old);assert.deepEqual([...f.map.keys()].slice(1),['kv-progress55-restored:owner:academy','kv-cloud-v1:owner:academy']);const h=f.guard();assert.equal(h.boot({notes:{}}).notes.a,'prior');assert(h.needsChoice());
+});
+test('owned corrupt raw exported unchanged, never auto-applied; explicit backup restore preserves conflict marker',()=>{
+ const f=fixture();f.map.set('kv-cloud-v1:owner:academy','"owner"');f.map.set('p','{bad');const g=f.guard(),s=g.boot({notes:{}});assert.equal(g.reason(),'corrupt');assert.equal(g.exportRaw(),'{bad');assert.equal(g.disk(),null);assert(!g.check());assert(!g.apply({notes:{cloud:'old'}},s));assert(g.restoreFromFile({notes:{valid:true}},s,'{bad',JSON.stringify(s)));assert.equal(f.map.get('kv-progress55-restored:owner:academy'),'1');assert(g.needsChoice());
+});
+test('unowned corruption remains hidden until explicit claim, then original bytes are available for recovery',()=>{
+ const f=fixture();f.map.set('p','{bad');const g=f.guard(),s=g.boot({});assert.equal(g.reason(),'unowned-corrupt');assert.equal(g.exportRaw(),null);assert(g.adopt(s));const h=f.guard();h.boot({});assert.equal(h.reason(),'corrupt');assert.equal(h.exportRaw(),'{bad');assert.equal(f.map.get('p'),'{bad');
+});
+test('watchlist strict shape rejects valid-JSON corruption and unknown/removed legacy IDs without stripping',()=>{
+ for(const bad of [[],null,{known:false},{known:true,removed:true}]){
+  const f=fixture(),raw=JSON.stringify(bad);f.map.set('kv-cloud-v1:owner:watchlist','"owner"');f.map.set('p',raw);const g=G.create({storage:f.storage,key:'p',section:'watchlist',decode:r=>G.watchlistValue(JSON.parse(r),new Set(['known'])),owner:f.owner});assert.deepEqual(g.boot({}),{});assert.equal(g.reason(),'corrupt');assert.equal(g.exportRaw(),raw);assert(!g.save({known:true}));assert.equal(f.map.get('p'),raw)
+ }
+ assert.deepEqual(G.watchlistValue({known:true},new Set(['known'])),{known:true});
+ const cached='sa-'+'a'.repeat(32);assert.deepEqual(G.watchlistValue({[cached]:true},new Set()),{[cached]:true});
+});
+test('actual signed Academy normalizer is strict before cleaning and keeps older legitimate state/unknown benign properties', {skip:!process.env.KV_SIGNED_TEST_ROOT},()=>{
+ const p=require('node:path').join(process.env.KV_SIGNED_TEST_ROOT,'private-audit47/scripts/academy-1.js'),src=fs.readFileSync(p,'utf8');
+ const lines=src.split('\n'),single=prefix=>lines.find(x=>x.startsWith(prefix)),code=[single('const fresh='),single('function validated('),single('function calendarDefaults('),single('function validDay('),single('function cleanCalendar('),single('function memoryDefault('),src.slice(src.indexOf('function cleanMemory('),src.indexOf('const MEM_BANK=')),'globalThis.normalize=validated;globalThis.fresh=fresh;'].join('\n');
+ const sandbox={C:{lessons:[{id:1,quiz:[{}]}]}};vm.runInNewContext(code,sandbox);
+ const normalize=sandbox.normalize,fresh=sandbox.fresh();
+ const check=v=>G.academyValue(JSON.parse(JSON.stringify(v)),normalize);
+ assert.equal(check({version:1,lessons:{1:{pass:true}},extra:{safe:1}}).extra.safe,1);
+ const good=JSON.parse(JSON.stringify(fresh));good.daily['2026-12-27']=[{kind:'exam',id:'final'}];good.calendar.entries['2026-12-27']={minutes:20,note:'synthetic',type:'theory',extra:1};good.memory.cards['1:0']={due:'2026-12-27',stage:0,reviews:1,lapses:0,last:'2026-12-26',lastRating:'good',lastGood:'2026-12-26',extra:1};assert.equal(check(good).calendar.entries['2026-12-27'].extra,1);assert.equal(check(good).memory.cards['1:0'].extra,1);
+ for(const bad of [{version:6,lessons:[]},{version:6,lessons:{1:[]}},{version:6,lessons:{1:{pass:[]}}},{version:6,calendar:{entries:[]}},{version:6,calendar:{entries:{'bad':{minutes:3}}}},{version:6,memory:{cards:[]}},{version:6,memory:{cards:{'1:0':{due:'bad'}}}},{version:6,memory:{runs:[{bad:true}]}},{version:6,notes:{n:[]}}])assert.throws(()=>check(bad));
+});
+test('actual signed watchlist bootstrap preserves known historical selections and quarantines invalid arrays/unknown IDs', {skip:!process.env.KV_SIGNED_TEST_ROOT},()=>{
+ const path=require('node:path'),w={};vm.runInNewContext(fs.readFileSync(require.resolve('../assets/integrated.js'),'utf8'),{window:w,URL});
+ const raw=fs.readFileSync(path.join(process.env.KV_SIGNED_TEST_ROOT,'private-audit47/scripts/watchlist-0.js'),'utf8'),patched=w.KVIntegrated.patchVideo31(raw);
+ const start=patched.indexOf('const kvGuard55='),boot=patched.slice(start,patched.indexOf('\n',start));new vm.Script(patched);
+ const key='kernvik-watchlist-v1',id='known',cached='sa-'+'a'.repeat(32);
+ for(const [text,reason,seen] of [['[]','corrupt',{}],['{"removed":true}','corrupt',{}],[JSON.stringify({[id]:true,[cached]:true}),'',{[id]:true,[cached]:true}]]){
+  const storage=new Map([['kv-cloud-session-v1',JSON.stringify({user:{id:'fixture'}})],['kv-cloud-v1:owner:watchlist','"fixture"'],[key,text]]);
+  const env={key,ids:new Set([id]),seen:{},storageOK:true,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))},parent:{KVProgress55:{...G,notice(){}}},window:{},document:{},setTimeout(){}};
+  vm.createContext(env);vm.runInContext(boot,env);
+  assert.equal(vm.runInContext('kvGuard55.reason()',env),reason);assert.deepEqual(JSON.parse(JSON.stringify(env.seen)),seen);assert.equal(storage.get(key),text)
  }
 });

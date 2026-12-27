@@ -79,4 +79,64 @@ class Origins(unittest.TestCase):
   finally:
    server.shutdown();server.server_close()
    mod.KEY,mod.ROOT,mod.REPORT,mod.PORT=saved
+ def test_range_ticket_cache_identity_no_rescan(self):
+  saved=(mod.KEY,mod.ROOT,mod.REPORT,mod.PORT,mod.inventory,mod.scan,mod.MAX_TICKETS,dict(mod.TICKETS))
+  mod.KEY=Path(self.tmp.name)/'synthetic-key'
+  mod.ROOT=Path(self.tmp.name)/'synthetic-videos';mod.ROOT.mkdir()
+  mod.REPORT=Path(self.tmp.name)/'absent-report'
+  key='k'*24;mod.KEY.write_text(key);mod.TICKETS.clear()
+  name='sample [abcdefghijk].mp4';p=mod.ROOT/name;p.write_bytes(b'0123456789')
+  # The actual directory scan, ticket issuance, range read and identity checks
+  # are unchanged. Suppress ffprobe for this non-video synthetic byte fixture.
+  scan=mod.scan;count=0
+  def counted():
+   nonlocal count
+   count+=1
+   return scan()
+  mod.scan=counted;mod.inventory=lambda items:{'_metadata':{}}
+  server=ThreadingHTTPServer((mod.HOST,0),mod.Video);server.key=key;mod.PORT=server.server_port
+  thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+  try:
+   def request(path,method='GET',auth=False,rng=None):
+    conn=HTTPConnection(mod.HOST,mod.PORT,timeout=2)
+    try:
+     headers={'Origin':mod.LEGACY_ORIGIN}
+     if auth:headers['Authorization']='Bearer '+key
+     if rng:headers['Range']=rng
+     conn.request(method,path,headers=headers)
+     response=conn.getresponse();return response.status,response.getheader('Content-Range'),response.read()
+    finally:conn.close()
+   def ticket():
+    status,_,body=request('/videos',auth=True)
+    self.assertEqual(status,200)
+    return json.loads(body)['abcdefghijk']
+   t=ticket();self.assertEqual(count,1)
+   self.assertEqual(ticket(),t);self.assertEqual(count,2)
+   self.assertEqual(request('/play/'+t,rng='bytes=0-3'),(206,'bytes 0-3/10',b'0123'))
+   self.assertEqual(request('/play/'+t,method='HEAD',rng='bytes=4-7'),(206,'bytes 4-7/10',b''))
+   self.assertEqual(request('/play/'+t,rng='bytes=-2'),(206,'bytes 8-9/10',b'89'))
+   self.assertEqual(count,2) # no per-range full scan
+   p.write_bytes(b'changed-size')
+   self.assertEqual(request('/play/'+t,rng='bytes=0-3')[0],404)
+   self.assertEqual(count,2)
+   new=ticket();self.assertNotEqual(new,t)
+   self.assertEqual(request('/play/'+new,rng='bytes=0-3')[2],b'chan')
+   self.assertEqual(request('/play/'+t,rng='bytes=0-3')[0],404)
+   p.unlink();self.assertEqual(request('/play/'+new,rng='bytes=0-3')[0],404)
+   target=Path(self.tmp.name)/'outside.mp4';target.write_bytes(b'do not read')
+   p.symlink_to(target);self.assertEqual(request('/play/'+new,rng='bytes=0-3')[0],404)
+   p.unlink();p.write_bytes(b'0123456789');stable=ticket()
+   old_root=Path(self.tmp.name)/'old-root';mod.ROOT.rename(old_root)
+   mod.ROOT.mkdir();(mod.ROOT/name).write_bytes(b'0123456789')
+   self.assertEqual(request('/play/'+stable,rng='bytes=0-3')[0],404)
+   current=ticket();mod.MAX_TICKETS=1
+   (mod.ROOT/'second.mp4').write_bytes(b'extra')
+   self.assertEqual(request('/videos',auth=True)[0],413)
+   self.assertEqual(request('/play/'+current,rng='bytes=0-3')[2],b'0123')
+   mod.KEY.write_text('z'*24)
+   self.assertEqual(request('/play/'+current,rng='bytes=0-3')[0],404)
+  finally:
+   server.shutdown();server.server_close()
+   mod.KEY,mod.ROOT,mod.REPORT,mod.PORT,mod.inventory,mod.scan,mod.MAX_TICKETS,old=saved
+   mod.TICKETS.clear();mod.TICKETS.update(old)
 if __name__=='__main__':unittest.main()
