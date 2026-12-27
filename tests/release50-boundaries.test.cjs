@@ -4,8 +4,8 @@ const ownRoot=path.resolve(__dirname,'..');
 const ROOT=fs.existsSync(path.join(ownRoot,'assets/gate.js'))?ownRoot:path.resolve(__dirname,'../../academy50');
 const get=p=>fs.readFileSync(path.join(ROOT,p),'utf8'),asset=p=>get('assets/'+p);
 const routes={repeat50:'KVRepeat50',interview50:'KVInterview50',portfolio50:'KVPortfolio50',workshift50:'KVWorkshift50',readiness50:'KVReadiness50'};
-const privateFields=['visual59','interview50','portfolio50','workshift50','coreAudit51','foundation51','socskills51','vaultAudit52'];
-const validators={...routes,visual59:'KVVisual59',coreAudit51:'KVCoreAudit51',foundation51:'KVFoundation51',socskills51:'KVSocSkills51'};
+const privateFields=['real60','train60','visual59','interview50','portfolio50','workshift50','coreAudit51','foundation51','socskills51','vaultAudit52'];
+const validators={...routes,real60:'KVLearn60',train60:'KVTrain60',visual59:'KVVisual59',coreAudit51:'KVCoreAudit51',foundation51:'KVFoundation51',socskills51:'KVSocSkills51'};
 test('all five 5.0 modules are present in both byte-identical gate documents, before gate.js, with offline hash-verified assets',()=>{
  const index=get('index.html'),watchlist=get('watchlist.html');assert.equal(index,watchlist);
  const manifest=get('sw.js'),match=manifest.match(/const FILES=(\[.*?\]), HASHES=(\[.*?\]);/);assert(match,'generated shell manifest');const files=JSON.parse(match[1]),hashes=JSON.parse(match[2]);assert.equal(files.length,hashes.length);
@@ -32,7 +32,7 @@ function walk(dir,base=''){const out=[];for(const e of fs.readdirSync(dir,{withF
 test('private banks and credentials are not accidentally staged in the public tree',()=>{
  const files=walk(ROOT);
  for(const name of files){
-  assert(!/(?:^|\/)[^/]*(?:interview50|portfolio50|workshift50|coreaudit51|foundation51|socskills51|vaultaudit52|visual59|simulations47|exam49|academy-content|academy-data)[^/]*\.json$/i.test(name),'private data-shaped JSON must not be in public tree: '+name);
+  assert(!/(?:^|\/)[^/]*(?:interview50|portfolio50|workshift50|coreaudit51|foundation51|socskills51|vaultaudit52|visual59|real60|train60|simulations47|exam49|academy-content|academy-data)[^/]*\.json$/i.test(name),'private data-shaped JSON must not be in public tree: '+name);
   assert(!/(?:^|\/)(?:\.env(?:\.[^/]+)?|[^/]+\.sql)$/i.test(name),'private or server data file in public tree: '+name);
   if(!name.startsWith('assets/')||!name.endsWith('.js'))continue;
   const s=get(name);assert(!/sb_secret_[A-Za-z0-9_-]{20,}/.test(s),'secret key pattern in '+name);
@@ -44,7 +44,7 @@ const user={id:'fixture-owner',email:'fixture@example.invalid'};
 const session={user,access_token:'fixture-access',refresh_token:'fixture-refresh',expires_at:Math.floor(Date.now()/1000)+3600};
 function fixtureMedia(all=true){
  const m={english:Array.from({length:6},()=>({words:[],quiz:[]})),englishLab:{topics:[['Topic',[[[['word','definition']]]]]]},soc:Array.from({length:6},()=>[]),glossary:Array.from({length:312},()=>[]),review:Array.from({length:38},()=>Array(7).fill(null)),corePractice47:{revision:1,lessons:Object.fromEntries(Array.from({length:38},(_,k)=>['i'+(k+1),[['question','answer'],['question 2','answer 2']]]))}};
- if(all)for(const k of privateFields)m[k]={fixtureValid:true};return m
+ if(all)for(const k of privateFields)m[k]={fixtureValid:true,...(k==='real60'?{tools:Array(20).fill({})}:{})};return m
 }
 const payload=media=>({format:'kernvik-protected-content',pages:{academy:'<html>fixture</html>',watchlist:'<html>fixture</html>'},media,vault:'fixture-vault'});
 function mockGate({fresh=fixtureMedia(true),cached=fixtureMedia(false),missingValidator}={}){
