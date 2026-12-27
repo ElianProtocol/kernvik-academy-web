@@ -338,7 +338,8 @@ function show(ctx,m,unit,techRef){
  if(!container)return;
  const wrap=document.createElement('div'),target=container.querySelector(':scope > h2,:scope > h1');
  if(kind==='dstu')container.before(wrap);else if(target)target.after(wrap);else container.prepend(wrap);
- draw(wrap,make(m,ctx.C,type,i,unit,techRef))
+ draw(wrap,make(m,ctx.C,type,i,unit,techRef));
+ try{window.KVVisual59?.mount(wrap.querySelector('.guide45'),type+String(i))}catch{}
 }
 function valid46(t){return t?.revision===1&&Object.keys(t.lessons||{}).length===38&&Array.from({length:38},(_,k)=>extended({theory46:t},'i',k+1)).every(Boolean)}
 function sys46Count(t){return t?.revision===1?Array.from({length:130},(_,i)=>extended({sysadmin46:t},'s',i)?1:0).reduce((a,b)=>a+b,0):0}
