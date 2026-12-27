@@ -1,6 +1,6 @@
 /* One source of truth for the installed web release. Curriculum editions keep their own labels. */
 (function(root){'use strict';
-const version='5.4',name='KERNVIK Security Academy',watchlistTitle='KERNVIK — Видеотека';
+const version='5.5',name='KERNVIK Security Academy',watchlistTitle='KERNVIK — Видеотека';
 function apply(doc){
  if(!doc?.querySelectorAll)return;
  const marks=[...doc.querySelectorAll('[data-kv-release]')];

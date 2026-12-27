@@ -1,4 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),M=require('../assets/offline54.js'),fs=require('fs');
+require('../assets/termux55.js');const {createHmac}=require('node:crypto');
 const v1='A1234567890',v2='B1234567890',v3='C1234567890',v4='D1234567890',v5='E1234567890',v6='F1234567890',rt='a'.repeat(32),raw='file-'+'b'.repeat(64),ticket='x'.repeat(32),owner='owner-a';
 const storage=()=>{const map=new Map([['kv-cloud-session-v1',JSON.stringify({user:{id:owner}})]]);return {map,getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,v)}};
 const catalog=M.catalogList([{id:v1,title:'Video One',track:'ib',mirror:rt},{id:v2,title:'Video Two',track:'ib'},{id:v3,title:'Video Three unique long title',track:'sysadmin'},{id:v4,title:'Video Four',track:'ib'},{id:v5,title:'Video Five',track:'ib'},{id:v6,title:'Video Six',track:'ib'}]);
@@ -35,8 +36,8 @@ test('read-only prefix checks existing 206 bridge, never read full/oversized/wro
 });
 test('only explicit local checks; manual prefix, Termux prefix, unlinked, queued, marked, unavailable catalog and no false readiness',async()=>{
  const s=storage();s.setItem('kv-tablet-key-v1','k'.repeat(24));s.setItem('kv-queue22:'+owner,JSON.stringify({ids:[v4]}));s.setItem('kernvik:local-video:v1',JSON.stringify([v5]));
- const calls=[],result=await M.checkVideos({ids:[v1,v2,v3,v4,v5,v6,'G1234567890'],catalog,storage:s,owner,manual:async()=>({[v2]:'manual'}),active:()=>true,fetcher:async(u,opts)=>{calls.push([u,opts]);return u.endsWith('/videos')?{ok:true,json:async()=>({[rt]:ticket,[raw]:'z'.repeat(32),_metadata:{[raw]:['Video Three unique long title.mp4']}})}:response()}});
- assert.deepEqual(result.results.map(x=>x.status),['termux','manual','unlinked','queued','marked','missing','catalog']);assert.equal(result.unlinked,1);assert.equal(calls.length,2);assert.equal(calls[0][1].headers.Authorization,'Bearer '+'k'.repeat(24));assert.equal(calls[1][1].headers.Authorization,undefined);assert(!s.map.has(M.key(owner)));
+ const calls=[],result=await M.checkVideos({ids:[v1,v2,v3,v4,v5,v6,'G1234567890'],catalog,storage:s,owner,manual:async()=>({[v2]:'manual'}),active:()=>true,fetcher:async(u,opts)=>{calls.push([u,opts]);if(u.includes('/pair/')){const proof=createHmac('sha256','k'.repeat(24)).update(new URL(u).pathname).digest('hex');return new Response(proof,{status:200,headers:{'Content-Length':'64'}})}return u.endsWith('/videos')?{ok:true,json:async()=>({[rt]:ticket,[raw]:'z'.repeat(32),_metadata:{[raw]:['Video Three unique long title.mp4']}})}:response()}});
+ assert.deepEqual(result.results.map(x=>x.status),['termux','manual','unlinked','queued','marked','missing','catalog']);assert.equal(result.unlinked,1);assert.equal(calls.length,3);assert.equal(calls[0][1].headers.Authorization,undefined);assert.equal(calls[1][1].headers.Authorization,'Bearer '+'k'.repeat(24));assert.equal(calls[2][1].headers.Authorization,undefined);assert(!s.map.has(M.key(owner)));
  s.map.delete('kv-tablet-key-v1');const unknown=await M.checkVideos({ids:[v5,v6],catalog,storage:s,owner,manual:async()=>({}),active:()=>true,fetcher:()=>assert.fail('no token')});assert.deepEqual(unknown.results.map(x=>x.status),['marked','unknown']);
 });
 test('stale selection/account aborts before local requests or returned results',async()=>{

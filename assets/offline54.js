@@ -75,19 +75,20 @@ async function checkVideos({ids,catalog,storage,owner,manual,fetcher,active}){
  let manualRows={};try{manualRows=await manual(ids)||{}}catch{}
  if(!active())return null;
  const flags=videoFlags(storage,owner),token=storage.getItem('kv-tablet-key-v1');
- let map=null;
+ let map=null,bridgeError=false;
  // Explicit check only. No pairing, scan that writes marks, or non-local fetch.
  if(ids.some(id=>catalog.has(id)&&manualRows[id]!=='manual')&&typeof token==='string'&&/^[a-zA-Z0-9_-]{24}$/.test(token)){
-  try{const res=await get(fetcher,'videos',{Authorization:'Bearer '+token});if(res.ok)map=associate(await res.json(),catalog,flags.bindings)}catch{}
+  try{const bridge=root.KVTermux55;if(!bridge)throw Object.assign(Error('Termux proof unavailable'),{code:'TERMUX_PROOF'});const res=await bridge.request(fetcher,token,'videos',{timeoutMs:12000,active:()=>active()&&storage.getItem('kv-tablet-key-v1')===token});if(res.ok)map=associate(await res.json(),catalog,flags.bindings);else if(res.status===403)bridgeError=true}catch(e){bridgeError=e?.code==='TERMUX_PROOF'}
  }
  if(!active())return null;
+ if(storage.getItem('kv-tablet-key-v1')!==token)map=null;
  const results=[];
  for(const id of ids){
   if(!active())return null;
   let status='unknown';
   if(!catalog.has(id))status='catalog';
   else if(manualRows[id]==='manual')status='manual';
-  else if(map?.found.has(id))status=await prefix(fetcher,map.found.get(id))?'termux':'unreadable';
+  else if(map?.found.has(id)&&storage.getItem('kv-tablet-key-v1')===token)status=await prefix(fetcher,map.found.get(id))?'termux':'unreadable';
   else if(manualRows[id]==='unreadable')status='unreadable';
   else if(map?.candidates.has(id))status='unlinked';
   else if(flags.queue.has(id))status='queued';
@@ -95,7 +96,7 @@ async function checkVideos({ids,catalog,storage,owner,manual,fetcher,active}){
   else if(map)status='missing';
   if(!active())return null;results.push({id,status})
  }
- return {results,unlinked:map?.unlinked??null}
+ return {results,unlinked:map?.unlinked??null,bridgeError}
 }
 const texts={
  ready:'Урок подтверждён в сохранённой копии',partial:'Базовый урок в копии; новые дополнения не подтверждены',audio:'Урок и материалы озвучки сохранены; проверь реальное воспроизведение вручную',aggregate:'Подтверждён общий словарь; выбранная тема отдельно не проверена',missing:'Не найден в подтверждённой копии / папке',unknown:'Не удалось подтвердить',catalog:'Не найден в текущем каталоге',
@@ -150,7 +151,7 @@ function render(host,{owner,lessons,catalog,storage=root.localStorage,checkCopy,
   let vv;try{vv=await checkVideos({ids:vids,catalog:vc,storage,owner,manual,fetcher,active:valid})}catch{vv={results:vids.map(id=>({id,status:'unknown'})),unlinked:null}}
   if(!valid()||!vv)return;
   value.checked={at:now(),lessons:checkedLessons,videos:vv.results,shell,unlinked:vv.unlinked};busy=false;
-  const saved=store(storage,owner,value);draw();status.textContent=(lessonFailed?'Пароль или копия не подтверждены; видео проверены отдельно. ':'Проверка завершена. ')+(saved?'Дата записана на этом устройстве.':'Дата доступна только в текущем сеансе.');
+  const saved=store(storage,owner,value);draw();status.textContent=(lessonFailed?'Пароль или копия не подтверждены; видео проверены отдельно. ':'Проверка завершена. ')+(saved?'Дата записана на этом устройстве.':'Дата доступна только в текущем сеансе.')+(vv.bridgeError?' '+(root.KVTermux55?.HELP||'Подлинность службы Termux не подтверждена; обнови загрузчик и повтори --pair.'):'');
  };
  draw()
 }

@@ -13,16 +13,16 @@ function shell(repair=false){
 async function video(progress){
  const key=localStorage.getItem('kv-tablet-key-v1');
  if(!key)return 'Подключи Termux в разделе «Видео → Офлайн».';
- const get=(path,headers)=>fetch('http://127.0.0.1:38671/'+path,{
-  headers,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(6000)
- });
- const list=await get('videos',{Authorization:'Bearer '+key});
+ const bridge=window.KVTermux55,active=()=>window.KVOffline54?.currentOwner(localStorage)===owner&&localStorage.getItem('kv-tablet-key-v1')===key;
+ if(!bridge)throw Object.assign(Error('Termux proof unavailable'),{code:'TERMUX_PROOF'});
+ const list=await bridge.request(fetch.bind(window),key,'videos',{timeoutMs:12000,active});
  if(!list.ok)throw Error();
  const tickets=Object.values(await list.json()).filter(t=>typeof t==='string'&&/^[\w-]{32}$/.test(t));
  if(!tickets.length)return 'Нет локальных файлов. Скачай ролик дома.';
  if(progress){
   let done=0,passed=0;
   for(const ticket of tickets){
+   if(!active())break;
    try{
     if(await window.KVOffline54?.prefix(fetch.bind(window),ticket))passed++;
    }catch{}
@@ -31,7 +31,7 @@ async function video(progress){
   }
   return 'Читается начало — '+passed+' из '+tickets.length+'. Проверено — '+done+'. Полное воспроизведение проверь в плеере.';
  }
- if(!await window.KVOffline54?.prefix(fetch.bind(window),tickets[0]))throw Error();
+ if(!active()||!await window.KVOffline54?.prefix(fetch.bind(window),tickets[0]))throw Error();
  return tickets.length;
 }
 function readinessLabel({shellOk,progressOk,copyOpened,copyFound,coursesComplete,videoOk,updateAvailable}){
@@ -61,18 +61,20 @@ function ready(A,backup,{C}={}){
  const size=n=>n<1048576?Math.ceil(n/1024)+' КБ':n<1073741824?(n/1048576).toFixed(1)+' МБ':(n/1073741824).toFixed(2)+' ГБ';
  const info=el(panel,'div'),actions=el(panel,'div');actions.className='actions';
  const message=el(panel,'p','');message.setAttribute('role','status');
+ if(window.KVRecoveryLimited)el(panel,'p','Открыта проверенная предыдущая версия. Некоторые новые учебные разделы могут быть недоступны; прогресс и видео сохранены.');
  const button22=(name,action)=>el(actions,'button',name,async e=>{
   const b=e.currentTarget;b.disabled=true;
   try{await action()}catch{message.textContent='Действие не завершено. Проверь подключение и свободное место.'}finally{b.disabled=false}
  });
  async function refresh22(){
   const v=await KVPrivateCache.details(owner);
+  const prior=await window.KVPrivateRecoveryInfo?.().catch(()=>null);recover.hidden=!prior;
   const budget=await navigator.storage?.estimate?.().catch(()=>null);
   const kept=await navigator.storage?.persisted?.().catch(()=>false);
   let q=0,count=0;
   try{q=JSON.parse(localStorage.getItem('kv-queue22:'+owner)||'{}').ids?.length||0;count=JSON.parse(localStorage.getItem('kernvik:local-video:v1')||'[]').length}catch{}
   info.replaceChildren();
-  for(const [label,value] of [['Зашифрованная копия',v?size(v.bytes)+' · '+new Date(v.created).toLocaleString('ru-RU'):'Нет копии'],['Хранилище сайта',budget?.quota?size(budget.usage)+' из '+size(budget.quota):'Нет оценки'],['Видео · отметки',count+' · в очереди '+q],['Хранение в браузере',kept?'Постоянное':'Обычное']]){
+  for(const [label,value] of [['Зашифрованная копия',v?size(v.bytes)+' · '+new Date(v.created).toLocaleString('ru-RU'):'Нет копии'],['Предыдущая копия',prior?size(prior.bytes)+' · '+new Date(prior.created).toLocaleString('ru-RU'):'Нет предыдущей копии'],['Хранилище сайта',budget?.quota?size(budget.usage)+' из '+size(budget.quota):'Нет оценки'],['Видео · отметки',count+' · в очереди '+q],['Хранение в браузере',kept?'Постоянное':'Обычное']]){
    const item=el(info,'div');el(item,'small',label);el(item,'strong',String(value));
   }
   keep.hidden=kept||!navigator.storage?.persist;
@@ -82,7 +84,7 @@ function ready(A,backup,{C}={}){
  button22('Проверить видео Termux',async()=>{
   message.textContent='Подключаюсь к папке…';
   try{message.textContent=await video((n,total)=>{message.textContent='Проверено видео — '+n+' из '+total})}
-  catch{message.textContent='Нет доступа к папке. Проверь подключение Termux.'}
+  catch(e){message.textContent=e?.code==='TERMUX_PROOF'?(window.KVTermux55?.HELP||'Обнови загрузчик Termux и повтори --pair.'):'Нет доступа к папке. Проверь подключение Termux.'}
  });
  const keep=button22('Запросить постоянное хранение',async()=>{
   message.textContent=await navigator.storage.persist()?'Браузер разрешил постоянное хранение.':'Браузер не предоставил разрешение.';await refresh22();
@@ -100,11 +102,18 @@ function ready(A,backup,{C}={}){
   const pw=field.value;field.value='';
   if(!pw){message.textContent='Введи пароль в поле ниже и снова нажми обновление.';field.focus();return}
   message.textContent='Загружаю и проверяю учебные материалы…';
-  try{await KVPrivateRefreshOffline(pw)}catch{message.textContent='Не удалось обновить копию. Проверь пароль и подключение.';return}
+  try{await KVPrivateRefreshOffline(pw)}catch{message.textContent='Не удалось обновить материалы. Текущая и предыдущая копии не удалены. Проверь пароль, интернет и свободное место.';return}
   await refresh22();message.textContent='Копия обновлена. Проверяю сохранённые данные…';await check(pw);
   message.textContent='Проверка завершена. Новые материалы откроются после перезапуска Академии; сохрани изменения и нажми кнопку ниже.';
   reloadAfterRefresh.hidden=false;
  });
+ const recover=button22('Восстановить предыдущую копию',async()=>{
+  if(window.KVProgress?.writable?.()===false){message.textContent='Сохранение прогресса не подтверждено; сначала экспортируй его.';return}
+  const pw=field.value;field.value='';if(!pw){message.textContent='Введи пароль предыдущей копии в поле ниже. После смены пароля может потребоваться старый.';field.focus();return}
+  if(!confirm('Проверить и восстановить предыдущую учебную копию? Академия перезапустится, прогресс и скачанные видео останутся.'))return;
+  message.textContent='Проверяю предыдущую копию…';try{const result=await window.KVPrivateRestorePrevious(pw);if(result?.restored&&!result.reloaded){message.textContent='Предыдущая копия восстановлена. Перезапуск отложен: сохранение прогресса не подтверждено. Экспортируй прогресс и перезапусти Академию безопасно.';await refresh22()}}catch{message.textContent='Восстановление не выполнено. Проверь пароль, доступ к аккаунту, целостность копии и свободное место.'}
+ });
+ recover.hidden=true;
  const reloadAfterRefresh=button22('Перезапустить Академию',async()=>{
   if(window.KVProgress?.writable?.()===false){message.textContent='Сохранение не подтверждено. Сначала экспортируй прогресс.';return}
   location.reload();
@@ -186,7 +195,7 @@ function ready(A,backup,{C}={}){
    try{
     const v=await video();
     row('Видео',typeof v==='number',typeof v==='number'?'Файлов найдено — '+v+'. Проверено чтение начала одного ролика.':v,true);
-   }catch{row('Видео',false,'Запусти Termux и проверь подключение в «Видео → Офлайн».',true)}
+   }catch(e){row('Видео',false,e?.code==='TERMUX_PROOF'?(window.KVTermux55?.HELP||'Обнови загрузчик Termux и повтори --pair.'):'Запусти Termux и проверь подключение в «Видео → Офлайн».',true)}
   }else row('Видео',false,'Проверь выбранные ролики в «Подготовить смену» или отдельно кнопку Termux.',true);
   if(run===checkRun){
    status.textContent=readinessLabel({shellOk,progressOk,copyOpened,copyFound,coursesComplete:ok,videoOk:extra,updateAvailable});

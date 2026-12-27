@@ -225,11 +225,50 @@ function offlineCatalog54(){
   return [...rows.values()].slice(0,1000);
  }catch{return []}
 }
-function patchVideo31(code){return code
+// Upgrade only the exact, digest-verified legacy progress adapters. Never rewrite a partial match.
+function patchProgress55(code,section){
+ const acad=section==='academy',key=acad?'KEY':'key',live=acad?'S':'seen',decode=acad?'validated(JSON.parse(raw))':'clean(JSON.parse(raw))';
+ const boot=acad?"let S=fresh(), storageOK=true;try{const v=localStorage.getItem(KEY);if(v)S=validated(JSON.parse(v));localStorage.setItem(KEY,JSON.stringify(S));}catch(e){storageOK=false;}":"try{seen=clean(JSON.parse(localStorage.getItem(key)||'{}'))}catch{storageOK=false}";
+ const save=acad?"function save(){try{localStorage.setItem(KEY,JSON.stringify(S));storageOK=true}catch(e){storageOK=false}updateSide();if(storageOK)window.KVCloud?.changed()}":"function save(){try{localStorage.setItem(key,JSON.stringify(seen));storageOK=true}catch{storageOK=false}warn.hidden=storageOK;if(storageOK)window.KVCloud?.changed()}";
+ const get=acad?"get:()=>{try{return syncSnapshot(validated(JSON.parse(localStorage.getItem(KEY))))}catch{return syncSnapshot(S)}}":"get:()=>{try{return clean(JSON.parse(localStorage.getItem(key)||'{}'))}catch{return seen}}";
+ const apply=acad?"apply:v=>{const next=validated({...v,theme:S.theme,last:S.last});localStorage.setItem(KEY,JSON.stringify(next));S=next;const pos=window.scrollY;render();window.scrollTo(0,pos)}":"apply:v=>{const next=clean(v);localStorage.setItem(key,JSON.stringify(next));seen=next;render()}";
+ const reload=acad?"reload:()=>{try{const next=validated(JSON.parse(localStorage.getItem(KEY)));if(!window.KVSyncCore.equal(next,S)){S=next;const pos=window.scrollY;render();window.scrollTo(0,pos)}}catch{}}":"reload:()=>{try{seen=clean(JSON.parse(localStorage.getItem(key)||'{}'));render()}catch{}}";
+ if(![boot,save,get,apply,reload].every(x=>code.indexOf(x)>=0&&code.indexOf(x)===code.lastIndexOf(x))){if(code.includes(acad?'kernvik-academy-v1':'kernvik-watchlist-v1')&&code.includes('window.KVProgress={section:'))throw Error('Несовместимый адаптер сохранения прогресса');return code}
+ const helper=acad?'window.KVProgress55':'parent.KVProgress55',fresh=acad?'fresh()':'{}',view=acad?'window':'parent';
+ const prefix=acad?'let S=fresh(), storageOK=true;':'';
+ const bootstrap=prefix+`const kvGuard55=${helper}.create({storage:localStorage,key:${key},section:'${section}',decode:raw=>${decode},owner:()=>{try{return JSON.parse(localStorage.getItem('kv-cloud-session-v1')||'null')?.user?.id||null}catch{return null}}});${live}=kvGuard55.boot(${fresh});storageOK=!kvGuard55.reason();function kvNotice55(){${helper}.notice(document,kvGuard55.reason(),()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(window.KVProgress?.pack?.(${live})||${live},null,2)],{type:'application/json'}));a.href=u;a.download='KERNVIK-${section}-draft.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)},()=>{${view}.location.hash='${acad?'home':'watchlist'}';${view}.location.reload()})}if(!storageOK)setTimeout(kvNotice55,0);`;
+ const savePatch=`function save(){storageOK=kvGuard55.save(${live});kvNotice55();${acad?'updateSide();':'warn.hidden=storageOK;'}if(storageOK)window.KVCloud?.changed();return storageOK}`;
+ const api=acad?"window.KVProgress={section:'academy'":"window.KVProgress={section:'watchlist'";
+ const freshCheck=acad?"syncSnapshot(validated(JSON.parse(JSON.stringify(v))))":"clean(v)";
+ const diskCheck=acad?'syncSnapshot(kvGuard55.disk())':'kvGuard55.disk()';
+ const newApi=`window.KVProgress={writable:()=>storageOK&&!kvGuard55.reason(),syncCheck:()=>{const ok=kvGuard55.check();if(!ok){storageOK=false;kvNotice55()}return ok},recovery:()=>kvGuard55.reason(),needsChoice:()=>kvGuard55.needsChoice(),clearRecoveryChoice:()=>kvGuard55.clearChoice(),draft:()=>${acad?'syncSnapshot(S)':'clean(seen)'},raw:()=>kvGuard55.raw(),freshFor:v=>{try{if(!kvGuard55.check()){storageOK=false;kvNotice55();return false}return window.KVSyncCore.equal(${freshCheck},${diskCheck})}catch{return false}},section:'${section}'`;
+ const newGet=acad?'get:()=>{const v=kvGuard55.disk();return syncSnapshot(v||S)}':'get:()=>kvGuard55.disk()||clean(seen)';
+ const newApply=acad?"apply:(v,recover=false)=>{const next=validated({...v,theme:S.theme,last:S.last});if(!kvGuard55.apply(next,S,recover)){storageOK=false;kvNotice55();throw Error('Локальные данные изменились')}storageOK=true;S=next;kvNotice55();const pos=window.scrollY;render();window.scrollTo(0,pos);return true}" : "apply:(v,recover=false)=>{const next=clean(v);if(!kvGuard55.apply(next,seen,recover)){storageOK=false;kvNotice55();throw Error('Локальные данные изменились')}storageOK=true;seen=next;kvNotice55();render();return true}";
+ const newReload=acad?"reload:()=>{const r=kvGuard55.reload(S);if(!r){storageOK=false;kvNotice55();return false}storageOK=true;kvNotice55();if(!window.KVSyncCore.equal(r.value,S)){S=r.value;const pos=window.scrollY;render();window.scrollTo(0,pos)}return true}" : "reload:()=>{const r=kvGuard55.reload(seen);if(!r){storageOK=false;kvNotice55();return false}storageOK=true;seen=r.value;kvNotice55();render();return true}";
+ if(code.indexOf(api)<0||code.indexOf(api)!==code.lastIndexOf(api))return code;
+ let out=code.replace(boot,bootstrap).replace(save,savePatch).replace(api,newApi).replace(get,newGet).replace(apply,newApply).replace(reload,newReload);
+ // The explicit JSON import is also an optimistic write; never replace the live
+ // draft before successful persistence. Missing-copy imports require a later cloud choice.
+ if(acad){
+  const a="const f=e.target.files[0];if(!f)return;try{const v=validated(JSON.parse(await f.text()));if(confirm('Заменить текущий прогресс данными из файла?')){S=v;theme(S.theme);render();toast('Прогресс импортирован')}}";
+  const b="const f=e.target.files[0];if(!f)return;const expected55=kvGuard55.raw(),before55=JSON.stringify(S);try{const v=validated(JSON.parse(await f.text()));if(confirm('Заменить текущий прогресс данными из файла?')){if(!kvGuard55.restoreFromFile(v,S,expected55,before55)){kvNotice55();throw Error('Данные изменились или сохранение не подтверждено')}S=v;storageOK=true;document.documentElement.dataset.theme=S.theme;kvNotice55();updateSide();window.KVCloud?.changed();render();toast('Прогресс импортирован')}}";
+  if(out.includes(a))out=out.replace(a,b);else throw Error('Несовместимый импорт прогресса');
+  const toastStart="function toast(t){const el=$('#toast');";if(out.includes(toastStart))out=out.replace(toastStart,"function toast(t){if(!storageOK&&/^(?:Результат сохран[её]н|Имя сохранено|День сохран[её]н|Режим на сегодня сохран[её]н|Прогресс импортирован|Прогресс сброшен|Запись удалена)/.test(String(t)))t='Изменения не сохранены. Черновик остался на экране.';const el=$('#toast');");
+ }else{
+  const a="const file=ev.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());";
+  const b="const file=ev.target.files[0];if(!file)return;const expected55=kvGuard55.raw(),before55=JSON.stringify(seen);try{const data=JSON.parse(await file.text());";
+  const c="let n=0;for(const item of data.seen){if(!item||typeof item.url!=='string')continue;const id=byUrl.get(item.url);if(id&&!seen[id]){seen[id]=true;n++}}save();status.textContent='Импортировано новых отметок: '+n;render()";
+  const d="let n=0;const next={...seen};for(const item of data.seen){if(!item||typeof item.url!=='string')continue;const id=byUrl.get(item.url);if(id&&!next[id]){next[id]=true;n++}}if(kvGuard55.missing()&&!confirm('Восстановить локальные отметки из файла? Облачную версию нужно будет выбрать отдельно.'))return;if(!kvGuard55.restoreFromFile(next,seen,expected55,before55)){kvNotice55();throw Error('Данные изменились или сохранение не подтверждено')}seen=next;storageOK=true;kvNotice55();window.KVCloud?.changed();status.textContent='Импортировано новых отметок: '+n;render()";
+  if(out.includes(a)&&out.includes(c))out=out.replace(a,b).replace(c,d);else throw Error('Несовместимый импорт отметок');
+ }
+ return out
+}
+function patchVideo31(code){return patchProgress55(code,'watchlist')
  .replace('JSON.parse(await file.text())','await parent.KVIntegrated.readProgressImport(file)')
  .replace("['queue','archive','sources'].includes(next)","['all','queue','archive','recent','sources'].includes(next)")
  .replace("catalog.hidden=view==='sources';sourcesPanel.hidden=view!=='sources';","catalog.hidden=view==='sources'||view==='recent';sourcesPanel.hidden=view!=='sources';document.querySelector('#recentPanel').hidden=view!=='recent';")
  .replace("(view==='archive'?done:!done)","(view==='all'||(view==='archive'?done:!done))")
+ .replace("window.KVProgress={writable:()=>storageOK&&!kvGuard55.reason(),syncCheck:()=>{const ok=kvGuard55.check();if(!ok){storageOK=false;kvNotice55()}return ok},recovery:","window.KVVideoView={render,view:()=>view};window.KVProgress={writable:()=>storageOK&&!kvGuard55.reason(),syncCheck:()=>{const ok=kvGuard55.check();if(!ok){storageOK=false;kvNotice55()}return ok},recovery:")
  .replace("window.KVProgress={section:'watchlist'","window.KVVideoView={render,view:()=>view};window.KVProgress={section:'watchlist'")
  .replace('const archived=cards.filter(c=>seen[c.dataset.id]).length;', 'const activeCards=cards.filter(c=>!c.hasAttribute("data-track-excluded"));const archived=activeCards.filter(c=>seen[c.dataset.id]).length;')
  .replace('cards.length-archived','activeCards.filter(c=>!seen[c.dataset.id]&&!c.hasAttribute("data-local-copy")).length')
@@ -812,9 +851,10 @@ function patchSettings53Reset(code){
  // The confirmation may stay open while another tab writes. Recheck the
  // exact live snapshot after consent, before replacing any learning state.
  const finalCheck="if(window.KVProgress?.writable?.()!==true||window.KVProgress?.freshFor?.(S)!==true){alert('Прогресс изменился или хранилище недоступно. Сброс отменён.');return}";
- return code.slice(0,at)+body.replace(guard+'{',guard+'{'+finalCheck).replace(needle,"save();render();toast('Прогресс сброшен')")+code.slice(end);
+ if(body.indexOf('S=fresh();')<0||body.indexOf('S=fresh();')!==body.lastIndexOf('S=fresh();'))return code;
+ return code.slice(0,at)+body.replace(guard+'{',guard+'{'+finalCheck).replace('S=fresh();','const previous55=S;S=fresh();').replace(needle,"if(save()===false){S=previous55;toast('Сброс не сохранён. Прежний прогресс оставлен.');return}render();toast('Прогресс сброшен')")+code.slice(end);
 }
-function patchAcademy(code){code=patchSettings53Reset(patchLean53IB(code));code=code.replace('validated(JSON.parse(await f.text()))','validated(await window.KVIntegrated.readProgressImport(f))');code=code.replace('const C=window.COURSE,','window.KVIntegrated.correctCourse(window.COURSE);window.KVIntegrated.applyAudit51(window.COURSE);const C=window.COURSE,');code=expandPractice(code)
+function patchAcademy(code){code=patchProgress55(patchSettings53Reset(patchLean53IB(code)),'academy');code=code.replace('validated(JSON.parse(await f.text()))','validated(await window.KVIntegrated.readProgressImport(f))');code=code.replace('const C=window.COURSE,','window.KVIntegrated.correctCourse(window.COURSE);window.KVIntegrated.applyAudit51(window.COURSE);const C=window.COURSE,');code=expandPractice(code)
  .replace('window.KVProgress={section:', 'window.KVProgress={writable:()=>storageOK,freshFor:v=>{try{const raw=localStorage.getItem(KEY);return storageOK&&!!raw&&window.KVSyncCore.equal(syncSnapshot(validated(JSON.parse(raw))),syncSnapshot(validated(JSON.parse(JSON.stringify(v)))))}catch{return false}},section:')
  .replace('catch(e){storageOK=false}updateSide();','catch(e){storageOK=false}window.KVIntegrated.storageNotice(storageOK);updateSide();')
 
@@ -870,5 +910,5 @@ function storageNotice(ok){
  const a=document.createElement('a');a.textContent='Экспорт прогресса';a.href='#settings';n.append(a);
  document.body.prepend(n)
 }
-window.KVIntegrated={offlineCatalog54,patchSettings53Reset,lean53IBPlan,lean53IBReading,lean53IBNav,bindLean53IB,patchLean53IB,applyAudit51,decorateProfession50,lessonKey49,creditText49,decorateKnowledge49,readProgressImport,routeCandidates,pickRoute,iconForRoute,decorateRouteIcon,refreshMobile,configureMobile,updateBreadcrumb,syncFocusControl,showMenu,closeMenu,correctCourse,expandMedia,patchVideo31,groupMenu,storageNotice,library25,reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
+window.KVIntegrated={patchProgress55,offlineCatalog54,patchSettings53Reset,lean53IBPlan,lean53IBReading,lean53IBNav,bindLean53IB,patchLean53IB,applyAudit51,decorateProfession50,lessonKey49,creditText49,decorateKnowledge49,readProgressImport,routeCandidates,pickRoute,iconForRoute,decorateRouteIcon,refreshMobile,configureMobile,updateBreadcrumb,syncFocusControl,showMenu,closeMenu,correctCourse,expandMedia,patchVideo31,groupMenu,storageNotice,library25,reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
 })();

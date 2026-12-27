@@ -12,7 +12,7 @@ test('explicit download can retry an unverified saved mark but never an accessib
  assert.ok(saved.has('marked'),'retained mark is not deleted');
 });
 test('connection loss refreshes catalog availability and both picked and streamed files play',()=>{
- assert.match(source,/if\(!linking\)\{clearStreams\(\);paint\(\)\}/);
+ assert.match(source,/if\(!linking\|\|error\?\.code==='TERMUX_PROOF'\)\{clearStreams\(\);paint\(\)\}/);
  assert.match(source,/if\(files\.has\(id\)\)\{openVideo\(id\);return\}/);
  assert.match(source,/if\(saved\.has\(id\)\)\{choose\(id\);return\}/);
  assert.match(source,/r\.unmark=button\(box,'Снять отметку'\)/);
