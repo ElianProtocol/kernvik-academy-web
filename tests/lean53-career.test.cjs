@@ -12,12 +12,12 @@ function harness(){
  const f=make(),storage=new Map,win={},doc={createElement(tag){return new Node(tag)}};
  class Node{constructor(tag){this.tag=tag;this.children=[];this.attributes={};this.text='';this.value='';this.disabled=false}append(...xs){this.children.push(...xs)}replaceChildren(){this.children=[];this.text=''}set textContent(v){this.text=String(v);this.children=[]}get textContent(){return [this.text,...this.children.map(c=>c.textContent)].join(' ')}setAttribute(k,v){this.attributes[k]=v}}
  const root=new Node('main'),S={meta:{career32:{questions:{'ib-001':{seen:true,known:true},'ib-010':{seen:true,known:false}},terminalDone:{'ps-01':true}},other:{saved:true}}};
- let saves=0;
+ let saves=0,saveResult;
  vm.runInNewContext(source.replace('window.KVCareer={valid,init','window.KVCareer={canonicalIB,duplicateFor,selectQuestions,learningRows,explanationFor,valid,init'),{window:win,document:doc,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},confirm:()=>true});
  const api=win.KVCareer;assert(api.valid(f.career32,f.company31));api.init(f);
  const all=(n,fn,out=[])=>{if(fn(n))out.push(n);for(const x of n.children)all(x,fn,out);return out};
  const attr=name=>all(root,n=>n.attributes['aria-label']===name)[0],button=t=>all(root,n=>n.tag==='button'&&n.text===t)[0],heading=()=>all(root,n=>n.tag==='h3').at(-1)?.text;
- return {f,api,root,S,storage,attr,button,heading,all:fn=>all(root,fn),saves:()=>saves,render:(id='interview-ib')=>api.render(root,S,()=>{saves++},id,{C:f.C,lessonDone:()=>false})}
+ return {f,api,root,S,storage,win,attr,button,heading,all:fn=>all(root,fn),saves:()=>saves,setSave:v=>saveResult=v,render:(id='interview-ib')=>api.render(root,S,()=>{saves++;if(saveResult instanceof Error)throw saveResult;return saveResult},id,{C:f.C,lessonDone:()=>false})}
 }
 test('exact canonical matching is case sensitive, scoped to linked lesson and answer, ignores only terminal question mark',()=>{
  const h=harness(),b=h.f.career32.banks.ib,index=h.api.canonicalIB(h.f.C,h.f.review);
@@ -66,4 +66,14 @@ test('legacy readiness and mentor use distinct stats, keep full bank history and
  const shift=fs.readFileSync(require.resolve('../assets/shift37.js'),'utf8'),hub=fs.readFileSync(require.resolve('../assets/hub36.js'),'utf8');
  assert.match(shift,/KVCareer\.focusStats\(S,'ib',C\)/);assert.match(shift,/focus\.known\/focus\.total/);assert.doesNotMatch(shift,/st\.known\('ib'\)\/300/);assert.match(shift,/История банка ИБ/);
  assert.match(hub,/KVCareer\.focusStats\(S,role,C\)/);assert.match(hub,/focus\.known,focus\.total/);assert.match(hub,/История полного банка ИБ/);assert.match(hub,/const lookup=k=>bank\.find/);assert.match(hub,/shuffle\(focusBank\.filter/);
+});
+
+test('Career answer rejects stale or failed save; previous marks and local interview target remain',()=>{
+ const h=harness(),ids=Array.from({length:10},(_,i)=>'ib-'+String(i+1).padStart(3,'0')),key='kv-career32:local:interview-ib';
+ h.storage.set(key,JSON.stringify({ids,pos:9,correct:8}));const before=JSON.stringify(h.S),session=h.storage.get(key);
+ h.win.KVProgress={freshFor:()=>false,writable:()=>true};h.render();h.button('Показать эталон').onclick();h.button('Знаю').onclick();
+ assert.equal(h.saves(),0);assert.equal(JSON.stringify(h.S),before);assert.equal(h.storage.get(key),session);assert.match(h.root.textContent,/Изменение не сохранено/);
+ h.win.KVProgress.freshFor=()=>true;h.setSave(false);h.button('Знаю').onclick();assert.equal(h.saves(),1);assert.equal(JSON.stringify(h.S),before);assert.equal(h.storage.get(key),session);
+ h.setSave(new Error('disk'));h.button('Пропустить (не знаю)').onclick();assert.equal(h.saves(),2);assert.equal(JSON.stringify(h.S),before);assert.equal(h.storage.get(key),session);
+ h.setSave(true);h.button('Знаю').onclick();assert.equal(h.saves(),3);assert.equal(h.S.meta.career32.questions['ib-010'].known,true);assert.equal(h.S.meta.career32.exam.ib.known,9);assert.equal(JSON.parse(h.storage.get(key)).pos,10);assert.match(h.root.textContent,/интервью завершено/);
 });

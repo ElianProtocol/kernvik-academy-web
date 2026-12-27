@@ -15,28 +15,28 @@ function bank(){
  const textbook=lessons.map(([title],i)=>({title,words:1000,sections:range(4).map(j=>['SECTION-'+i+'-'+j+'-END',['PARAGRAPH-'+i+'-'+j+'-END',['CODE-'+i+'-'+j+'-END']]])}));
  return {lessons,tasks,study:{revision:1,notes,chapters,labs},textbook};
 }
-function env(data=bank()){
+function env(data=bank(),options={}){
  const location={hash:'#dstu'};
- let saves=0;
+ let saves=0,mode=options.mode||'ok',fresh=options.fresh!==false;
  const root={innerHTML:'',contains:()=>true,isConnected:true,
   querySelector(sel){return {setAttribute(){},style:{setProperty(){}},scrollIntoView(){},closest(){return this},textContent:'',open:false}},
   querySelectorAll(){return []}};
  const A={innerHTML:'',querySelector:s=>{assert.equal(s,'#dstu');return root}};
  const document={createElement:()=>({}),head:{append(){}}};
- const window={addEventListener(){},scrollTo(){}};
+ const window={addEventListener(){},scrollTo(){},KVProgress:{writable:()=>mode!=='locked',freshFor:()=>fresh}};
  const box={window,document,location,clearInterval(){},setInterval(){},requestAnimationFrame:cb=>cb(),confirm:()=>true};
  vm.runInNewContext(source('dstu-labs.js'),box);
  box.KVLabs=window.KVLabs;
  vm.runInNewContext(source('dstu.js'),box);
  const api=window.KVDstu;
  const d={known:{'3':true},read:{'4':true},bad:{'5':true},stats:{'4':[8,10]},history:[],days:{},best:{'4':90},solved:{'23':true},bookmarks:{'10':2},pages:{'10':{'2':true}},lastBook:10};
- const S={meta:{dstu27:d}};
+ const S={meta:options.empty?{}:{dstu27:d}};
  api.init({dstu27:data});
  function render(hash){
-  location.hash=hash;api.render(A,S,()=>{saves++});return root.innerHTML
+  location.hash=hash;api.render(A,S,()=>{saves++;if(mode==='throw')throw Error('quota');return mode==='ok'});return root.innerHTML
  }
  function click(act){root.onclick({target:{closest:()=>({dataset:{act}})}})}
- return {api,data,S,d,root,location,render,click,saves:()=>saves};
+ return {api,data,S,get d(){return S.meta.dstu27},root,location,render,click,saves:()=>saves,setMode:v=>{mode=v},setFresh:v=>{fresh=v}};
 }
 const count=(html,token)=>html.split(token).length-1;
 test('public render presents every lesson compactly without cloning chapter content, and links related topics',()=>{
@@ -108,4 +108,29 @@ test('old cached bundle still opens lesson and reader fallback without dropping 
  assert.match(e.render('#dstu/read/10/all'),/нет полного учебника/);
  assert.equal(JSON.stringify(e.S),before);
  assert.equal(e.saves(),0);
+});
+test('first read-only overview, lesson and lab list never initialize live DGTU progress or block later writers',()=>{
+ const e=env(bank(),{empty:true}),before=e.S.meta;
+ for(const route of ['#dstu','#dstu/lesson/0','#dstu/labs','#dstu/topics','#dstu/tests','#dstu/read/0/all']){
+  assert.ok(e.render(route).length>0);assert.equal(e.S.meta,before);assert.equal(Object.hasOwn(e.S.meta,'dstu27'),false);assert.equal(e.saves(),0)
+ }
+ e.render('#dstu/lesson/0');e.click('read');assert.equal(e.S.meta.dstu27.read[0],true);assert.equal(e.saves(),1)
+});
+test('failed or stale DGTU save restores exact prior live progress and never navigates or falsely reports success',()=>{
+ for(const mode of ['false','throw','locked','stale']){
+  const e=env(bank(),{mode:mode==='stale'?'ok':mode,fresh:mode!=='stale'}),before=e.S.meta,raw=JSON.stringify(e.S);
+  e.render('#dstu/lesson/0');e.click('quiz');
+  assert.equal(e.S.meta,before);assert.equal(JSON.stringify(e.S),raw);assert.equal(e.location.hash,'#dstu/lesson/0');assert.match(e.root.innerHTML,/Сохранение последнего действия не подтверждено/);
+  assert.equal(e.saves(),mode==='false'||mode==='throw'?1:0);
+  e.click('quiz');assert.equal(JSON.stringify(e.S),raw)
+ }
+});
+test('failed automatic bookmark on explicit reader navigation leaves original state and shows failure instead of saved bookmark',()=>{
+ const e=env(bank(),{empty:true,mode:'false'}),before=e.S.meta;
+ const h=e.render('#dstu/read/50/3');
+ assert.match(h,/Сохранение последнего действия не подтверждено/);assert.equal(e.S.meta,before);assert.equal(Object.hasOwn(e.S.meta,'dstu27'),false);assert.equal(e.saves(),1)
+});
+test('a successful detached DGTU commit supports consecutive actions without mutating earlier confirmed records',()=>{
+ const e=env(bank(),{empty:true});e.render('#dstu/lesson/0');e.click('read');const first=e.S.meta.dstu27;assert.equal(first.read[0],true);
+ e.click('read');assert.equal(e.S.meta.dstu27.read[0],false);assert.equal(first.read[0],true);assert.equal(e.saves(),2);
 });

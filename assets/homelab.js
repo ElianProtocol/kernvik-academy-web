@@ -18,7 +18,7 @@ const section=(p,t)=>{const s=el(p,'section',null,'card hl-panel');if(t)el(s,'h2
 const actions=p=>el(p,'div',null,'actions hl-actions');
 function link(p,t,r,primary=false){let a=el(p,'a',t,'btn'+(primary?' primary':''));a.href='#'+r;return a}
 function button(p,t,fn){let b=el(p,'button',t,'btn');b.type='button';b.onclick=fn;return b}
-function check(p,t,on,fn){let l=el(p,'label',null,'hl-check'),b=el(l,'input');b.type='checkbox';b.checked=on;el(l,'span',t);b.onchange=()=>fn(b.checked);return b}
+function check(p,t,on,fn){let l=el(p,'label',null,'hl-check'),b=el(l,'input');b.type='checkbox';b.checked=on;el(l,'span',t);b.onchange=()=>{const intended=b.checked;if(fn(intended)===false)b.checked=!intended};return b}
 const mark=(S,id)=>S.meta?.homelab33?.labs?.[id]||{};
 const count=(obj,n)=>Array.from({length:n},(_,i)=>obj?.[i]===true).filter(Boolean).length;
 function finished(m){return count(m.steps,6)===6&&count(m.quiz,2)===2&&m.verified===true}
@@ -39,7 +39,23 @@ function render(A,S,save,id=''){
  const nav=actions(head);for(const [r,t] of [['','Обзор'],['plan','Планировщик и схема'],['prep','Подготовка офлайн'],['journal','Журнал']])link(nav,t,'homelab'+(r?'/'+r:''),id===r);
  if(!data){el(head,'p','Обнови защищённую офлайн-копию, чтобы получить Homelab. Старые материалы и записи остаются доступны.');link(head,'Проверка офлайн-копии','ready',true);return}
  const state=()=>S.meta?.homelab33||{};
- function write(f){S.meta??={};S.meta.homelab33??={};f(S.meta.homelab33);save();return window.KVProgress?.writable?.()!==false}
+ function write(f){
+  const hadMeta=Object.hasOwn(S,'meta'),prior=S.meta,old=prior?.homelab33,had=prior!=null&&Object.hasOwn(prior,'homelab33');
+  let next;
+  try{
+   if(typeof save!=='function'||window.KVProgress?.freshFor?.(S)===false||window.KVProgress?.writable?.()===false)return false;
+   next=JSON.parse(JSON.stringify(old??{}));f(next);
+   S.meta??={};S.meta.homelab33=next;
+   if(save()===false||window.KVProgress?.writable?.()===false)throw Error('save');
+   return true
+  }catch{
+   if(next!==undefined&&S.meta?.homelab33===next){
+    if(prior==null){if(hadMeta)S.meta=prior;else delete S.meta}
+    else if(had)S.meta.homelab33=old;else delete S.meta.homelab33
+   }
+   return false
+  }
+ }
  const lookup=id=>data.labs.find(l=>l.id===id);
  const grid=p=>el(p,'div',null,'hl-grid');
  const metrics=p=>{let m=el(p,'div',null,'hl-metrics'),s=stats(S);meter(m,s.labs,30,'Лабораторные');meter(m,s.steps,180,'Шаги');meter(m,s.quiz,60,'Контрольные вопросы')};
@@ -59,7 +75,7 @@ function render(A,S,save,id=''){
  }
  if(id==='prep'){
  let sec=section(root,'Офлайн-подготовка');el(sec,'p','Инструкции, команды, проверки и журнал остаются на планшете. ISO, установщики, пакеты, образы Docker и Wazuh нужно заранее скачать на ПК. Ссылки ниже требуют интернет; академия не скачивает и не устанавливает их автоматически.','hl-note');
- let stat=el(sec,'strong');const update=()=>stat.textContent=count(state().preparation?.checks,6)+'/6 пунктов подготовки';data.preflight.forEach((v,i)=>check(sec,v,state().preparation?.checks?.[i]===true,on=>{write(m=>{m.preparation??={};m.preparation.checks??={};m.preparation.checks[i]=on});update()}));update();
+ let stat=el(sec,'strong');const update=()=>stat.textContent=count(state().preparation?.checks,6)+'/6 пунктов подготовки';data.preflight.forEach((v,i)=>check(sec,v,state().preparation?.checks?.[i]===true,on=>{const ok=write(m=>{m.preparation??={};m.preparation.checks??={};m.preparation.checks[i]=on});update();return ok}));update();
  let downloads=section(root,'Официальные источники'),g=grid(downloads);for(let [key,title,desc,url,profile,lab] of data.downloads){let a=el(g,'article',null,'hl-tile');el(a,'small',data.profiles.find(x=>x[0]===profile)[1]);el(a,'h3',title);el(a,'p',desc);let ext=el(a,'a','Официальный источник ↗','btn');ext.href=url;ext.target='_blank';ext.rel='noopener noreferrer';link(a,'Связанная лабораторная','homelab/'+lab);check(a,'Подготовил на ПК / сохранил справку',state().preparation?.downloads?.[key]===true,on=>write(m=>{m.preparation??={};m.preparation.downloads??={};m.preparation.downloads[key]=on}))}return
  }
  if(id==='journal'){
@@ -76,7 +92,7 @@ function render(A,S,save,id=''){
  const steps=section(root,'Пошаговое выполнение');for(let [i,s] of lab.steps.entries()){
  let step=el(steps,'article',null,'hl-step');el(step,'h3',(i+1)+'. '+s[0]);el(step,'small',s[1],'hl-where');el(step,'p',s[2]);if(s[3]){let box=el(step,'div',null,'hl-code');let b=button(box,'Копировать',async()=>{try{await navigator.clipboard.writeText(s[3]);b.textContent='Скопировано'}catch{let t=el(box,'textarea');t.value=s[3];t.select();b.textContent=document.execCommand('copy')?'Скопировано':'Выдели и скопируй';if(b.textContent==='Скопировано')t.remove()}});el(box,'pre',s[3])}
  let expected=el(step,'div',null,'hl-expected');el(expected,'strong','Ожидаемый результат');el(expected,'p',s[4]);let details=el(step,'details');el(details,'summary','Если что-то не получается');el(details,'p',s[5]);check(step,'Подтверждаю, что получил ожидаемый результат',stateNow().steps?.[i]===true,on=>record(m=>{m.steps??={};m.steps[i]=on;if(!on)m.verified=false}));}
- let quiz=section(root,'Контрольные вопросы');for(let [i,q] of lab.quiz.entries()){let box=el(quiz,'article',null,'hl-step');el(box,'h3',q[0]);let feedback=el(box,'p',stateNow().quiz?.[i]===true?'Верно. '+q[3]:'Выбери ответ.','hl-answer');let choices=el(box,'div',null,'hl-choices');let bs=q[1].map((opt,j)=>button(choices,opt,()=>{let ok=j===q[2];if(ok){let saved=record(m=>{m.quiz??={};m.quiz[i]=true});feedback.textContent='Верно. '+q[3]+(saved?'':' (сохранение не подтверждено)');feedback.className='hl-answer sa-correct';bs.forEach(x=>x.disabled=true)}else{feedback.textContent='Не совсем. '+q[3]+' Попробуй ещё раз.';feedback.className='hl-answer sa-wrong'}}));if(stateNow().quiz?.[i]===true)bs.forEach(x=>x.disabled=true)}
+ let quiz=section(root,'Контрольные вопросы');for(let [i,q] of lab.quiz.entries()){let box=el(quiz,'article',null,'hl-step');el(box,'h3',q[0]);let feedback=el(box,'p',stateNow().quiz?.[i]===true?'Верно. '+q[3]:'Выбери ответ.','hl-answer');let choices=el(box,'div',null,'hl-choices');let bs=q[1].map((opt,j)=>button(choices,opt,()=>{let ok=j===q[2];if(ok){let saved=record(m=>{m.quiz??={};m.quiz[i]=true});feedback.textContent='Верно. '+q[3]+(saved?'':' (сохранение не подтверждено)');feedback.className='hl-answer sa-correct';if(saved)bs.forEach(x=>x.disabled=true)}else{feedback.textContent='Не совсем. '+q[3]+' Попробуй ещё раз.';feedback.className='hl-answer sa-wrong'}}));if(stateNow().quiz?.[i]===true)bs.forEach(x=>x.disabled=true)}
  let end=section(root,'Результат и артефакт');el(end,'p',lab.artifact);let label=el(end,'label','Заметка о фактическом результате (без секретов)','hl-evidence-label'),t=el(label,'textarea');t.maxLength=2000;t.value=stateNow().evidence||'';t.placeholder='Что сделал, что проверил, где сохранил артефакт…';let status=el(end,'p','','muted');function saveNote(){cancelDraft();status.textContent=record(m=>m.evidence=t.value.trim())?'Заметка сохранена.':'Не удалось сохранить.'}
  t.oninput=()=>{status.textContent='Сохраняем…';scheduleDraft(saveNote)};t.onblur=flushDraft;
  button(end,'Сохранить заметку',saveNote);verifiedBox=check(end,'Я действительно выполнил лабораторную и проверил указанный артефакт',stateNow().verified===true,on=>record(m=>m.verified=on));

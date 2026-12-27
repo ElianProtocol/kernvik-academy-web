@@ -44,7 +44,9 @@ function render(A,S,save){
   root.innerHTML='<div class="card"><h1>'+base+'</h1><p>Курс ещё не загружен. С интернетом перезапусти академию, открой облако и нажми «Обновить офлайн-копию». После этого проверь её в разделе «Без интернета».</p><a href="#ready">Проверить копию →</a></div>';return;
  }
  const {lessons:L,tasks:T}=course;
- const state=S.meta.dstu27??={known:{},read:{},bad:{},stats:{},history:[],days:{},best:{}};
+ // A read-only view must not initialize the live progress model: doing so
+ // would make the central optimistic writer see an unsaved change.
+ const state=S.meta?.dstu27??{known:{},read:{},bad:{},stats:{},history:[],days:{},best:{}};
  // Progress can also arrive from an imported backup or another device.
  const safe=v=>v==null||typeof v==='number'||typeof v==='boolean'||
   (typeof v==='string'&&Object.hasOwn(labels,v))||
@@ -53,7 +55,7 @@ function render(A,S,save){
   root.textContent='Не удалось прочитать прогресс ДГТУ. Восстанови проверенную копию прогресса.';return;
  }
  const rich=expanded(course);
- const d=state, ids=Array.from({length:rich?1375:1000},(_,i)=>i);
+ const d=JSON.parse(JSON.stringify(state)), ids=Array.from({length:rich?1375:1000},(_,i)=>i);
  const topic=id=>id<750?Math.floor(id/10):id>=1000?Math.floor((id-1000)/5):T[id-750][0];
  const cards=t=>ids.slice(t*10,t*10+10);
  const data=id=>{
@@ -75,7 +77,28 @@ function render(A,S,save){
  const pct=(a,b)=>Math.round(100*a/b);
  const fmt=n=>String(n).padStart(2,'0');
  const date=()=>{const v=new Date();return v.getFullYear()+'-'+fmt(v.getMonth()+1)+'-'+fmt(v.getDate())};
- const persist=()=>{d.days[date()]=true;save()};
+ let writeFailed=false;
+ const persist=(markDay=true)=>{
+  if(writeFailed)return false;
+  const before=S.meta,hadMeta=Object.hasOwn(S,'meta');
+  let nextMeta;
+  try{
+   if(!root.isConnected||window.KVProgress?.writable?.()!==true||window.KVProgress?.freshFor?.(S)!==true)throw Error('stale');
+   if(markDay)d.days[date()]=true;
+   // The view works with a detached draft. Publish a cloned record only
+   // after the central owner/raw-baseline check; rollback the exact prior
+   // live reference if the signed save cannot confirm storage.
+   nextMeta={...(before||{}),dstu27:JSON.parse(JSON.stringify(d))};
+   S.meta=nextMeta;
+   if(save()!==true)throw Error('storage');
+   return true
+  }catch{
+   if(nextMeta&&S.meta===nextMeta){if(hadMeta)S.meta=before;else delete S.meta}
+   writeFailed=true;stop();
+   root.innerHTML='<section class="card" role="alert"><h2>Сохранение последнего действия не подтверждено</h2><p>Живая модель восстановлена. Перед повтором обнови страницу или проверь сохранённый прогресс: запись могла быть прервана после изменения хранилища.</p><a class="btn" href="#settings">Настройки и резервная копия</a></section>';
+   return false
+  }
+ };
  const bad=Object.keys(d.bad).map(Number).filter(x=>ids.includes(x));
  const link=(path,s,cls='')=>'<a class="db '+cls+'" href="#dstu'+(path?'/'+path:'')+'">'+esc(s)+'</a>';
  const bar=(n,m)=>'<progress max="'+m+'" value="'+n+'"></progress>';
@@ -84,7 +107,7 @@ function render(A,S,save){
  const card=s=>'<div class="card">'+s+'</div>';
  const action={};
  const on=(key,fn)=>action[key]=fn;
- root.onclick=e=>{const b=e.target.closest('button[data-act]');if(b&&root.contains(b))action[b.dataset.act]?.()};
+ root.onclick=e=>{if(writeFailed)return;const b=e.target.closest('button[data-act]');if(b&&root.contains(b))action[b.dataset.act]?.()};
  const show=html=>{root.innerHTML=html;window.scrollTo(0,0)};
  const go=p=>{const h='#dstu'+(p?'/'+p:'');if(location.hash===h)render(A,S,save);else location.hash=h};
  const [,page,raw]=location.hash.split('/'),t=Number(raw);
@@ -102,12 +125,12 @@ function render(A,S,save){
  const streak=d.series??Math.min(5,exams.findIndex(h=>h.score<90)<0?exams.length:exams.findIndex(h=>h.score<90));
  const next=L.findIndex((_,i)=>!done(i));
  const resume=d.run?card(row('<strong>'+labels[d.run.kind]+' · '+Object.keys(d.run.a).length+' из '+d.run.q.length+'</strong>'+link('run','Продолжить','primary')+btn('cancel','Отменить попытку'))):'';
- on('cancel',()=>{if(confirm('Удалить незавершённую попытку? Завершённые результаты сохранятся.')){delete d.run;persist();go('tests')}});
+ on('cancel',()=>{if(confirm('Удалить незавершённую попытку? Завершённые результаты сохранятся.')){delete d.run;if(persist())go('tests')}});
  function start(kind,questions,min=0){
   if(d.run)return go('run');
   if(!questions.length)return;
   d.run={kind,q:questions.map(id=>[id,mix([correct(id),...mix(data(id)[1].map((_,i)=>i).filter(x=>x!==correct(id))).slice(0,3)])]),a:{},pos:0,end:min?Date.now()+min*60000:0};
-  persist();go('run');
+  if(persist())go('run');
  }
  function sample(){return mix(names.flatMap((_,m)=>[...mix(ids.filter(id=>(id<750||id>=1000)&&mod(topic(id))===m)).slice(0,8),...mix(ids.filter(id=>id>=750&&id<1000&&mod(topic(id))===m)).slice(0,2)]))}
  function finish(){
@@ -124,7 +147,7 @@ function render(A,S,save){
   if(r.kind==='exam')d.series=score>=90?Math.min(streak+1,5):0;
   d.history.unshift({kind:r.kind,score,when:Date.now(),per,n:r.q.length,errors:misses.length});
   d.history.length=Math.min(100,d.history.length);d.last=misses;d.review=r.q.map(([id])=>[id,r.a[id]??-1]);
-  delete d.run;stop();persist();go('result');
+  delete d.run;stop();if(persist())go('result');
  }
  if(!rich&&d.run?.q?.some(([id])=>id>=1000)){
   show(head+card('<h2>Сохранена попытка из новой версии</h2><p>Обнови офлайн-копию с интернетом, чтобы продолжить без потери ответов.</p>'));return
@@ -140,11 +163,11 @@ function render(A,S,save){
     '<div class="dopts">'+order.map((v,j)=>btn('pick'+v,'АБВГ'[j]+' · '+opts[v],r.a[id]===v?'picked':'')).join('')+'</div>'+
     row((r.pos?btn('prev','← Назад'):'')+(r.pos<r.q.length-1?btn('next','Далее →','primary'):btn('end','Завершить','primary')))+
     '<details><summary>Все вопросы · осталось '+(r.q.length-n)+'</summary>'+row(r.q.map(([i],j)=>btn('at'+j,j+1,i in r.a?'picked':'')).join(''))+btn('end','Завершить попытку')+'</details>'));
-   order.forEach(v=>on('pick'+v,()=>{if(r.end&&Date.now()>=r.end)return finish();r.a[id]=v;persist();paint()}));
+   order.forEach(v=>on('pick'+v,()=>{if(r.end&&Date.now()>=r.end)return finish();r.a[id]=v;if(persist())paint()}));
    r.q.forEach((_,j)=>on('at'+j,()=>jump(j)));
    if(r.end)tick();
   }
-  function jump(j){r.pos=j;save();paint()}
+  function jump(j){r.pos=j;if(persist(false))paint()}
   function tick(){
    if(!root.isConnected||d.run!==r)return stop();
    const left=Math.ceil((r.end-Date.now())/1000);
@@ -184,9 +207,9 @@ function render(A,S,save){
    (d.bookmarks??={})[t]=i;
    d.lastBook=t;
    ((d.pages??={})[t]??={})[i]=true;
-   if(saveNow)persist()
+   return saveNow?persist():true
   }
-  if(!all&&(d.lastBook!==t||!bookmark(t)||j!==lastPage(t)))mark(j);
+  if(!all&&(d.lastBook!==t||!bookmark(t)||j!==lastPage(t))&&!mark(j))return;
   const font=[16,18,20,22].includes(d.readFont)?d.readFont:18;
   const section=i=>'<section class="bookpart" data-section="'+i+'"><div class="eyebrow">'+fmt(i+1)+' / '+fmt(size)+'</div><h2>'+esc(sections[i][0])+'</h2>'+
    sections[i][1].map(p=>Array.isArray(p)?'<pre><code>'+esc(p[0])+'</code></pre>':'<p>'+inline(p)+'</p>').join('')+
@@ -204,19 +227,19 @@ function render(A,S,save){
     '<article id="booktext" style="--booksize:'+font+'px">'+(all?sections.map((_,i)=>section(i)).join(''):section(j))+'</article>'+footer)+'</div>');
   const adjust=delta=>{
    const value=Math.max(16,Math.min(22,(d.readFont||font)+delta));
-   d.readFont=value;root.querySelector('#booktext').style.setProperty('--booksize',value+'px');save()
+   d.readFont=value;if(persist(false))root.querySelector('#booktext').style.setProperty('--booksize',value+'px')
   };
   on('smaller',()=>adjust(-2));on('larger',()=>adjust(2));
   root.querySelector('[data-act=smaller]').setAttribute('aria-label','Уменьшить шрифт');
   root.querySelector('[data-act=larger]').setAttribute('aria-label','Увеличить шрифт');
   sections.forEach((_,i)=>on('mark'+i,()=>{
-   mark(i);root.querySelectorAll('.bookpart button').forEach((el,k)=>el.textContent=k===i?'✓ Закладка сохранена':'Поставить закладку здесь');
+   if(!mark(i))return;root.querySelectorAll('.bookpart button').forEach((el,k)=>el.textContent=k===i?'✓ Закладка сохранена':'Поставить закладку здесь');
   }));
   on('complete',()=>{
    d.read[t]=true;
    if(all)sections.forEach((_,i)=>mark(i,false));
    if(d.lastBook===t)delete d.lastBook;
-   persist();go('lesson/'+t+'/practice')
+   if(persist())go('lesson/'+t+'/practice')
   });return
  }
  const ext=rich?course.study:null;
@@ -241,7 +264,7 @@ function render(A,S,save){
  };
  if(page==='labs'&&rich){
   const k=Number(raw),lab=Number.isInteger(k)&&k>=0&&k<7;
-  const visited=d.lab??={};
+  const visited=d.lab||{};
   if(!lab){
    show(head+card('<div class="eyebrow">Практикум</div><h2>Семь тренажёров</h2><p>Работают на устройстве. После ухода из тренажёра введённые данные сбросятся.</p>')+
     '<div class="dgrid">'+KVLabs.names.map((name,i)=>card('<div class="eyebrow">'+fmt(i+1)+(visited[i]?' · Есть практика':'')+'</div><h2>'+esc(name)+'</h2><p>'+esc(ext.labs.hints[i])+'</p>'+link('labs/'+i,'Открыть →','primary'))).join('')+'</div>');
@@ -249,7 +272,7 @@ function render(A,S,save){
    const back=Number(location.hash.split('/')[3]);
    show(row(link('labs','← Все тренажёры')+(Number.isInteger(back)&&back>=0&&back<75?link('lesson/'+back,'К уроку · '+L[back][0]):link('topics','Темы')))+
     '<div class="card" id="dlab"></div>'+row(KVLabs.names.map((v,j)=>j===k?'':link('labs/'+j,v)).join('')));
-   KVLabs.render(root.querySelector('#dlab'),k,ext.labs,visited,persist)
+   KVLabs.render(root.querySelector('#dlab'),k,ext.labs,visited,()=>{d.lab=visited;return persist()})
   }
   return
  }
@@ -261,7 +284,7 @@ function render(A,S,save){
   let content='',practice='';
   if(rich){
    const [explain,worked,qs]=ext.notes[t],lab=KVLabs.relevant(t);
-   const completed=d.solved??={};
+   const completed=d.solved||{};
    const num=()=>qs.filter((_,i)=>completed[5*t+i]).length;
    const exercise=(q,j)=>{
     let [prompt,right,wrong,why]=q;
@@ -280,7 +303,7 @@ function render(A,S,save){
     const el=root.querySelector('[data-ex="'+j+'"]');
     el.querySelectorAll('button').forEach(b=>b.classList.toggle('picked',b.dataset.act==='try'+j+v));
     el.querySelector('[role=status]').innerHTML='<p class="'+(v?'derr':'dok')+'">'+(v?'Пока неверно. ':'Верно. ')+esc(why)+'</p>';
-    if(!v){completed[5*t+j]=true;root.querySelector('#dn').textContent=num();persist()}
+    if(!v){completed[5*t+j]=true;d.solved=completed;if(persist())root.querySelector('#dn').textContent=num()}
    })));
    on('closeguide',()=>{const el=root.querySelector('.dguide');el.open=false;el.scrollIntoView({block:'center'})});
   }else{
@@ -294,7 +317,7 @@ function render(A,S,save){
   if(location.hash.split('/')[3]==='practice')requestAnimationFrame(()=>{
     const target=root.querySelector('.dex');if(target)target.closest('.card').scrollIntoView({block:'start'})
   });
-  on('read',()=>{d.read[t]=!d.read[t];persist();root.querySelector('[data-act=read]').textContent=d.read[t]?'✓ Прочитано':'Отметить прочитанным'});
+  on('read',()=>{d.read[t]=!d.read[t];if(!persist())return;root.querySelector('[data-act=read]').textContent=d.read[t]?'✓ Прочитано':'Отметить прочитанным'});
   on('quiz',()=>start('topic',mix(questions)));return;
  }
  if(page==='cards'&&inTopic){
@@ -304,7 +327,7 @@ function render(A,S,save){
    show(link('lesson/'+t,'← '+L[t][0])+card('<div class="eyebrow">Карточка '+(i+1)+' / 10 · Знаю '+known(t)+'</div>'+bar(known(t),10)+
     '<div class="dface"><h2>'+esc(desc)+'</h2>'+(open?'<h1>'+esc(term)+'</h1>':btn('flip','Показать ответ','primary'))+'</div>'+
     row(open?btn('again','Повторить')+btn('yes','Знаю','primary'):btn('skip','Пропустить →'))));
-   function rate(ok){d.known[id]=ok;persist();const j=deck.map((_,n)=>(i+1+n)%10).find(n=>!d.known[deck[n]]);
+   function rate(ok){d.known[id]=ok;if(!persist())return;const j=deck.map((_,n)=>(i+1+n)%10).find(n=>!d.known[deck[n]]);
     if(j==null)return show(card('<h2>Все 10 карточек пройдены</h2>'+link('lesson/'+t,'К тесту по теме','primary')));
     i=j;flip()}
    on('flip',()=>flip(true));on('again',()=>rate(false));on('yes',()=>rate(true));on('skip',()=>{i=(i+1)%10;flip()});

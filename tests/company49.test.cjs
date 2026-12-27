@@ -56,16 +56,16 @@ test('conditional actions require evidence and a prior flag; invalid scenarios d
 function mockDOM(){
  const nodes=[];
  function el(tag){return {tag,children:[],textContent:'',className:'',append(...x){for(const node of x){if(node?.parent){const old=node.parent.children;old.splice(old.indexOf(node),1)}node.parent=this;this.children.push(node)}},replaceChildren(){this.children=[]},setAttribute(){}}}
- global.document={createElement(tag){const n=el(tag);nodes.push(n);return n}};return {nodes,A:el('main')};
+ global.document={createElement(tag){const n=el(tag);nodes.push(n);return n}};global.KVProgress={writable:()=>true,freshFor:()=>true};return {nodes,A:el('main')};
 }
 test('render uses existing save adapter and preserves other progress without writing on open or missing media',()=>{
  const d=fixture(),{A,nodes}=mockDOM(),S={meta:{company31:{tickets:{legacy:true}},shift37:{done:3},notes:{one:'keep'}},lessons:{1:{pass:true}}};let saves=0;
- M.init({});M.render({A,S,save(){saves++}},'');assert.equal(saves,0);assert.equal(S.meta.company49,undefined);
- M.init({infrastructure49:d});M.render({A,S,save(){saves++}},'ticket-t0');assert.equal(saves,0);
+ M.init({});M.render({A,S,save(){saves++;return true}},'');assert.equal(saves,0);assert.equal(S.meta.company49,undefined);
+ M.init({infrastructure49:d});M.render({A,S,save(){saves++;return true}},'ticket-t0');assert.equal(saves,0);
  const b=nodes.find(x=>x.tag==='button'&&x.textContent==='Evidence 1');assert.ok(b);b.onclick();
  assert.equal(saves,1);assert.equal(S.meta.company49.evidence.t0.e1,true);
  assert.equal(S.meta.company31.tickets.legacy,true);assert.equal(S.meta.shift37.done,3);assert.equal(S.lessons[1].pass,true);
- delete global.document;
+ delete global.document;delete global.KVProgress;
 });
 test('ticket work result snapshots current verification vs history and regression; no new state',()=>{
  const d=fixture();let s=solve(d,M.initial(d),0);const before=JSON.stringify(s);
@@ -77,13 +77,43 @@ test('ticket work result snapshots current verification vs history and regressio
 });
 test('existing ticket route displays five local-only handoff fields, without progress writes',()=>{
  const d=fixture(),{A,nodes}=mockDOM(),S={meta:{company49:solve(d,M.initial(d),0)}};let saves=0;
- M.init({infrastructure49:d});M.render({A,S,save(){saves++}},'ticket-t0');assert.equal(saves,0);
+ M.init({infrastructure49:d});M.render({A,S,save(){saves++;return true}},'ticket-t0');assert.equal(saves,0);
  assert.equal(nodes.filter(x=>x.tag==='textarea').length,5);const btn=nodes.find(x=>x.tag==='button'&&x.textContent.includes('отчёт TXT'));assert(btn);const before=JSON.stringify(S);for(const n of nodes.filter(x=>x.tag==='textarea'))n.value='';btn.onclick();assert.equal(JSON.stringify(S),before);assert.equal(saves,0);
- delete global.document;
+ delete global.document;delete global.KVProgress;
 });
 test('read-only ticket evidence rejects incomplete imported predecessor confirmation',()=>{
  const d=fixture(),s=solve(d,solve(d,M.initial(d),0),1);delete s.evidence.t0.e1;
  assert(M.stateValid(d,s));const ev=M.ticketEvidence(d,s);
  assert.equal(ev.t0.currentVerified,false);assert.equal(ev.t1.currentVerified,false);assert.equal(ev.t1.reachable,false);
  assert.equal(M.ticketResult(d,s,'t1').currentVerified,false);assert.deepEqual(M.ticketResult(d,s,'t1').blocked,['Ticket 0']);
+});
+test('failed verification never leaves a false confirmed ticket; exact prior namespace and unrelated progress survive',()=>{
+ const d=fixture();let prior=M.initial(d);prior=step(d,prior,'t0','evidence','e1');prior=step(d,prior,'t0','evidence','e2');prior=step(d,prior,'t0','action','fix');
+ for(const failure of ['false','throw','locked','stale']){
+  const {A,nodes}=mockDOM(),S={meta:{company49:prior,other:{keep:true}}};const oldMeta=S.meta,raw=JSON.stringify(S);let saves=0;
+  if(failure==='locked')global.KVProgress.writable=()=>false;
+  if(failure==='stale')global.KVProgress.freshFor=()=>false;
+  M.init({infrastructure49:d});M.render({A,S,save(){saves++;if(failure==='throw')throw Error('quota');return false}},'ticket-t0');
+  const button=nodes.find(x=>x.tag==='button'&&x.textContent==='Проверить и закрыть заявку');assert(button);button.onclick();
+  assert.equal(S.meta,oldMeta);assert.equal(JSON.stringify(S),raw);assert.equal(M.status(d,S.meta.company49).verified,0);
+  assert(nodes.some(x=>x.textContent.includes('Сохранение изменения не подтверждено')));
+  assert.equal(saves,['false','throw'].includes(failure)?1:0);
+  delete global.document;delete global.KVProgress;
+ }
+});
+test('failed first write does not create a progress namespace, and detached stale controls cannot overwrite a newer verified view',()=>{
+ const d=fixture(),{A,nodes}=mockDOM(),S={meta:{other:{keep:true}}},oldMeta=S.meta;let saves=0;
+ M.init({infrastructure49:d});M.render({A,S,save(){saves++;return false}},'ticket-t0');
+ const first=nodes.find(x=>x.tag==='button'&&x.textContent==='Evidence 1');first.onclick();assert.equal(S.meta,oldMeta);assert.equal(S.meta.company49,undefined);assert.equal(saves,1);
+ M.render({A,S,save(){saves++;return true}},'ticket-t0');const fresh=nodes.filter(x=>x.tag==='button'&&x.textContent==='Evidence 1').at(-1);fresh.onclick();
+ assert.equal(S.meta.company49.evidence.t0.e1,true);const saved=S.meta,priorCount=saves;first.onclick();assert.equal(S.meta,saved);assert.equal(saves,priorCount);
+ delete global.document;delete global.KVProgress;
+});
+test('uncertain post-save freshness rolls back the live model; new evidence is not displayed as recorded',()=>{
+ const d=fixture(),{A,nodes}=mockDOM(),S={meta:{other:true}},oldMeta=S.meta;let count=0;
+ global.KVProgress.freshFor=()=>++count===1;
+ M.init({infrastructure49:d});M.render({A,S,save(){return true}},'ticket-t0');
+ nodes.find(x=>x.tag==='button'&&x.textContent==='Evidence 1').onclick();
+ assert.equal(S.meta,oldMeta);assert.equal(S.meta.company49,undefined);assert(nodes.some(x=>x.textContent.includes('не подтверждено')));
+ delete global.document;delete global.KVProgress;
 });
