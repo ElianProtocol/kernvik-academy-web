@@ -147,22 +147,28 @@ function restore(d,s){
  invalidated(d,next);log(next,'restore','Восстановлена контрольная точка учебной модели.');
  return {state:next,changed:true,ok:true,message:'Учебный стенд восстановлен. Остальной курс, история и ранее полученные достижения не изменены.'};
 }
-let data=null;
-function init(media){data=valid(media?.infrastructure49)?media.infrastructure49:null;return !!data}
+let data=null,viewToken=0;
+function init(media){viewToken++;data=valid(media?.infrastructure49)?media.infrastructure49:null;return !!data}
 function el(p,t,v,c){const e=document.createElement(t);if(c)e.className=c;if(v!==undefined&&v!==null)e.textContent=String(v);p.append(e);return e}
 function box(p,title){const b=el(p,'section',null,'infra49-box');if(title)el(b,'h2',title);return b}
 function btn(p,label,fn,c=''){const b=el(p,'button',label,c);b.type='button';b.onclick=fn;return b}
 function link(p,label,to,c=''){const a=el(p,'a',label,c);a.href='#infra49'+(to?'/'+to:'');return a}
 function commit(ctx,d,s,result){
  if(!result.changed)return result;
- const previous=ctx.S.meta?.company49;
+ const S=ctx.S,previousMeta=S.meta,hadMeta=Object.hasOwn(S,'meta');
+ let nextMeta;
  try{
-  ctx.S.meta??={};ctx.S.meta.company49=result.state;ctx.save();
-  if(root.KVProgress?.writable?.()===false)result={...result,message:result.message+' Внимание: сохранение на устройстве не подтверждено. Экспортируй прогресс.'};
+  const current=previousMeta?.company49===undefined?initial(d):previousMeta.company49;
+  if(root.KVProgress?.writable?.()!==true||root.KVProgress?.freshFor?.(S)!==true||JSON.stringify(current)!==JSON.stringify(s)||!stateValid(d,result.state))throw Error('stale');
+  // Replace only this namespace with a detached model. A failed
+  // acknowledgement must not leave new ticket grades in the live object.
+  nextMeta={...(previousMeta||{}),company49:copy(result.state)};
+  S.meta=nextMeta;
+  if(ctx.save()!==true||root.KVProgress?.writable?.()!==true||root.KVProgress?.freshFor?.(S)!==true)throw Error('storage');
   return result;
  }catch{
-  if(previous===undefined)delete ctx.S.meta.company49;else ctx.S.meta.company49=previous;
-  return fail(s,'Не удалось сохранить изменение. Прежняя модель не изменена.');
+  if(nextMeta&&S.meta===nextMeta){if(hadMeta)S.meta=previousMeta;else delete S.meta}
+  return fail(s,'Сохранение изменения не подтверждено. Проверь актуальный прогресс после обновления страницы, перед повтором действия.');
  }
 }
 const nodeLabels={healthy:'Работает',fault:'Нужна проверка',blocked:'Зависимость не работает'};
@@ -171,11 +177,12 @@ const journalLabels={evidence:'Проверка',action:'Действие',regre
 function render(ctx,route='',notice=null){
  const {A,S}=ctx;
  if(!A||!S||typeof ctx.save!=='function')return;
+ const viewEpoch=++viewToken,bank=data;
  A.replaceChildren();
- const host=el(A,'div',null,'infra49');
+ const host=el(A,'div',null,'infra49'),live=()=>viewEpoch===viewToken&&bank===data&&host.isConnected!==false;
  el(host,'div','Офлайн-практикум · виртуальная организация','eyebrow');el(host,'h1','Связанная инфраструктура');
  if(!data){const b=box(host,'Пакет практикума не найден');el(b,'p','Обнови защищённую офлайн-копию в разделе «Без интернета». Текущий прогресс и другие стенды не изменены.');const a=el(b,'a','Без интернета','btn');a.href='#ready';return;}
- const d=data,stored=S.meta?.company49,s=stored===undefined?initial(d):stored;
+ const d=data,stored=S.meta?.company49,source=stored===undefined?initial(d):stored,s=stateValid(d,source)?copy(source):source;
  if(!stateValid(d,s)){const b=box(host,'Сохранённая модель требует проверки');el(b,'p','Версия состояния несовместима. Ничего не сброшено. Экспортируй прогресс и обнови приложение.');const a=el(b,'a','Настройки и экспорт','btn');a.href='#settings';return;}
  const view=status(d,s),nav=el(host,'nav',null,'infra49-nav');nav.setAttribute('aria-label','Разделы виртуальной инфраструктуры');
  for(const [to,label] of [['','Обзор'],['topology','Схема связей'],['tickets','Заявки'],['journal','Журнал'],['checkpoint','Контрольная точка']]){
@@ -185,6 +192,7 @@ function render(ctx,route='',notice=null){
  for(const [n,label] of [[view.healthy+' / '+d.nodes.length,'Узлы работают'],[view.verified+' / '+d.tickets.length,'Заявки проверены'],[Object.keys(s.everVerified).length,'Проверены за всё время']]){const card=el(statusBar,'div',null,'infra49-metric');el(card,'strong',n);el(card,'span',label)}
  const message=el(host,'p',notice?.message||'', 'infra49-notice'+(notice&&!notice.ok?' warn':''));message.setAttribute('role','status');message.hidden=!notice;
  function apply(result,nextRoute=route,section=''){
+  if(!live())return;
   const out={...commit(ctx,d,s,result),section};const y=typeof root.scrollY==='number'?root.scrollY:0;render(ctx,nextRoute,out);if(typeof root.scrollTo==='function')root.scrollTo(0,y);
  }
  function nodeCard(parent,n){
@@ -236,6 +244,8 @@ function render(ctx,route='',notice=null){
    const fields={};for(const [k,name] of [['symptom','Симптом и влияние'],['observed','Какая проверка и что именно увидел'],['changed','Что изменил и почему (или почему не менял)'],['postcheck','Что проверил после изменения и результат'],['rollback','План отката или оставшийся риск']]){const label=el(report,'label',name);const input=el(label,'textarea');input.maxLength=1200;input.rows=2;fields[k]=input;}
    const feedback=el(report,'p');feedback.setAttribute('role','status');
    btn(report,'Скачать локальный отчёт TXT',()=>{
+    if(!live())return;
+    if(root.KVProgress?.freshFor?.(S)!==true||root.KVProgress?.writable?.()!==true){feedback.textContent='Не удалось подтвердить актуальное состояние модели. Скопируй черновик и обнови страницу.';return;}
     const current=S.meta?.company49===undefined?initial(d):S.meta.company49;const latest=ticketResult(d,current,t.id);if(!latest||JSON.stringify(latest)!==JSON.stringify(snapshot)){feedback.textContent='Состояние модели изменилось. Скопируй черновик и открой заявку заново для актуальной проверки.';return;}
     const draft=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value])),out=workResultText(latest,draft);
     if(!out){feedback.textContent='Заполни все пять полей своими словами.';return;}

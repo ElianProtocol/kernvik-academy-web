@@ -161,3 +161,40 @@ test('successful calendar save with unconfirmed final local marker remains reser
  assert.equal(e.saves(),1);assert.equal(e.S.calendar.entries[e.s.day].minutes,50);assert.equal(record(e).timeLog.phase,'pending');assert.equal(e.input(),undefined);assert.match(e.panel.textContent,/повторное добавление/);
  e.window.KVToday54.render(e.ctx,e.A);assert.equal(e.input(),undefined);assert.equal(e.S.calendar.entries[e.s.day].minutes,50);assert.equal(e.saves(),1)
 });
+
+function homelabBank(){
+ const ids=Array.from({length:30},(_,i)=>'lab-'+String(i+1).padStart(2,'0'));
+ return {version:33,profiles:['light','basic','soc'].map(x=>[x,'Profile '+x,8,60,'Profile details']),topology:Array.from({length:5},()=>Array(7).fill('Node')),preflight:Array.from({length:6},(_,i)=>'Prep '+i),downloads:Array.from({length:10},(_,i)=>['download-'+i,'Tool','Details','https://example.com','light',ids[0]]),modules:Array.from({length:6},(_,i)=>({id:'module-'+(i+1),title:'Module '+i,desc:'Description',labs:ids.slice(i*5,i*5+5)})),labs:ids.map(id=>({id,title:'Lab '+id,goal:'Goal',artifact:'Artifact',rollback:'Rollback',minutes:15,profile:'light',prereq:[],steps:Array.from({length:6},()=>['Title','Where','Instruction','','Expected','Help']),quiz:[['Question 1',['correct','wrong','other'],0,'Reason'],['Question 2',['correct2','wrong2','other2'],0,'Reason 2']]}))};
+}
+function homelabSetup(){
+ const e=setup();e.box.document.addEventListener=()=>{};e.box.setTimeout=()=>1;e.box.clearTimeout=()=>{};
+ vm.runInNewContext(source('homelab.js'),e.box);e.window.KVHomelab.init({homelab33:homelabBank()});return {...e,api:e.window.KVHomelab};
+}
+test('Homelab failed save rolls back only its state, restores checkboxes, and correct answer remains retryable',()=>{
+ const e=homelabSetup(),S=e.S;S.meta.homelab33={labs:{'lab-01':{steps:{0:true},evidence:'prior'}}};const old=S.meta.homelab33,prior=JSON.stringify(S),other=S.meta.sysadmin;let ok=false,calls=0;
+ e.window.KVProgress={freshFor:()=>true,writable:()=>true};e.api.render(e.A,S,()=>{calls++;return ok},'lab-01');assert.equal(JSON.stringify(S),prior);
+ const step=walk(e.A,n=>n.tagName==='INPUT'&&n.type==='checkbox')[1];step.checked=true;step.onchange();assert.equal(step.checked,false);assert.equal(S.meta.homelab33,old);assert.equal(JSON.stringify(S),prior);
+ const answer=click(e.A,'correct');assert.notEqual(answer.disabled,true);assert.equal(S.meta.homelab33,old);assert.equal(JSON.stringify(S),prior);
+ ok=true;answer.onclick();assert.equal(answer.disabled,true);assert.equal(S.meta.homelab33.labs['lab-01'].quiz[0],true);assert.equal(S.meta.homelab33.labs['lab-01'].evidence,'prior');assert.equal(S.meta.sysadmin,other);assert.equal(calls,3);
+});
+test('Homelab stale/blocked save does not call save or create metadata; thrown save also restores absent metadata',()=>{
+ const e=homelabSetup(),S={};let calls=0,fresh=false,writable=true;
+ e.window.KVProgress={freshFor:()=>fresh,writable:()=>writable};e.api.render(e.A,S,()=>{calls++;throw Error('storage')},'lab-01');
+ const answer=click(e.A,'correct');assert.equal(calls,0);assert.deepEqual(S,{});assert.notEqual(answer.disabled,true);
+ fresh=true;writable=false;answer.onclick();assert.equal(calls,0);assert.deepEqual(S,{});
+ writable=true;answer.onclick();assert.equal(calls,1);assert.deepEqual(S,{});assert.notEqual(answer.disabled,true);
+});
+test('CDC correct answer and selected evidence roll back on failed save; retry succeeds without altering existing fields',()=>{
+ const e=cdcSetup(),S=e.S;S.meta.cdc34={cases:{'case-01':{started:true,report:{facts:'prior report'}}}};const old=S.meta.cdc34,before=JSON.stringify(S);let ok=false,calls=0;
+ e.window.KVProgress={freshFor:()=>true,writable:()=>true};e.api.render(e.A,S,()=>{calls++;return ok},'case-01');assert.equal(JSON.stringify(S),before);
+ const ans=click(e.A,'Подтверждённый инцидент');assert.notEqual(ans.disabled,true);assert.equal(S.meta.cdc34,old);assert.equal(JSON.stringify(S),before);
+ const evidence=walk(e.A,n=>n.tagName==='INPUT'&&n.type==='checkbox')[0];evidence.checked=true;evidence.onchange();assert.equal(S.meta.cdc34,old);assert.equal(JSON.stringify(S),before);assert.equal(walk(e.A,n=>n.tagName==='INPUT'&&n.type==='checkbox')[0].checked,false);
+ ok=true;ans.onclick();assert.equal(ans.disabled,true);assert.equal(S.meta.cdc34.cases['case-01'].answers[0],'incident');assert.equal(S.meta.cdc34.cases['case-01'].report.facts,'prior report');assert.equal(calls,3);
+});
+test('CDC shift selection records priority and start atomically, rejects failed/stale write without navigation',()=>{
+ const e=cdcSetup(),S=e.S;const before=JSON.stringify(S);let ok=false,fresh=true,calls=0;
+ e.window.KVProgress={freshFor:()=>fresh,writable:()=>true};e.api.render(e.A,S,()=>{calls++;return ok},'shift-01');
+ const btn=click(e.A,'Взять сигнал');assert.equal(JSON.stringify(S),before);assert.equal(e.location.hash,'#home');assert.equal(calls,1);
+ fresh=false;btn.onclick();assert.equal(calls,1);assert.equal(JSON.stringify(S),before);assert.equal(e.location.hash,'#home');
+ fresh=true;ok=true;btn.onclick();assert.equal(calls,2);assert.equal(S.meta.cdc34.shifts['shift-01'].choices['case-01'],true);assert.equal(S.meta.cdc34.cases['case-01'].started,true);assert.equal(e.location.hash,'cdc/case-01');
+});
