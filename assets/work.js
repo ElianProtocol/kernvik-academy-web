@@ -158,6 +158,7 @@ function ready(A,backup,{C}={}){
     row('Проверенные исправления 5.1',data.coreAudit51,data.coreAudit51?'Уточнения основного курса сохранены.':'Обнови защищённую учебную копию.','update');
     row('Рабочая база 5.1',data.foundation51,data.foundation51?'Маршрут по обязательным навыкам сохранён.':'Обнови защищённую учебную копию.','update');
     row('Практикум SOC 5.1',data.socskills51,data.socskills51?'Учебные Windows/KQL/облачные задачи сохранены.':'Обнови защищённую учебную копию.','update');
+    row('Рабочие ситуации SysAdmin 5.6',data.practice56Challenges,data.practice56Challenges?'12 самостоятельных заданий сохранены в защищённой копии.':'Прежние проверки доступны. Обнови защищённую учебную копию для новых ситуаций.','update');
     row('Технические собеседования 5.0',data.interview50,data.interview50?'Закрытый банк собеседований сохранён.':'Обнови защищённую копию с интернетом.','update');
     row('Учебное портфолио 5.0',data.portfolio50,data.portfolio50?'Проекты и критерии сохранены.':'Обнови защищённую копию с интернетом.','update');
     row('Рабочие смены 5.0',data.workshift50,data.workshift50?'Сценарии смен сохранены.':'Обнови защищённую копию с интернетом.','update');
@@ -1137,6 +1138,12 @@ function sysadmin30(A,S,save,id){
  }
  const read=el(reading,'button','Отметить теорию изученной',()=>{write(i,'read');redraw()});read.className='primary';
  const lab=section(root,'Практика с проверкой');note(lab,'Симуляция: команда не запускается в настоящей ОС.');if(old){el(lab,'h3','Базовое задание');practice(lab,old.practice,()=>{write(i,'practice');redraw()},stats.marks(i).practice);el(lab,'h3','Дополнительная задача');practice(lab,l.practice,()=>{write(i,'practice30');redraw()},stats.marks(i).practice30)}else practice(lab,l.practice,()=>{write(i,'practice');redraw()},stats.marks(i).practice);
+ if(window.KVPractice56?.challenges?.('s'+i)?.length){
+  const scenario=el(lab,'button','Рабочая ситуация без подсказки',()=>{
+   const panel=A.querySelector('.mastery54-lesson');if(!panel)return;
+   panel.scrollIntoView?.({block:'start'});const start=Array.from(panel.querySelectorAll('.mastery54-diagnostic button')).find(b=>b.textContent==='Начать самопроверку');start?.click();
+  });scenario.className='btn';note(lab,'Самопроверка с новыми учебными ситуациями: не меняет исторический зачёт урока.');
+ }
  const solo=section(root,'Самостоятельная практика');function exercise(x){el(solo,'p',x[0]);const hint=el(solo,'details');el(hint,'summary','Сверить решение');el(hint,'p',x[1])}if(old)exercise(old.independent);exercise(l.independent);linkLab(solo,m);guide(solo,m);
  const cards=section(root,'Карточки · 10');note(cards,'Сначала вспомни самостоятельно, затем открой ответ. Вторая половина проверяет те же понятия в обратном направлении.');const cardZone=el(cards,'div');let ci=0;
  function drawCard(){cardZone.replaceChildren();const t=l.terms[ci%5],reverse=ci>=5;el(cardZone,'small','Карточка '+(ci+1)+'/10 · освоено '+Array.from({length:10},(_,k)=>stats.marks(i)['c'+k]===true).filter(Boolean).length);const c=el(cardZone,'div');c.className='sa-flash';el(c,'h3',reverse?t[1]:t[0]);let shown=false;const answer=el(c,'p');answer.hidden=true;const flip=el(c,'button','Показать ответ',()=>{shown=true;answer.textContent=reverse?t[0]:t[1];answer.hidden=false;flip.hidden=true;know.disabled=false});const row=el(c,'div');row.className='actions';if(ci>0)el(row,'button','← Назад',()=>{ci--;drawCard()});el(row,'button','Повторить позже',()=>{ci=(ci+1)%10;drawCard()});const know=el(row,'button','Знаю →',()=>{if(!shown)return;write(i,'c'+ci);ci=(ci+1)%10;drawCard()});know.className='primary';know.disabled=true}drawCard();

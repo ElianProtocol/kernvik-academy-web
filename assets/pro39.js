@@ -137,9 +137,9 @@ function render(ctx,id=''){
  const {A,C,S,save,achievementList,exportProgress}=ctx;
  A.replaceChildren();const root=div(A,'pro39'),head=div(root,'header39');
  e(head,'small','KERNVIK    /    '+(window.KVRelease?.version||''),'tag39');e(head,'h1','Кабинет специалиста');const nav=row(head);
- for(const [k,t] of routes){const a=link(nav,t,'pro'+(k?'/'+k:''),k===id);if(k===id)a.setAttribute('aria-current','page')}
+ for(const [k,t] of routes){const a=link(nav,t,'pro'+(k?'/'+k:''),k===id||k==='jobs'&&/^jobs-\d+$/.test(id));if(k===id||k==='jobs'&&/^jobs-\d+$/.test(id))a.setAttribute('aria-current','page')}
  const m=S.meta||{},stats=measure(S),again=()=>render(ctx,id);
- if(id==='jobs'){
+ if(id==='jobs'||/^jobs-\d+$/.test(id)){
   const personal=m.work39||{},marks=personal.done||{},drafts=personal.drafts||{},count=guides.filter((_,i)=>marks[i]).length;
   function persist(){S.meta??={};S.meta.work39={done:marks,drafts};save()}
   const intro=panel(root,'Моя первая работа');
@@ -148,9 +148,9 @@ function render(ctx,id=''){
   function update(){bar.value=guides.filter((_,i)=>marks[i]).length;label.textContent='Готово '+bar.value+' из 8. Сохраняй здесь учебные примеры без контактов, паролей и данных работодателей.'}update();
   const r=row(intro);link(r,'Конструктор резюме','shift/career');link(r,'Собеседование','hub/interview');
   button(r,'Выгрузить ответы',()=>download('KERNVIK-interview.txt',guides.map(([title],i)=>title+'\n'+(drafts[i]||'—')).join('\n\n')));
-  const start=guides.findIndex((_,i)=>!marks[i]);
+  const target=/^jobs-(\d+)$/.exec(id),index=target?Number(target[1]):-1,start=guides[index]?index:guides.findIndex((_,i)=>!marks[i]);
   guides.forEach(([title,sub,body,sample,exercise,path],i)=>{
-   const d=e(root,'details',null,'panel39 guide39');d.open=i===start;
+   const d=e(root,'details',null,'panel39 guide39');d.open=i===start;d.id='pro-guide-'+i;
    const summary=e(d,'summary'),number=e(summary,'b',marks[i]?'✓':String(i+1).padStart(2,'0'));e(summary,'span',title);
    e(d,'h3',sub);e(d,'p',body);e(d,'blockquote',sample);e(d,'strong',exercise);
    const answer=e(d,'textarea');answer.maxLength=2200;answer.placeholder='Мой ответ';answer.setAttribute('aria-label',title);answer.value=drafts[i]||'';
@@ -162,7 +162,7 @@ function render(ctx,id=''){
    answer.onchange=()=>{clearTimeout(wait);commit()};
    button(actions,'Сохранить ответ',commit);
    button(actions,marks[i]?'Вернуть в работу':'Готово',function(){marks[i]=!marks[i];number.textContent=marks[i]?'✓':String(i+1).padStart(2,'0');this.textContent=marks[i]?'Вернуть в работу':'Готово';commit();update()},true)
-  });return
+  });if(guides[index])window.requestAnimationFrame?.(()=>{const d=document.getElementById('pro-guide-'+index);if(d?.isConnected){d.querySelector('summary')?.focus?.({preventScroll:true});d.scrollIntoView?.({block:'start'})}});return
  }
  if(id==='style'){
   const b=panel(root,'Тема на этом устройстве'),g=grid(b);
@@ -280,7 +280,7 @@ function device(root,exportProgress){
   }catch{items.textContent='Хранилище браузера недоступно. Скачай текущий JSON.'}
  }list()
 }
-function index(add){guides.forEach(([title,sub,body],i)=>add('Моя первая работа',title,'pro/jobs',[sub,body]))}
+function index(add){guides.forEach(([title,sub,body],i)=>add('Моя первая работа',title,'pro/jobs-'+i,[sub,body]))}
 function init(m){
  media=m||{};guides=window.KVSimulations?.valid(media.simulations47)?media.simulations47.career.guides:[];identity=user();document.addEventListener('visibilitychange',()=>{if(document.hidden&&queued)backup()});window.addEventListener('pagehide',()=>{if(queued)backup()});
  document.addEventListener('keydown',evt=>{if(evt.key==='Escape'&&bookHost)book(bookHost)})

@@ -54,9 +54,9 @@ function render({A,C,S,save,lessonDone},id=''){
  clearInterval(timer);A.replaceChildren();const root=div(A,'dash20 hub36 pro37'),head=div(root,'pad37 card');
  const v=S.meta?.shift37||{},list=jobs(),mode=v.level||0;
  el(head,'div','KERNVIK   /   '+(window.KVRelease?.version||'')+'    ·    IT OPERATIONS','eyebrow');el(head,'h1','Стажировка');
- const nav=row(head);for(const [k,t] of tabs)link(nav,t,'shift'+(k?'/'+k:''),id===k);
+ const nav=row(head);for(const [k,t] of tabs)link(nav,t,'shift'+(k?'/'+k:''),id===k||k==='book'&&/^(?:term|tip)-\d+$/.test(id));
  const warn=el(head,'p','','warn36');warn.setAttribute('role','status');
- if((configs.length!==20||staff.length!==50||list.length!==100)&&!(id==='book'||id.startsWith('term-')||id==='career'||id==='repeat')){const b=box(root,'Нужна защищённая копия стажировки');el(b,'p','Прежние заявки, настройки и прогресс сохранены. Обнови офлайн-копию с интернетом.');link(b,'Без интернета','ready',true);return;}
+ if((configs.length!==20||staff.length!==50||list.length!==100)&&!(id==='book'||id.startsWith('term-')||/^tip-\d+$/.test(id)||id==='career'||id==='repeat')){const b=box(root,'Нужна защищённая копия стажировки');el(b,'p','Прежние заявки, настройки и прогресс сохранены. Обнови офлайн-копию с интернетом.');link(b,'Без интернета','ready',true);return;}
  function write(){S.meta??={};S.meta.shift37=v;save();if(window.KVProgress?.writable?.()===false)warn.textContent='Не удалось сохранить. Проверь место на устройстве.'}
  function set(k,x){v[k]=x;write()}
  function again(){render({A,C,S,save,lessonDone},id)}
@@ -150,7 +150,8 @@ function render({A,C,S,save,lessonDone},id=''){
   }
   const g=grid(root);apps.forEach((name,n)=>{const a=div(g,'pad37 card');el(a,'h3',name);configs.forEach((x,i)=>{if(x[0]===n)configTiles[i]=tile(a,configLabel(i),x[2],'shift/config-'+i).querySelector('strong')})});link(row(root),'Конструктор сети','career/network');return
  }
- if(id==='book'||id.startsWith('term-')){
+ if(id==='book'||id.startsWith('term-')||/^tip-\d+$/.test(id)){
+  const isTerm=id.startsWith('term-'),tipIndex=/^tip-\d+$/.test(id)?idx:-1;
   const entries=words(),b=box(root,'Справочник · '+entries.length+' терминов');
   const calc=el(b,'details');el(calc,'summary','Калькулятор IPv4 / CIDR');
   const ip=el(calc,'input');ip.value='192.168.10.77/28';ip.setAttribute('aria-label','IPv4 с длиной префикса');const out=el(calc,'p',null,'text36');
@@ -162,14 +163,14 @@ function render({A,C,S,save,lessonDone},id=''){
    out.textContent=['Маска · '+fmt(2**32-size),'Сеть · '+fmt(first)+'/'+n,n===32?'Один адрес':n===31?'Точка-точка · '+fmt(first)+' — '+fmt(last):'Широковещательный адрес · '+fmt(last)+'\nУзлы · '+fmt(first+1)+' — '+fmt(last-1),'Доступно адресов · '+(n>=31?size:size-2)].join('\n')
   };ip.oninput();
   const r=row(b);link(r,'Глобальный поиск','search');link(r,'Тренажёр подсетей','sysadmin/subnets');link(r,'Права Linux','sysadmin/permissions');
-  const f=el(b,'input');f.type='search';f.placeholder='Слово или часть определения';if(entries[idx])f.value=entries[idx][0];
+  const f=el(b,'input');f.type='search';f.placeholder='Слово или часть определения';if(isTerm&&entries[idx])f.value=entries[idx][0];
   const result=div(b);let limit=20;
   function paint(){result.replaceChildren();const term=f.value.trim().toLowerCase(),items=entries.filter(x=>!term||x.slice(0,2).join(' ').toLowerCase().includes(term)).sort((a,b)=>Number(b[0].toLowerCase()===term)-Number(a[0].toLowerCase()===term));
-   el(result,'p','Найдено · '+items.length);for(const x of items.slice(0,limit)){const d=el(result,'details');d.open=x===entries[idx];el(d,'summary',x[0]);el(d,'p',x[1]);link(d,'К материалу',x[2])}
+   el(result,'p','Найдено · '+items.length);for(const x of items.slice(0,limit)){const d=el(result,'details');d.open=isTerm&&x===entries[idx];el(d,'summary',x[0]);el(d,'p',x[1]);link(d,'К материалу',x[2])}
    if(items.length>limit)btn(result,'Ещё 20',()=>{limit+=20;paint()})
   }
   f.oninput=()=>{limit=20;paint()};paint();
-  const cheats=box(root,'Шпаргалки и документация');if(!tips.length){el(cheats,'p','Для шпаргалок нужна обновлённая защищённая копия.');link(cheats,'Без интернета','ready')}tips.forEach(([t,body])=>{const d=el(cheats,'details');el(d,'summary',t);el(d,'p',body,'text36');btn(d,'Скачать TXT',()=>download(t,body))});b.insertBefore(cheats,result);return
+  const cheats=box(root,'Шпаргалки и документация');if(!tips.length){el(cheats,'p','Для шпаргалок нужна обновлённая защищённая копия.');link(cheats,'Без интернета','ready')}tips.forEach(([t,body],i)=>{const d=el(cheats,'details');d.id='shift-tip-'+i;d.open=i===tipIndex;el(d,'summary',t);el(d,'p',body,'text36');btn(d,'Скачать TXT',()=>download(t,body))});b.insertBefore(cheats,result);if(tips[tipIndex])window.requestAnimationFrame?.(()=>{const d=document.getElementById('shift-tip-'+tipIndex);if(d?.isConnected){d.querySelector('summary')?.focus?.({preventScroll:true});d.scrollIntoView?.({block:'start'})}});return
  }
  if(id==='repeat'){
   const b=box(root,'Повторение · 1 / 3 / 7 / 14 / 30 дней');
@@ -228,6 +229,6 @@ function render({A,C,S,save,lessonDone},id=''){
  }
  link(root,'Вернуться','shift')
 }
-function index(add){words().forEach(([t,d],i)=>add('Справочник',t,'shift/term-'+i,[d]));jobs().forEach(([h,t,d],i)=>add('Стажировка',t,'shift/job-'+i,[h,d]));tips.forEach(([t,d])=>add('Шпаргалки',t,'shift/book',[d]))}
+function index(add){words().forEach(([t,d],i)=>add('Справочник',t,'shift/term-'+i,[d]));jobs().forEach(([h,t,d],i)=>add('Стажировка',t,'shift/job-'+i,[h,d]));tips.forEach(([t,d],i)=>add('Шпаргалки',t,'shift/tip-'+i,[d]))}
 return {jobs,render,home,index,decorate,available:()=>configs.length===20&&staff.length===50,faults:S=>configs.flatMap((x,i)=>S.meta?.shift37?.fault?.[i]?[[x[1],x[2],i]]:[]),init:m=>{media=m||{};const pack=window.KVSimulations?.valid(media.simulations47)?media.simulations47.shift:null;configs=pack?.configs||[];tips=pack?.tips||[];staff=pack?.staff||[];dict=queue=null}}
 })();

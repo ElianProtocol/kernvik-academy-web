@@ -786,13 +786,15 @@ retry.onclick=()=>scanFolder();
 function focusQueue22(){
  if((parent.KVVideo54||parent.KVVideo25)&&/^#watchlist(?:\/(?:ib|sysadmin))?$/.test(parent.location.hash)){
   const id=parent.KVVideo54;parent.KVVideo54='';const oldTitle=parent.KVVideo25;parent.KVVideo25='';
-  const card=id?rows.get(id)?.card:Array.from(document.querySelectorAll('.entry')).find(x=>x.querySelector('h3')?.textContent===oldTitle);
+  const card=id?rows.get(id)?.card:Array.from(document.querySelectorAll('.entry')).find(x=>trackMatch(x)&&x.querySelector('h3')?.textContent===oldTitle);
   const title=card?.querySelector('h3')?.textContent||oldTitle||'';
-  if(card?.dataset.track&&card.dataset.track!==activeTrack)selectTrack(card.dataset.track);
-  normal.find(t=>t.dataset.tab===(card?.classList.contains('done')?'archive':'queue'))?.click();
-  setOffline(false);platform.value='';platform.onchange();
+  // Exact ID wins. Clear stale collection/category filters, including when
+  // the target is on the already selected track or marked downloaded.
+  selectTrack(card?.dataset.track||activeTrack,true);
+  normal.find(t=>t.dataset.tab==='all')?.click();setOffline(false);platform.value='';platform.onchange();
   const q=document.querySelector('#q');q.value=title;q.dispatchEvent(new Event('input'));
-  requestAnimationFrame(()=>{if(card?.getClientRects().length)card.scrollIntoView({block:'center'});else q.scrollIntoView({block:'center'})});
+  if(id&&!card)trackNote.textContent='Видео с этим идентификатором нет в текущей копии. Проверь каталог.';
+  requestAnimationFrame(()=>{if(card?.getClientRects().length){card.tabIndex=-1;card.focus?.({preventScroll:true});card.scrollIntoView({block:'center'})}else q.scrollIntoView({block:'center'})});
  }
 
  if(parent.KVOpenQueue22&&/^#watchlist(?:\/(?:ib|sysadmin))?$/.test(parent.location.hash)){

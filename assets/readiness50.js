@@ -223,9 +223,14 @@ window.KVReadiness50=(()=>{
   if(!model.recallValid)note(c,'Записи повторения недоступны или не распознаны. Не считаем их подтверждённым повторением.');
   const gaps=rows.filter(r=>r.gap);el(c,'p','Темы без прямого зачёта или с сигналом для повторения: '+gaps.length+'.');
   if(gaps.length){const d=el(c,'details');el(d,'summary','Посмотреть темы и открыть урок');for(const r of gaps){const li=el(d,'p');link(li,r.title,r.route,'r50-tag')}}
+  const practices=(model.practices?.items||[]).filter(p=>(!role||p.roles.includes(role))&&p.lessons.some(id=>!prefix||id[0]===prefix));
+  if(practices.length){const d=el(c,'details');el(d,'summary','Связанные рабочие упражнения · '+practices.filter(p=>p.done===true).length+' выполнено / '+practices.length);
+   note(d,'Проверки симуляторов, пересчитанные кейсы и самостоятельное подтверждение Homelab не равны одной оценке. Исторический зачёт не подтверждает текущую конфигурацию.');
+   for(const p of practices){const row=el(d,'article',null,'r50-next-item');el(row,'strong',p.title);el(row,'small',(p.done===true?'Выполнено':p.done===false?'Не завершено':'Статус неизвестен')+' · '+p.detail);if(p.reachable!==false)link(row,'Открыть упражнение',p.route,'r50-tag')}
+  }
   const skills=(model.skills||[]).filter(s=>!prefix||s.lessonIds.some(id=>id[0]===prefix));
   if(skills.length){const d=el(c,'details');el(d,'summary','Связанные доказательства по навыкам · '+skills.length);
-   for(const s of skills){const row=el(d,'article',null,'r50-next-item');link(row,s.title,shortcut(s.id),'r50-tag');el(row,'small','Зачёт связанных уроков: '+s.direct.length+'; отметки симуляций: '+s.practiceMarks.length+'; пересчитанные связанные лаборатории: '+s.practiceVerified.length+'; сохранённый перенос: '+s.practiceTransfer.length+'; датированная самооценка: '+s.recall.length+'; сигнал повторения: '+s.gaps.length+'.')}
+   for(const s of skills){const row=el(d,'article',null,'r50-next-item');link(row,s.title,shortcut(s.id),'r50-tag');el(row,'small','Зачёт связанных уроков: '+s.direct.length+'; отметки симуляций: '+s.practiceMarks.length+'; пересчитанные связанные лаборатории: '+s.practiceVerified.length+'; сохранённый перенос: '+s.practiceTransfer.length+'; выполненные связанные упражнения: '+(s.relatedPracticeDone?.length||0)+'; незавершённые связанные упражнения: '+(s.relatedPracticeOpen?.length||0)+'; датированная самооценка: '+s.recall.length+'; сигнал повторения: '+s.gaps.length+'.')}
   }
   link(c,'Повторить материал','repeat50');
   if((!role||role==='soc')&&model.soc){const soc=model.soc,labCard=card(p,'Практикум SOC · проверенные учебные ответы');

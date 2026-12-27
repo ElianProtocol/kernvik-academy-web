@@ -290,7 +290,7 @@ function route(r){currentRoute=r;if(window.KVProgress?.writable?.()===false)stor
  if(open){try{mount();frame?.contentWindow.KVTrack31?.select(location.hash==='#watchlist/sysadmin'?'sysadmin':'ib')}catch{library.dataset.error='true'}window.KVIntegrated.theme();}else {if(dialog?.open)dialog.close();document.querySelector('#kv-file-player[open]')?.close()}updateBreadcrumb()
 }
 function theme(){try{if(frame)frame.contentDocument.documentElement.dataset.theme=document.documentElement.dataset.theme||'dark'}catch{}}
-function setup(raw,media,portfolioOwner){const ux=document.createElement("link");ux.rel="stylesheet";ux.href=asset("ux35.css");document.head.append(ux);const pro=document.createElement("link");pro.rel="stylesheet";pro.href=asset("pro39.css");document.head.append(pro);KV39.init(media);KV44.init(media);window.KVKnowledge49?.init(media);window.KVInfra49?.init(media);window.KVExam49?.init(media);for(const mod of [window.KVRepeat50,window.KVInterview50,window.KVWorkshift50,window.KVReadiness50])mod?.init(media);window.KVPortfolio50?.init(media,portfolioOwner);window.KVFoundation51?.init(media);window.KVSocSkills51?.init(media);window.KVToday54?.init?.(media);window.KVMastery54?.init?.(media);for(const n of ['knowledge49.css','credit49.css','company49.css','exam49.css','repeat50.css','interview50.css','portfolio50.css','workshift50.css','readiness50.css','foundation51.css','socskills51.css','today54.css','mastery54.css']){const c=document.createElement('link');c.rel='stylesheet';c.href=asset(n);document.head.append(c)}const progressLabel=document.getElementById('sidePct')?.previousElementSibling;if(progressLabel)progressLabel.textContent='Прогресс ИБ';source=raw;supplement=media;KV37.init(media);KV38.init(media);KVWork.init(media);KVDstu.init(media);KVCareer.init(media);KVHomelab.init(media);KVCDC.init(media);const cdc=document.createElement("link");cdc.rel="stylesheet";cdc.href=asset("cdc.css");document.head.append(cdc);const hl=document.createElement("link");hl.rel="stylesheet";hl.href=asset("homelab.css");document.head.append(hl);const care=document.createElement("link");care.rel="stylesheet";care.href=asset("career.css");document.head.append(care);document.body.classList.add('kv-academy-shell');const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=asset('integrated.css');document.head.append(sheet);const polish=document.createElement('link');polish.rel='stylesheet';polish.href=asset('polish54.css');document.head.append(polish);
+function setup(raw,media,portfolioOwner){const ux=document.createElement("link");ux.rel="stylesheet";ux.href=asset("ux35.css");document.head.append(ux);const pro=document.createElement("link");pro.rel="stylesheet";pro.href=asset("pro39.css");document.head.append(pro);KV39.init(media);KV44.init(media);window.KVKnowledge49?.init(media);window.KVInfra49?.init(media);window.KVExam49?.init(media);for(const mod of [window.KVRepeat50,window.KVInterview50,window.KVWorkshift50,window.KVReadiness50])mod?.init(media);window.KVPortfolio50?.init(media,portfolioOwner);window.KVFoundation51?.init(media);window.KVSocSkills51?.init(media);window.KVPractice56?.init?.(media);window.KVToday54?.init?.(media);window.KVMastery54?.init?.(media);for(const n of ['knowledge49.css','credit49.css','company49.css','exam49.css','repeat50.css','interview50.css','portfolio50.css','workshift50.css','readiness50.css','foundation51.css','socskills51.css','practice56.css','today54.css','mastery54.css']){const c=document.createElement('link');c.rel='stylesheet';c.href=asset(n);document.head.append(c)}const progressLabel=document.getElementById('sidePct')?.previousElementSibling;if(progressLabel)progressLabel.textContent='Прогресс ИБ';source=raw;supplement=media;KV37.init(media);KV38.init(media);KVWork.init(media);KVDstu.init(media);KVCareer.init(media);KVHomelab.init(media);KVCDC.init(media);const cdc=document.createElement("link");cdc.rel="stylesheet";cdc.href=asset("cdc.css");document.head.append(cdc);const hl=document.createElement("link");hl.rel="stylesheet";hl.href=asset("homelab.css");document.head.append(hl);const care=document.createElement("link");care.rel="stylesheet";care.href=asset("career.css");document.head.append(care);document.body.classList.add('kv-academy-shell');const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href=asset('integrated.css');document.head.append(sheet);const polish=document.createElement('link');polish.rel='stylesheet';polish.href=asset('polish54.css');document.head.append(polish);
 library=document.createElement('section');library.id='kv-integrated-library';library.hidden=true;library.innerHTML='<p class="kv-library-error">Не удалось загрузить видеотеку. <button type="button">Повторить</button></p>';library.querySelector('button').onclick=()=>{frame?.remove();frame=null;delete library.dataset.error;mount()};document.querySelector('.main').append(library);
 const fold=document.createElement('button');fold.id='fold20';fold.className='ghost';fold.innerHTML=icons.menu;fold.title='Свернуть или раскрыть меню';fold.setAttribute('aria-label',fold.title);fold.setAttribute('aria-controls','sidebar');
  document.body.classList.toggle('fold20',localStorage.getItem('kv-fold20')==='1');
@@ -553,7 +553,78 @@ function groupMenu(active){
  }
 }
 
-let detach25=()=>{},jump25='',query25='',filter25='Все',index25;
+
+// Search the current authenticated study material, not hidden grading keys.
+// Each source is optional; a malformed bank cannot disable other sources.
+const normalizeSearch56=v=>String(v||'').normalize('NFKC').toLowerCase().replaceAll('ё','е');
+const searchRoute56=r=>typeof r==='string'&&/^[a-z][a-z0-9]*(?:\/[\w-]+){0,4}$/.test(r);
+const videoId56=id=>typeof id==='string'&&/^(?:[a-f0-9]{32}|[\w-]{11})$/i.test(id);
+function rankSearch56(items,query,kind='Все'){
+ const words=normalizeSearch56(query).trim().split(/\s+/).filter(Boolean);
+ function score(x){
+  const title=normalizeSearch56(x.title),joined=words.join(' ');
+  return (title===joined?100:0)+(title.startsWith(joined)?40:0)+(title.includes(joined)?20:0)+words.reduce((n,w)=>n+(title.includes(w)?8:0),0)
+ }
+ return items.filter(x=>(kind==='Все'||x.kind===kind)&&words.every(w=>(x.norm||normalizeSearch56(x.title+' '+x.text)).includes(w))).map((x,i)=>({x,i,n:words.length?score(x):0})).sort((a,b)=>b.n-a.n||a.i-b.i).map(v=>v.x)
+}
+async function buildSearch56(C,m,mods=window,catalog=offlineCatalog54){
+ const list=[],seen=new Set(),rows=x=>Array.isArray(x)?x:[],attempt=fn=>{try{fn()}catch{}};
+ const forRows=(xs,fn)=>rows(xs).forEach((x,i)=>attempt(()=>fn(x,i)));
+ const check=(fn,...args)=>{if(typeof fn!=='function')return null;try{return fn(...args)===true}catch{return false}};
+ const validId=n=>Number.isInteger(n)&&n>=0;
+ function add(kind,title,path,values,meta={}){
+  if(typeof kind!=='string'||typeof title!=='string'||!title.trim()||title.length>1000||!searchRoute56(path))return;
+  const text=rows(values).flat(8).filter(x=>typeof x==='string').join(' ').slice(0,120000),key=JSON.stringify([kind,title,path,meta.videoId||'']);
+  if(seen.has(key))return;seen.add(key);list.push({kind,title,path,text,norm:normalizeSearch56(title+' '+text),...(videoId56(meta.videoId)?{videoId:meta.videoId}:{}),...(meta.label?{label:meta.label}:{})})
+ }
+ const overlay=(type,i)=>{
+  try{const x=(type==='i'?m?.theory46:m?.sysadmin46)?.lessons?.[type+i];
+  // The actual guide must consider this private supplement renderable. Exclude checkpoint keys.
+  if(!mods.KV45?.hasReading53?.(m,type,i)||!x)return [];
+  return [x.foundation,x.flow,x.walkthrough,x.misconception]}catch{return []}
+ };
+ for(const mod of [mods.KV39,mods.KV44,mods.KV37,mods.KV38])attempt(()=>mod?.index?.(add));
+ for(const [path,title,tags] of [
+  ['foundation51','Рабочая база без воды',['учебный план','порядок обучения','SOC L1','Junior SysAdmin','базовые навыки']],
+  ['socskills51','Практикум SOC L1',['Sysmon','Windows Security','KQL','Entra','MFA','облачные журналы']],
+  ['readiness50','Готовность к профессии',['SOC L1','Junior SysAdmin','компетенции','пробелы','доказательства']],
+  ['repeat50','Адаптивное повторение',['план на день','активное воспроизведение','интервалы','ошибки']],
+  ['interview50','Технические собеседования',['SOC L1','Junior SysAdmin','самопроверка','вопросы']],
+  ['portfolio50','Учебное портфолио',['учебные проекты','отчёт','артефакты','экспорт']],
+  ['workshift50','Учебная рабочая смена',['SOC L1','заявки','приоритет','SLA','эскалация']]
+ ])add('Путь к профессии',title,path,tags);
+ const guide=(type,i)=>{const a=m?.theory45?.lessons?.[type+i];return Array.isArray(a)&&a.length===4?[a[0],a[1]]:[]};
+ forRows(C?.lessons,l=>{if(validId(l?.id)&&l.id>=1&&l.id<=38)add('Курс ИБ',l.title,'lesson/'+l.id,[l.goal,rows(l.sections).map(x=>[x?.title,x?.text]),rows(l.summarySections).map(x=>[x?.title,x?.text]),l.example,l.task,rows(l.visual?.nodes).map(x=>[x?.title,x?.sub]),guide('i',l.id),overlay('i',l.id)])});
+ forRows(C?.labs,p=>{if(validId(p?.id))add('Практика',p.title,'lab/'+p.id,[p.environment,p.steps,p.deliverable])});
+ forRows(m?.dstu27?.textbook,(t,i)=>forRows(t?.sections,(section,j)=>{if(Array.isArray(section)&&typeof section[0]==='string')add('ДГТУ',t.title+' · '+section[0],'dstu/read/'+i+'/'+j,[section[1]])}));
+ const saCurrent=check(mods.KVWork?.sysValid30,m?.sysadmin30,m?.sysadmin),saLegacy=check(mods.KVWork?.sysValid,m?.sysadmin);
+ const saRows=saCurrent===true||saCurrent===null&&Array.isArray(m?.sysadmin30?.lessons)&&m.sysadmin30.lessons.length?m.sysadmin30?.lessons:saLegacy===false?[]:m?.sysadmin?.lessons;
+ forRows(saRows,(l,i)=>{if(i<=129)add('Сисадминство',l?.title,'sysadmin/lesson-'+i,[l.goal,l.intro,l.terms,l.error,l.theory,rows(l.practice)[0],rows(l.independent)[0],guide('s',i),overlay('s',i)])});
+ attempt(()=>{if(mods.KVCDC?.valid?.(m?.cdc34))forRows(m.cdc34.cases,c=>add('Cyber Defense Center',c.title,'cdc/'+c.id,[c.brief,c.assets,c.events]))});
+ attempt(()=>{if(mods.KVHomelab?.valid?.(m?.homelab33))forRows(m.homelab33.labs,l=>add('Homelab',l.title,'homelab/'+l.id,[l.goal,l.artifact,rows(l.steps).map(s=>[s[0],s[1]])]))});
+ attempt(()=>{if(!mods.KVCareer?.valid?.(m?.career32,m?.company31))return;const cr=m.career32;
+  forRows(cr.shifts,x=>add('Career Mode',x[1],'career/'+x[0],[x[3]]));
+  forRows(cr.networks,x=>add('Career Mode',x[1],'career/'+x[0],[x[2]]));
+  forRows(cr.siem,x=>add('Career Mode',x.title,'career/'+x.id,[x.description]));
+  for(const mode of ['linux','ps','cisco'])forRows(cr.terminals?.[mode],t=>{if(/^[a-z]+-\d{2}$/.test(t[0]))add('Терминал',t[1],'career/terminal-'+mode+'-'+t[0],[t[2]])});
+ });
+ attempt(()=>{if(mods.KVWork?.validCompany31?.(m?.company31))forRows(m.company31.tickets,t=>add('Виртуальная компания',t.title,'company/'+t.id,[t.impact,t.report,t.host]))});
+ forRows(saCurrent===false?[]:m?.sysadmin30?.labs,(l,i)=>add('Сисадминство · лаборатории',l?.title,'sysadmin/lab-'+i,[l.case,l.guide,rows(l.steps).map(s=>s[0])]));
+ forRows(check(mods.KVWork?.basicOK,m?.beginner)===false?[]:m?.beginner?.lessons,(l,i)=>{if(i<30)add('Английский',l?.title,'english/day'+i,[l.rule,l.words,l.phrases,l.say])});
+ forRows(m?.english,(l,i)=>{if(i<6)add('Английский для ИБ',rows(l?.intro)[0],'english/it'+i,[l.intro,l.words])});
+ forRows(m?.englishLab?.topics,([title,groups],i)=>{if(i<23)add('Термины',title,'english/terms'+i,groups)});
+ // Canonical glossary targets are supplied by KV37.index; retain lesson references
+ // under an honest label rather than claiming the lesson opens the exact term.
+ forRows(m?.glossary,([name,meaning,id])=>{if(Number.isInteger(id)&&id>=1&&id<=38)add('Словарь ИБ',name,'lesson/'+id,[meaning],{label:'К уроку по термину'})});
+ forRows(m?.soc,([title,task,logs],i)=>add('Виртуальный SOC',title,'soc/'+i,[task,logs]));
+ forRows(check(mods.KVWork?.valid23,m?.labs23)===false?[]:m?.labs23,([title,desc],i)=>add('Лаборатории',title,'studio/'+i,[desc]));
+ forRows(mods.KVLabs?.names,(name,i)=>add('Тренажёры',name,'dstu/labs/'+i,[]));
+ attempt(()=>forRows(catalog(),v=>{if(videoId56(v?.id)&&['ib','sysadmin'].includes(v.track))add('Видео',v.title,v.track==='sysadmin'?'watchlist/sysadmin':'watchlist',[],{videoId:v.id})}));
+ try{forRows(await mods.KVNotes?.catalog25?.(),n=>{if(validId(n?.id))add('Библиотека',n.title,'notes/n'+n.id,[n.body])})}catch{}
+ return list
+}
+
+let detach25=()=>{},jump25='',query25='',filter25='Все',index25,index25Course,index25Media;
 function library25({A,C,S,save,noteTitle,exportProgress,storage},page){
  detach25();detach25=()=>{};
  const db=()=>Array.isArray(S.meta.library25)?S.meta.library25:[];
@@ -681,7 +752,7 @@ function library25({A,C,S,save,noteTitle,exportProgress,storage},page){
  const select=make(box,'select');select.setAttribute('aria-label','Источник');
  const status=make(root,'p');status.setAttribute('role','status');
  const results=make(root,'div');
- const normal=v=>String(v||'').toLowerCase().replaceAll('ё','е');
+ const normal=normalizeSearch56;
  let bank=[],limit=20;
  function clear(){input.value='';select.value='Все';limit=20}
  function draw(){
@@ -695,8 +766,7 @@ function library25({A,C,S,save,noteTitle,exportProgress,storage},page){
   select.value=Array.from(select.options).some(o=>o.value===prior)?prior:'Все';
   const words=normal(input.value).trim().split(/\s+/).filter(Boolean);
   if(search){query25=input.value;filter25=select.value}
-  const sourceFilter=select.value;const found=all.filter(x=>(sourceFilter==='Все'||x.kind===sourceFilter)&&words.every(w=>(x.norm||normal(x.title+' '+x.text)).includes(w)));
-  if(words.length)found.sort((a,b)=>Number(normal(b.title).includes(words[0]))-Number(normal(a.title).includes(words[0])));
+  const sourceFilter=select.value,found=rankSearch56(all,input.value,sourceFilter);
   status.textContent='Найдено · '+found.length+(found.length?'':' · Попробуй другое слово или источник');
   results.replaceChildren();
   for(const x of found.slice(0,limit)){
@@ -705,11 +775,11 @@ function library25({A,C,S,save,noteTitle,exportProgress,storage},page){
    make(row,'h2',x.title);
    const text=x.personal?[x.quote,x.body].filter(Boolean).join('\n'):x.text;
    if(text){
-    const from=Math.max(0,normal(text).indexOf(words[0]||'')-64);
+    const hits=words.map(w=>normal(text).indexOf(w)).filter(n=>n>=0),from=Math.max(0,(hits.length?Math.min(...hits):0)-64);
     make(row,'p',x.personal?text:(from?'…':'')+text.slice(from,from+250)+(from+250<text.length?'…':''))
    }
    if(x.path&&/^[a-z][a-z0-9]*(\/[\w-]+)*$/.test(x.path)){
-    const a=link25(row,'Открыть',x.path);a.onclick=()=>{jump25=x.id||'';if(x.kind==='Видео')window.KVVideo25=x.title}
+    const a=link25(row,x.label||'Открыть',x.path);a.onclick=()=>{jump25=x.id||'';if(x.kind==='Видео'){window.KVVideo54=videoId56(x.videoId)?x.videoId:'';window.KVVideo25=x.title}}
    }
    if(x.personal){
     btn(row,'Изменить',()=>edit(db().find(y=>y.id===x.id),draw));
@@ -725,54 +795,13 @@ function library25({A,C,S,save,noteTitle,exportProgress,storage},page){
  if(search){
   input.value=query25;
   status.textContent='Собираю поиск по офлайн-копии…';
-  index25??=(async()=>{
-   const list=[];
-   function add(kind,title,path,values){
-    const text=values.flat(Infinity).filter(x=>typeof x==='string').join(' ');
-    list.push({kind,title,path,text,norm:normal(title+' '+text)})
-   }
-   KV39.index(add);KV44.index(add);KV37.index(add);KV38.index(add);
-   // Search new section entry points, never expose unattempted interview/shift keys.
-   for(const [path,title,tags] of [
-    ['foundation51','Рабочая база без воды',['учебный план','порядок обучения','SOC L1','Junior SysAdmin','базовые навыки']],
-    ['socskills51','Практикум SOC L1',['Sysmon','Windows Security','KQL','Entra','MFA','облачные журналы']],
-    ['readiness50','Готовность к профессии',['SOC L1','Junior SysAdmin','компетенции','пробелы','доказательства']],
-    ['repeat50','Адаптивное повторение',['план на день','активное воспроизведение','интервалы','ошибки']],
-    ['interview50','Технические собеседования',['SOC L1','Junior SysAdmin','самопроверка','вопросы']],
-    ['portfolio50','Учебное портфолио',['учебные проекты','отчёт','артефакты','экспорт']],
-    ['workshift50','Учебная рабочая смена',['SOC L1','заявки','приоритет','SLA','эскалация']]
-   ])add('Путь к профессии',title,path,tags);
-
-   for(const l of C.lessons)add('Курс ИБ',l.title,'lesson/'+l.id,[l.goal,l.sections.map(s=>[s.title,s.text]),l.example,l.task,l.quiz.map(q=>q.q)]);
-   for(const p of C.labs)add('Практика',p.title,'lab/'+p.id,Object.values(p));
-   const m=supplement||{};
-   m.dstu27?.textbook?.forEach((t,i)=>t.sections.forEach(([h,v],j)=>add('ДГТУ',t.title+' · '+h,'dstu/read/'+i+'/'+j,v)));
-   (m.sysadmin30?.lessons||m.sysadmin?.lessons)?.forEach((l,i)=>add('Сисадминство',l.title,'sysadmin/lesson-'+i,[l.goal,l.intro,l.terms,l.error,l.theory,l.practice[0],l.independent[0]]));
-   if(KVCDC.valid(m.cdc34))m.cdc34.cases.forEach(c=>add('Cyber Defense Center',c.title,'cdc/'+c.id,[c.brief,c.assets,c.events.flat()]));
-   if(KVHomelab.valid(m.homelab33))m.homelab33.labs.forEach(l=>add('Homelab',l.title,'homelab/'+l.id,[l.goal,l.artifact,l.steps.flat()]));
-   if(KVCareer.valid(m.career32,m.company31)){const cr=m.career32;
-     cr.shifts.forEach(x=>add('Career Mode',x[1],'career/'+x[0],[x[3]]));cr.networks.forEach(x=>add('Career Mode',x[1],'career/'+x[0],[x[2]]));cr.siem.forEach(x=>add('Career Mode',x.title,'career/'+x.id,[x.description]));for(const [mode,ts] of Object.entries(cr.terminals))ts.forEach(t=>add('Терминал',t[1],'career/terminal-'+mode,[t[2]]));}
-   if(KVWork.validCompany31(m.company31))m.company31.tickets.forEach(t=>add('Виртуальная компания',t.title,'company/'+t.id,[t.impact,t.report,t.host]));
-   m.sysadmin30?.labs?.forEach((l,i)=>add('Сисадминство · лаборатории',l.title,'sysadmin/lab-'+i,[l.case,l.guide,l.steps.map(s=>s[0])]));
-   m.beginner?.lessons?.forEach((l,i)=>add('Английский',l.title,'english/day'+i,[l.rule,l.words,l.phrases,l.say]));
-   m.english?.forEach((l,i)=>add('Английский для ИБ',l.intro[0],'english/it'+i,[l.intro,l.words]));
-   m.englishLab?.topics?.forEach(([title,groups],i)=>add('Термины',title,'english/terms'+i,groups));
-   m.glossary?.forEach(([name,meaning,id])=>add('Словарь ИБ',name,'lesson/'+id,[meaning]));
-   m.soc?.forEach(([title,task,logs],i)=>add('Виртуальный SOC',title,'soc/'+i,[task,logs]));
-   m.labs23?.forEach(([title,desc,steps],i)=>add('Лаборатории',title,'studio/'+i,[desc,steps]));
-   KVLabs.names.forEach((name,i)=>add('Тренажёры',name,'dstu/labs/'+i,[m.dstu27?.study?.labs?.hints?.[i]]));
-   const doc=new DOMParser().parseFromString(source,'text/html');
-   doc.querySelectorAll('.entry h3').forEach(h=>add('Видео',h.textContent,'watchlist',[]));
-   if(KVWork.validVideos31(supplement?.saVideos31))supplement.saVideos31.forEach(v=>add('Видео',v[2],'watchlist/sysadmin',[KVWork.videoGroups31[v[1]],v[3]]));
-   for(const n of await KVNotes.catalog25())add('Библиотека',n.title,'notes/n'+n.id,[n.body]);
-   return list
-  })();
-  index25.then(items=>{
-   if(!root.isConnected)return;
+  if(!index25||index25Course!==C||index25Media!==supplement){index25Course=C;index25Media=supplement;index25=buildSearch56(C,supplement||{})}
+  const pendingIndex=index25;pendingIndex.then(items=>{
+   if(!root.isConnected||pendingIndex!==index25)return;
    bank=items;
    if(filter25!=='Все')make(select,'option',filter25).selected=true;
    draw()
-  }).catch(()=>{status.textContent='Не удалось собрать поиск. Проверь офлайн-копию.';index25=null});
+  }).catch(()=>{if(root.isConnected)status.textContent='Не удалось собрать поиск. Проверь офлайн-копию.';if(index25===pendingIndex)index25=null});
  }else draw()
 }
 

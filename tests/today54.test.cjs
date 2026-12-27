@@ -91,7 +91,7 @@ test('one visible plan, explicit owner-scoped preference writes, and stale detac
  const e=setup(),api=e.window.KVToday54,before=JSON.stringify(e.S);
  const first=api.render(e.ctx,e.A),second=api.render(e.ctx,e.A);assert.equal(first,second);assert.equal(e.A.querySelectorAll('.today54').length,1);
  assert.equal(e.writes(),0);assert.equal(e.progressWrites(),0);
- const start=links(first).filter(([t])=>t==='Начать занятие →');assert.deepEqual(start,[['Начать занятие →','#repeat50']]);
+ const start=links(first).filter(([t])=>t==='Начать занятие →');assert.deepEqual(start,[['Начать занятие →','#repeat50/5']]);
  const [role,time]=first.querySelectorAll('select');role.value='sa';role.onchange();time.value='45';time.onchange();
  assert.deepEqual(JSON.parse(e.storage.get('kv-today54:owner-a')),{role:'sa',minutes:45});
  assert.match(first.textContent,/SA 0/);
@@ -104,7 +104,7 @@ test('actual home decorator and Study Center render the same plan, preserve old 
  window.KVUX35.afterRender(ctx,'home');
  assert.equal(A.querySelectorAll('.today54').length,1);
  assert.ok(links(A).some(([t,r])=>t==='Продолжить →'&&r==='#lesson/2'));
- assert.ok(links(A).some(([t,r])=>t==='Начать занятие →'&&r==='#repeat50'));
+ assert.ok(links(A).some(([t,r])=>t==='Начать занятие →'&&r==='#repeat50/5'));
  assert.equal(e.mastery(),1);
  e.location.hash='#foundation51/soc';window.KVUX35.afterRender(ctx,'foundation51');assert.equal(JSON.parse(e.storage.get('kv-ux35:owner-a')).last,'lesson/2');
  e.location.hash='#study';window.KV38.render(ctx,'');
