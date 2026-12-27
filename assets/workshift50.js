@@ -200,6 +200,29 @@ const el=(p,t,v,c)=>{const n=document.createElement(t);if(c)n.className=c;if(v!=
 const domainLabel=c=>c.domain==='soc'?'SOC L1':'Сисадминство',impactLabels=['','Один пользователь','Группа / служба','Организация'],riskLabels=['','Низкий','Умеренный','Средний','Высокий','Критический'],
  outcomeLabels={resolved:'Решено',escalated:'Эскалировано',incorrect:'Ошибка','missing-evidence':'Недостающие доказательства'},
  journalLabels={start:'Начало',take:'Приоритет',evidence:'Проверка',mistake:'Ошибка',resolved:'Решено',escalated:'Эскалировано',wait:'Ожидание',finish:'Завершение'};
+// Export only an existing, validated closed case. The simulated clock is
+// minutes since virtual shift start, not a local clock or UTC timestamp.
+function caseArtifact(d,s,shiftId,caseId){
+ if(!stateValid(d,s))return null;
+ const sh=byId(d,shiftId),c=sh&&eventBy(sh,caseId),x=s.shifts?.[shiftId]?.cases?.[caseId];
+ if(!c||!x||x.closedAt===null)return null;
+ const a=c.decisions.find(y=>y.id===x.attempts.at(-1)?.choice),g=caseGrade(c,x);
+ if(!a)return null;
+ const observations=c.evidence.map(e=>({id:e.id,at:x.evidence[e.id],label:e.label,result:e.result})).sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
+ return [sh.title+' · '+c.title,'УЧЕБНЫЙ АРТЕФАКТ СМЕНЫ · '+sh.id+'/'+c.id,
+  'Время: виртуальные минуты с начала смены. Не UTC и не фактические часы.',
+  'Поступило: +'+c.arrival+' мин · взято: +'+x.takenAt+' мин · закрыто: +'+x.closedAt+' мин',
+  'Масштаб: '+impactLabels[c.impact]+' · риск: '+c.risk+'/5 · SLA: '+(g.late?'превышен на '+g.late+' мин':'соблюдён'),
+  '', 'Хронология проверок · ID → наблюдение',...observations.map(e=>'+'+e.at+' мин · '+e.id+' · '+e.label+' → '+e.result),
+  '', 'Зафиксированное решение: '+a.id+' · '+a.label,'Итог: '+outcomeLabels[x.outcome],
+  'Что неизвестно: выводы вне перечисленных учебных доказательств не проверены.',
+  'Следующий владелец: в карточке не задан; уточнить по регламенту '+(x.outcome==='escalated'?'эскалации.':'сопровождения.'),
+  'Сохранённая учебная оценка: '+g.score+'/100. Экспорт не является дополнительным зачётом.'].join('\n')
+}
+function artifactOwner(){try{const id=JSON.parse(root.localStorage.getItem('kv-cloud-session-v1')||'null')?.user?.id;return typeof id==='string'&&id.length>0&&id.length<=128?id:null}catch{return null}}
+function exportArtifact(name,text){
+ const u=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'})),a=root.document.createElement('a');a.href=u;a.download=name;root.document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1200)
+}
 function clock(p,sh,r){
  const row=el(p,'div',null,'ws50-metrics'),m=shiftSummary(sh,r);
  for(const [value,title] of [[m.time+' / '+sh.duration+' мин','Учебное время'],[m.resolved+' / '+m.total,'Обработано'],[m.score+' / 100',m.finished?'Итоговый балл':'Текущий балл'],[m.late,'Случаи с нарушением SLA']]){
@@ -207,7 +230,7 @@ function clock(p,sh,r){
  }
 }
 function render(ctx,route='',notice=null){
- const {A,S}=ctx;if(!A||!S||typeof ctx.save!=='function')return;const view=++viewToken;A.replaceChildren();
+ const {A,S}=ctx;if(!A||!S||typeof ctx.save!=='function')return;const view=++viewToken,authorized=artifactOwner();A.replaceChildren();
  const host=el(A,'div',null,'ws50');el(host,'div','Офлайн-практикум · смешанная рабочая смена','eyebrow');el(host,'h1','Учебная рабочая смена');
  if(!data){const b=box(host,'Пакет смены недоступен');el(b,'p','Обнови защищённую офлайн-копию в разделе «Без интернета». Предыдущий прогресс не изменён.');const a=el(b,'a','Без интернета','btn');a.href='#ready';return;}
  const d=data,stored=S.meta?.[STATE],s=stored===undefined?initial():stored;
@@ -218,6 +241,14 @@ function render(ctx,route='',notice=null){
   if(view!==viewToken||host.isConnected===false||typeof A.contains==='function'&&!A.contains(host))return;
   const result=commit(ctx,s,change(d,s,sid,kind,cid,choice),stored),y=typeof root.scrollY==='number'?root.scrollY:0;
   render(ctx,nextRoute,{...result,section});if(typeof root.scrollTo==='function')root.scrollTo(0,y);
+ }
+ function artifactButton(parent,sh,c){
+  const area=el(parent,'div',null,'ws50-artifact'),out=el(area,'small','Локальный TXT: только подтверждённые в этой симуляции проверки и выбранное решение.');out.setAttribute('role','status');
+  btn(area,'Экспорт передачи (.txt)',()=>{
+   if(!authorized||artifactOwner()!==authorized||view!==viewToken||data!==d||host.isConnected===false||typeof A.contains==='function'&&!A.contains(host)){out.textContent='Сессия или экран изменились; открой случай заново.';return}
+   const text=caseArtifact(d,S.meta?.[STATE],sh.id,c.id);if(!text){out.textContent='Закрытый результат не подтверждён; экспорт остановлен.';return}
+   try{exportArtifact('workshift-'+sh.id+'-'+c.id+'-handoff.txt',text);out.textContent='Текстовый файл подготовлен локально. Не содержит рабочих журналов.'}catch{out.textContent='Не удалось подготовить локальный файл.'}
+  },'ws50-secondary')
  }
  function card(parent,sh,r,c,rank){
   const x=r.cases[c.id],remaining=due(c)-r.time,n=el(parent,'article',null,'ws50-card'+(x?.closedAt!=null?' closed':remaining<=0?' urgent':c.risk>=4?' high':''));
@@ -255,7 +286,7 @@ function render(ctx,route='',notice=null){
   el(b,'small',domainLabel(c)+' · риск '+riskLabels[c.risk]+' ('+c.risk+'/5) · масштаб: '+impactLabels[c.impact]);el(b,'p',c.description);
   const remaining=due(c)-(x?.closedAt??r.time);el(b,'span',remaining>=0?'SLA: '+remaining+' мин до срока':'SLA превышен на '+(-remaining)+' мин','ws50-badge'+(remaining<=5?' warn':''));
   if(!x){btn(b,'Взять в работу',()=>apply(sh.id,'take',c.id,null,route,'take'),'primary');return}
-  if(x.closedAt!==null){const g=caseGrade(c,x);el(b,'p',outcomeLabels[x.outcome]+' · '+g.score+'/100 · закрыто на '+x.closedAt+' мин.','ws50-good');el(b,'p',c.learning);link(b,'К разбору смены','report-'+sh.id);return}
+  if(x.closedAt!==null){const g=caseGrade(c,x);el(b,'p',outcomeLabels[x.outcome]+' · '+g.score+'/100 · закрыто на '+x.closedAt+' мин.','ws50-good');el(b,'p',c.learning);artifactButton(b,sh,c);link(b,'К разбору смены','report-'+sh.id);return}
   el(b,'small','Взято в '+x.takenAt+' мин · место в очереди '+x.rankAtTake+(x.priorityMiss?' · более срочный случай ожидал.':''));
   const ebox=box(host,'1 · Доказательства ('+Object.keys(x.evidence).length+'/'+c.evidence.length+')');if(notice?.section==='evidence')ebox.append(message);
   for(const e of c.evidence){const found=own(x.evidence,e.id),row=el(ebox,'article',null,'ws50-step');const button=btn(row,(found?'✓ ':'')+e.label+' · '+e.minutes+' мин',()=>apply(sh.id,'evidence',c.id,e.id,route,'evidence'),'ws50-step-button');button.disabled=found;if(found)el(row,'p',e.result)}
@@ -286,7 +317,7 @@ function render(ctx,route='',notice=null){
     for(const at of errors){const bad=c.decisions.find(y=>y.id===at.choice),item=el(details,'article',null,'ws50-step');el(item,'small',at.time+' мин · '+outcomeLabels[at.result]);el(item,'p',bad?.label||'Решение');el(item,'p',at.result==='missing-evidence'?'Решение принято до завершения всех проверок. Сначала собери подтверждения.':bad?.feedback+' '+bad?.reason,'ws50-warn')}
    }
    const a=c.decisions.find(z=>z.id===x.attempts.at(-1)?.choice);if(a){el(row,'p','Правильный выбор: '+a.label);el(row,'p',a.reason)}
-   el(row,'p','Что повторить: '+c.learning);
+   el(row,'p','Что повторить: '+c.learning);artifactButton(row,sh,c);
   }
   const journal=box(host,'Журнал виртуального времени');el(journal,'small','Последние '+r.journal.length+' событий; суммарные ошибки и результаты сохраняются отдельно. Личный экспорт прогресса может содержать идентификаторы учебных случаев, заметки и фрагменты упражнений; храни его приватно.');
   for(const x of r.journal.slice().reverse()){const row=el(journal,'article',null,'ws50-step'),c=x.caseId&&eventBy(sh,x.caseId);el(row,'small',x.time+' мин · '+(journalLabels[x.kind]||x.kind));if(c)el(row,'strong',c.title);const label=c?.evidence.find(e=>e.id===x.evidenceId)?.label||c?.decisions.find(a=>a.id===x.choiceId)?.label;if(label)el(row,'p',label);el(row,'p',x.message)}
@@ -301,6 +332,6 @@ function render(ctx,route='',notice=null){
  const grid=el(host,'div',null,'ws50-grid');
  for(const sh of d.shifts){const r=s.shifts[sh.id],m=shiftSummary(sh,r),card=el(grid,'article',null,'ws50-card');el(card,'h2',sh.title);el(card,'p',sh.brief);el(card,'small',sh.events.length+' событий · '+sh.duration+' виртуальных мин');if(r)el(card,'p',m.finished?'Завершено · '+m.score+'/100':'В работе · '+m.resolved+'/'+m.total);link(card,m.finished?'Итоговый отчёт':r?'Продолжить смену':'Открыть смену',m.finished?'report-'+sh.id:'shift-'+sh.id)}
 }
-const api={init,valid,initial,stateValid,priority,queue,caseGrade,shiftSummary,summary,stats,change,render,stop};
+const api={init,valid,initial,stateValid,priority,queue,caseGrade,shiftSummary,summary,stats,change,render,stop,caseArtifact};
 root.KVWorkshift50=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window==='object'?window:globalThis);

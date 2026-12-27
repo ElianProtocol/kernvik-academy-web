@@ -67,3 +67,23 @@ test('render uses existing save adapter and preserves other progress without wri
  assert.equal(S.meta.company31.tickets.legacy,true);assert.equal(S.meta.shift37.done,3);assert.equal(S.lessons[1].pass,true);
  delete global.document;
 });
+test('ticket work result snapshots current verification vs history and regression; no new state',()=>{
+ const d=fixture();let s=solve(d,M.initial(d),0);const before=JSON.stringify(s);
+ const result=M.ticketResult(d,s,'t0');assert.equal(result.currentVerified,true);assert.equal(result.everVerified,true);assert(result.observed.every(x=>x.collected));assert.equal(JSON.stringify(s),before);
+ const report={symptom:'symptom',observed:'observation',changed:'change',postcheck:'postcheck',rollback:'remaining risk'};
+ assert.match(M.workResultText(result,report),/Проверено в текущей модели/);assert.match(M.workResultText(result,report),/Самостоятельный отчёт/);assert.equal(M.workResultText(result,{...report,postcheck:''}),null);
+ s=step(d,s,'t0','action','bad');const reg=M.ticketResult(d,s,'t0');assert.equal(reg.currentVerified,false);assert.equal(reg.everVerified,true);assert.match(M.workResultText(reg,report),/требуется повторная проверка/);
+ assert.equal(M.ticketResult(d,{...s,revision:99},'t0'),null);
+});
+test('existing ticket route displays five local-only handoff fields, without progress writes',()=>{
+ const d=fixture(),{A,nodes}=mockDOM(),S={meta:{company49:solve(d,M.initial(d),0)}};let saves=0;
+ M.init({infrastructure49:d});M.render({A,S,save(){saves++}},'ticket-t0');assert.equal(saves,0);
+ assert.equal(nodes.filter(x=>x.tag==='textarea').length,5);const btn=nodes.find(x=>x.tag==='button'&&x.textContent.includes('отчёт TXT'));assert(btn);const before=JSON.stringify(S);for(const n of nodes.filter(x=>x.tag==='textarea'))n.value='';btn.onclick();assert.equal(JSON.stringify(S),before);assert.equal(saves,0);
+ delete global.document;
+});
+test('read-only ticket evidence rejects incomplete imported predecessor confirmation',()=>{
+ const d=fixture(),s=solve(d,solve(d,M.initial(d),0),1);delete s.evidence.t0.e1;
+ assert(M.stateValid(d,s));const ev=M.ticketEvidence(d,s);
+ assert.equal(ev.t0.currentVerified,false);assert.equal(ev.t1.currentVerified,false);assert.equal(ev.t1.reachable,false);
+ assert.equal(M.ticketResult(d,s,'t1').currentVerified,false);assert.deepEqual(M.ticketResult(d,s,'t1').blocked,['Ticket 0']);
+});

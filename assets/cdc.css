@@ -16,3 +16,10 @@
 .cdc34 .cdc-table-wrap{overflow:auto;max-height:520px;max-width:100%;min-width:0;border:1px solid var(--line,#7996aa55);border-radius:12px}.cdc34 .cdc-table{width:100%;min-width:960px;border-collapse:collapse;font:13px/1.5 ui-monospace,monospace}.cdc34 .cdc-table th,.cdc34 .cdc-table td{text-align:left;padding:9px;border-bottom:1px solid var(--line,#7996aa35);white-space:nowrap}.cdc34 .cdc-table th{position:sticky;top:0;background:var(--panel,#142333);z-index:1}.cdc34 .cdc-table td:last-child{white-space:normal;min-width:280px}.cdc34 .cdc-table .btn{font-size:12px;min-height:36px}
 .cdc34 .cdc-form{display:grid;gap:14px}.cdc34 .cdc-example{background:#68dabc0b;border:1px solid #68dabc33;padding:14px;border-radius:12px;margin:12px 0}.cdc34 .cdc-preview{white-space:pre-wrap;overflow-wrap:anywhere}.cdc34 details{border-bottom:1px solid var(--line,#7996aa44);padding:10px 0}.cdc34 details summary{cursor:pointer;font-weight:650;min-height:35px}
 @media(max-width:600px){.cdc34 .cdc-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.cdc34 .cdc-tile{padding:13px}.cdc34 .cdc-fields{grid-template-columns:minmax(0,1fr)}}
+
+.cdc-handoff58{border:1px solid var(--border);border-radius:14px;padding:14px;margin:16px 0}
+.cdc-handoff58>summary{cursor:pointer;font-weight:700;color:var(--accent);line-height:1.4}
+.cdc-handoff58 .cdc-handoff-row{border:1px solid var(--border);border-radius:12px;padding:12px;margin:10px 0;min-width:0}
+.cdc-handoff58 .cdc-handoff-row h3{margin:0 0 8px}
+.cdc-handoff58 textarea{width:100%;min-height:84px;resize:vertical;max-width:100%}
+.cdc-handoff58 .cdc-answer{overflow-wrap:anywhere;white-space:normal}

@@ -23,3 +23,6 @@
 .ws50-report{border-bottom:1px solid var(--line,#506174);padding:12px 0;min-width:0}.ws50-report:last-child{border:0}
 @media(max-width:720px){.ws50-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.ws50{gap:10px}.ws50-grid{grid-template-columns:1fr}.ws50-metric{padding:10px}.ws50-box{padding:13px}.ws50-nav .ws50-link{flex:1 1 auto;padding:10px}}
+
+.ws50-artifact{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding:10px;border:1px solid var(--border);border-radius:10px}
+.ws50-artifact small{flex:1 1 190px}

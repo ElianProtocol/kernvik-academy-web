@@ -118,9 +118,17 @@ const sessionKey=(id,role)=>'kv-today56:'+id+':'+role;
 const marks=['pending','ack','skip','none'];
 const dayOf=now=>{const d=new Date(now);return Number.isFinite(d.getTime())?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):''};
 const dayOK=x=>typeof x==='string'&&/^20\d\d-\d\d-\d\d$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
+// Optional 5.8 field on the local 5.6 session. The reservation precedes the
+// existing calendar write: an interrupted/uncertain update may not add twice.
+function validTimeLog(t){
+ if(!t||typeof t!=='object'||Object.keys(t).length!==5||!['phase','mode','minutes','before','target'].every(k=>Object.hasOwn(t,k)))return false;
+ const mins=x=>Number.isInteger(x)&&x>=0&&x<=1440;
+ return ['pending','confirmed'].includes(t.phase)&&['new','add','replace'].includes(t.mode)&&mins(t.minutes)&&t.minutes>0&&mins(t.target)&&
+  (t.mode==='new'?t.before===null&&t.target===t.minutes:mins(t.before)&&t.target===(t.mode==='add'?t.before+t.minutes:t.minutes))
+}
 function validSession(s,role){
  const keys=['revision','day','role','minutes','stageId','lessonId','practiceId','practiceRoute','practiceKind','repeatMode','repeatStatus','theoryStatus','budgets','marks','finished'];
- return !!s&&typeof s==='object'&&Object.keys(s).length===keys.length&&keys.every(k=>Object.hasOwn(s,k))&&s.revision===1&&s.role===role&&ROLES.includes(role)&&MINUTES.includes(s.minutes)&&dayOK(s.day)&&
+ return !!s&&typeof s==='object'&&(Object.keys(s).length===keys.length||Object.keys(s).length===keys.length+1&&Object.hasOwn(s,'timeLog')&&s.finished===true&&validTimeLog(s.timeLog))&&keys.every(k=>Object.hasOwn(s,k))&&s.revision===1&&s.role===role&&ROLES.includes(role)&&MINUTES.includes(s.minutes)&&dayOK(s.day)&&
   (s.stageId===null||typeof s.stageId==='string'&&new RegExp('^'+role+'-[a-z][a-z0-9-]{1,50}$').test(s.stageId))&&
   (s.lessonId===null||stable(s.lessonId)&&!!s.stageId)&&['exact','category','none'].includes(s.practiceKind)&&
   (s.practiceKind==='none'?s.practiceId===null&&s.practiceRoute===null:safePath(s.practiceRoute)&&!!s.stageId&&(s.practiceKind==='exact'?exactID(s.practiceId):s.practiceId===null))&&
@@ -146,6 +154,49 @@ function commitSession(role,old,next,id,version){
   if(next===null){root.localStorage.removeItem(key);return root.localStorage.getItem(key)===null}
   const raw=JSON.stringify(next);if(raw.length>2048)return false;root.localStorage.setItem(key,raw);return root.localStorage.getItem(key)===raw
  }catch{return false}
+}
+const calObj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const calMins=x=>Number.isInteger(x)&&x>=0&&x<=1440;
+function calendarEntry(S,day){
+ if(!dayOK(day)||!calObj(S?.calendar)||!calObj(S.calendar.entries))return null;
+ const entries=S.calendar.entries,exists=Object.hasOwn(entries,day),entry=exists?entries[day]:null;
+ if(exists&&(!calObj(entry)||Object.keys(entry).length!==3||!['minutes','note','type'].every(k=>Object.hasOwn(entry,k))||!calMins(entry.minutes)||typeof entry.note!=='string'||entry.note.length>1000||!['mixed','theory','practice','thesis','review'].includes(entry.type)))return null;
+ return {entry,raw:exists?JSON.stringify(entry):null}
+}
+function recordActualTime(ctx,role,old,minutes,mode,expected,id,version){
+ const blocked=message=>({ok:false,status:'blocked',message});
+ const pending=message=>({ok:false,status:'pending',message});
+ const progress=root.KVProgress,s=old?.record;
+ if(!active()||owner()!==id||scope!==id||revision!==version||!s||!validSession(s,role)||!s.finished||s.timeLog||!calMins(minutes)||minutes===0||!['new','add','replace'].includes(mode)||typeof ctx?.save!=='function')return blocked('Не удалось подтвердить закрытое занятие или введённые минуты. Ничего не записано.');
+ const S=ctx.S,priorCalendar=S?.calendar,oldDay=calendarEntry(S,s.day);
+ if(!oldDay||oldDay.raw!==expected||(oldDay.entry===null)!==(mode==='new'))return blocked('Запись календаря изменена или выбор добавления/замены не подтверждён. Обнови экран.');
+ const before=oldDay.entry?.minutes??null,target=mode==='add'?before+minutes:minutes;
+ if(!calMins(target))return blocked('Итог не может превышать 1440 минут. Сократи время или проверь существующую запись.');
+ const entry=oldDay.entry?{...oldDay.entry,minutes:target}:{minutes:target,note:'',type:'mixed'};
+ const calendar={...priorCalendar,entries:{...priorCalendar.entries,[s.day]:entry}};
+ try{
+  // Fail closed on old/unavailable adapters; never mutate if disk/live snapshots differ.
+  if(progress?.writable?.()!==true||progress?.freshFor?.(S)!==true)return blocked('Хранилище недоступно или прогресс изменён. Сначала синхронизируйся.');
+  const raw=JSON.stringify({...S,calendar}),bytes=typeof root.TextEncoder==='function'?new root.TextEncoder().encode(raw).byteLength:raw.length*3;
+  if(bytes>=950000)return blocked('Прогресс близок к лимиту хранения. Старые данные не удалены.');
+ }catch{return blocked('Не удалось проверить сохранение календаря.')}
+ const reservation={...s,timeLog:{phase:'pending',mode,minutes,before,target}};
+ if(!commitSession(role,old,reservation,id,version))return blocked('Не удалось закрепить отметку времени на этом устройстве. Календарь не изменён.');
+ const reserved=readSession(role);
+ if(reserved.raw!==JSON.stringify(reservation))return pending('Отметка времени требует сверки. Проверь календарь; повторное добавление заблокировано.');
+ let confirmed=false;
+ try{
+  if(owner()!==id||scope!==id||revision!==version||progress.writable()!==true||progress.freshFor(S)!==true||S.calendar!==priorCalendar||calendarEntry(S,s.day)?.raw!==expected)throw Error('changed');
+  S.calendar=calendar;
+  if(ctx.save()!==true||progress.writable()!==true||progress.freshFor(S)!==true)throw Error('unconfirmed');
+  confirmed=true;
+ }catch{
+  if(!confirmed&&S.calendar===calendar)S.calendar=priorCalendar;
+  return pending('Запись календаря не подтверждена. Сверь день в календаре после синхронизации: повторное добавление из этого занятия заблокировано.');
+ }
+ const final={...reservation,timeLog:{...reservation.timeLog,phase:'confirmed'}};
+ if(!commitSession(role,reserved,final,id,version))return {ok:true,status:'pending',message:'Календарь сохранён, но локальная отметка требует сверки. Повторно минуты не прибавляй.'};
+ return {ok:true,status:'saved',message:'Записано: '+s.day+' · всего '+target+' мин. Прежняя заметка и тип сохранены.'}
 }
 function makeSession(p,now=Date.now()){
  const exact=p.practice.kind==='exact'&&exactID(p.practice.id),category=p.practice.kind==='category';
@@ -257,6 +308,29 @@ function render(ctx,host,roleHint){
    const ok=saveChange(read,next,value==='ack'?'Шаг отмечен тобой; оценки не изменены.':'Шаг пропущен; он не засчитан как учебный результат.');
    const nextIndex=next.marks.indexOf('pending');if(ok&&value==='ack'&&nextIndex>=0&&open[nextIndex])navTo(open[nextIndex])
   }
+  // Offer only explicit actual time, never fill the plan duration or compute
+  // wall-clock elapsed time. The anchored date is visible before saving.
+  function timeLogView(parent,read){
+   const item=read?.record;if(!item?.finished)return;
+   const box=el(parent,'section',null,'today56-session');el(box,'h3','Записать фактическое время');
+   el(box,'p','Дата записи: '+item.day+'. Укажи только реально затраченное время; минуты плана не переносятся автоматически. Если время уже внесено в календарь, не добавляй его повторно.','today54-hint');
+   if(item.timeLog){const t=item.timeLog;el(box,'p',t.phase==='confirmed'?'Время записано: '+t.minutes+' мин; итог на дату записи был '+t.target+' мин.':'Есть неподтверждённая отметка времени. Сверь '+item.day+' в календаре; повторное добавление из этого занятия заблокировано.','today54-hint');link(box,'Открыть календарь','calendar');return}
+   const day=calendarEntry(ctx.S,item.day);
+   if(!day){el(box,'p','Запись календаря не распознана. Открой календарь и проверь её вручную.');link(box,'Календарь','calendar');return}
+   const label=el(box,'label','Фактические минуты'),input=el(label,'input');input.type='number';input.min='1';input.max='1440';input.step='1';input.value='';input.setAttribute('aria-label','Фактические минуты');
+   let mode='new';
+   if(day.entry){
+    el(box,'p','В календаре за эту дату уже записано '+day.entry.minutes+' мин. Прежняя заметка и тип сохранятся.');
+    mode='';
+    select(box,'Как учесть введённые минуты',[['','Выбери действие'],['add','Добавить только новое время'],['replace','Заменить общий итог за день']],'',v=>{mode=v});
+   }
+   button(box,'Записать время в календарь',()=>{
+    if(!canAct())return;const raw=String(input.value).trim();
+    if(!/^\d{1,4}$/.test(raw)||!['new','add','replace'].includes(mode)){notice='Введи фактические минуты и явно выбери действие.';status.textContent=notice;return}
+    const result=recordActualTime(ctx,pref.role,read,Number(raw),mode,day.raw,id,version);
+    notice=result.message;paint()
+   },true)
+  }
   if(s){
    const done=s.marks.filter(x=>x==='ack'||x==='skip').length,total=s.marks.filter(x=>x!=='none').length;
    const summary=el(body,'section',null,'today56-session');
@@ -267,7 +341,11 @@ function render(ctx,host,roleHint){
    else if(current>=0){if(open[current])openLink(summary,'Продолжить занятие →',open[current],true);else link(summary,'Проверить копию','ready',true)}
    else button(summary,'Завершить занятие',()=>{if(canAct())saveChange(read,{...s,finished:true},'Занятие закрыто по твоей отметке; оценки не изменены.')},true);
    button(summary,s.finished?'Составить новый план':'Сбросить только этот план',()=>{if(canAct()&&confirmReset())saveChange(read,null,'План удалён, учебный прогресс сохранён.')});
-  }else if(first)openLink(body,'Начать занятие →',first,true);else link(body,'Проверить копию','ready',true);
+   if(s.finished)timeLogView(body,read)
+  }else{
+   if(first)openLink(body,'Начать занятие →',first,true);else link(body,'Проверить копию','ready',true);
+   if(read.status==='valid'&&read.record.finished&&read.record.timeLog?.phase!=='confirmed')timeLogView(body,read)
+  }
   function stepState(box,i){
    if(!s)return;
    const value=s.marks[i],label=value==='ack'?'Отмечено тобой':value==='skip'?'Пропущено':value==='none'?'Не входило в закреплённый план':i===current?'Текущий шаг':'Ожидает';
@@ -329,5 +407,5 @@ function decorate(ctx,route){
   ctx.A.prepend(returnBar());ctx.A.append(returnBar());return
  }
 }
-const api={init,render,plan,preferences,decorate,readSession,validSession,makeSession,anchored};root.KVToday54=api;if(typeof module==='object'&&module.exports)module.exports=api;
+const api={init,render,plan,preferences,decorate,readSession,validSession,makeSession,anchored,recordActualTime,calendarEntry};root.KVToday54=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

@@ -23,16 +23,33 @@ const MAP={
  'i4 i32','i4 i32','i32 i5','i32 s22','i5 i32','i19 i32','i32 i23','i4 i5 s34','i5 s113','i4 i32',
  'i31','i31 i24','i31 i28','i31 i18','i31 i24','i31 i16','i16 i31','i16 i15','i20 i23','i18 i23',
  'i31 i30','i25 i26','i25 i24','i25 s100','i29 i18','i29 i24','i18 i32','i26 i32','i16 i29','i24 i28']),
+ // Stable zero-based diagnostic case IDs, matching protected bank ordering.
+ study:Object.fromEntries([
+ 's12 s65','s68 s72 s123','s15 s86 s120','s73 s119','s12 s66 s23','s39','s39','s70 s20','s75 s12','s39 s40','s3 s12 s67 s124','s1 s100','s110','s39','s72 s123',
+ 's10 s58 i8','s60 s119','s60 s59 s119','s9 s57 i7','s24 s106','s60 s20','s64 s59','s95 s97 s34 i23','s63 s24','s60',
+ 's3 s10 s58 s59 i8','s11','s10 s23','s59 s30','s16 s62 i8',
+ 's6 s44 s121 i4','s6 s46 s121 i5','s3 s6 s45 i4','s43 s5 i2','s47 i5','s47 i5','s51 s49 i5','s50 s51','s48 i5','s49 s96 i17','s45 i4','s5 s43 i2','s50','s38 s50','s43 s47 i5',
+ 's14 s78 s85 i13','s14 s85 s100 i13','s14 s81 s118 i13','s14 s83 s84 i14','s83 s84 i14','s87 i13','s82 s86 i13','s88 s118 s117 i13','s79 s88 i14','s79 s87 i13',
+ 's19 s96 i17','s17 s95','s21 s37','s97 s34','s19 s101 s122','s18','s22 s104','s89 s36','s15 s86 s120','s18 s99',
+ 's27 s94','s27 s7 i3','s27 s93','s92','s94 s36','s93 s18','s93 s18','s92','s93 s94','s93 s94',
+ 's23 s102','s23 s103','s102 s105','s102','s23 s103','s102 s105','s102','s102 s103','s102 s33','s33 s116',
+ 's28 i16 i30','s101 i31','s115 i18 i25','s117 i16 i29','i30 i24','s117 s82 i16','i24 i29','s30 i25','s117 i29','s112 s116 i19','s117 i16 i30','s28 s117 i16','s31 i24 i29','s101 i31','s100 i25'
+ ].map((v,i)=>[String(i),v.split(' ')])),
+ infra:{
+ 'net-vlan':['s47','s50','i5'],'dns-name':['s6','s45','s78','i4'],'dhcp-lease':['s44','s121','i4'],'ad-clock':['s14','s85','s100','i13'],'db-policy':['s18','s113','i5'],'linux-web':['s10','s58','s17','s95','s34','i8'],'siem-pipeline':['s30','i25','i26'],'backup-test':['s22','s104'],'soc-triage':['s31','i24','i28','i30'],'change-close':['s32','s33','i28']
+ },
  shift:{
  'morning:unusual-login':['i30','i24'],'morning:printer':['s72','s123'],'morning:domain-dns':['s45','s85','i13','i4'],'morning:mail-report':['i31','i28'],'morning:disk-alert':['s119','s23'],'morning:backup-failed':['s22','s99','s104'],'morning:maintenance':['i24','i28'],'morning:collector-gap':['i25','i24'],'morning:access-request':['s28','s117','i16'],
  'evening:vpn-outage':['s49','s50'],'evening:transfer-maintenance':['i32','i24'],'evening:admin-change':['i16','i29'],'evening:dhcp-pool':['s44','s121','i4'],'evening:portal-latency':['s34','s95','s50'],'evening:file-alert':['i18','i32'],'evening:time-drift':['s100','i25'],'evening:account-alert':['i30','i16'],'evening:handover':['s33','i28']}
 };
 const TYPE={
  terminal:'historical-simulator',net:'historical-simulator',siem:'historical-siem',
- homelab:'self-reported-homelab',cdc:'recalculated-case',shift:'recalculated-shift',soc:'scored-soc-lab'
+ study:'historical-diagnosis',infra:'current-infrastructure',homelab:'self-reported-homelab',cdc:'recalculated-case',shift:'recalculated-shift',soc:'scored-soc-lab'
 };
 const LABEL={
  'historical-simulator':'Сохранённая отметка проверки состояния симулятора (не повторная проверка)',
+ 'historical-diagnosis':'Сохранённая проверка выбора причины по наблюдению; исправление не моделируется',
+ 'current-infrastructure':'Текущая проверка состояния учебной инфраструктуры (не реальная система)',
  'historical-siem':'Сохранённая учебная проверка SIEM; текущие данные могут отличаться',
  'self-reported-homelab':'Самостоятельное подтверждение домашней работы + учебные вопросы',
  'recalculated-case':'Сверка доказательств и решений с кейсом; качество отчёта — самопроверка',
@@ -105,6 +122,25 @@ function evidence(ctx,m=media){
    add('shift',sid,l.title,'workshift50/case-'+sh.id+'--'+l.id,done,detail,{roles:[l.domain==='soc'?'soc':'sa'],reachable:!!shift&&l.arrival<=shift.time,priorityReady,score})
   }
  }
+ const simulation=m.simulations47,diagnoses=simulation?.study?.faults,ds38=state('learn38');
+ if(valid(root.KVSimulations,simulation)&&Array.isArray(diagnoses)&&diagnoses.length===100){
+  const cases=subtree(ds38,'cases');
+  for(const [i,l] of diagnoses.entries()){
+   const r=record(cases,String(i)),done=r===null?null:flag(r,'pass');
+   add('study',String(i),l[0],'study/case-'+i,done,'',{roles:['sa','soc']});
+  }
+ }
+ const infrastructure=m.infrastructure49,X=root.KVInfra49,raw=state('company49');
+ if(valid(X,infrastructure)){
+  let st=null,view=null;
+  try{st=raw===undefined?X.initial(infrastructure):raw;if(X.stateValid(infrastructure,st)===true)view=X.ticketEvidence(infrastructure,st)}catch{}
+  for(const t of infrastructure.tickets){
+   const v=view?.[t.id],ever=v?v.everVerified===true:null;
+   const done=v?v.currentVerified===true:null;
+   const detail=v?'Подтверждения '+v.read+'/'+v.total+' · '+(done?'проверено сейчас':ever?'ранее проверено, требуется повторная проверка':!v.reachable?'ожидает зависимостей':'не проверено'):'Состояние не распознано';
+   add('infra',t.id,t.title,'infra49/ticket-'+t.id,done,detail,{reachable:!!v&&v.reachable===true,everVerified:ever,currentVerified:done});
+  }
+ }
  // The 5.4 SOC summaries expose only counts and validated lesson linkage.
  try{const soc=root.KVMastery54?.socEvidence?.(S,m);for(const l of soc?.labs||[]){
   const done=!!l.result&&l.result.checked===l.result.total&&(!l.transferAvailable||!!l.transfer?.passed);
@@ -116,7 +152,7 @@ function evidence(ctx,m=media){
 }
 function next(ctx,role,stage){
  if(!['sa','soc'].includes(role)||!Array.isArray(stage?.lessons)||!stage.lessons.every(stable))return null;
- const matches=new Set(stage.lessons),rank={'historical-simulator':0,'historical-siem':1,'scored-soc-lab':2,'recalculated-case':3,'recalculated-shift':4,'self-reported-homelab':5};
+ const matches=new Set(stage.lessons),rank={'current-infrastructure':0,'historical-simulator':1,'historical-siem':2,'scored-soc-lab':3,'historical-diagnosis':4,'recalculated-case':5,'recalculated-shift':6,'self-reported-homelab':7};
  const rows=evidence(ctx).items.filter(x=>x.done===false&&x.reachable===true&&(x.type!=='recalculated-shift'||x.priorityReady===true)&&x.roles.includes(role)&&x.lessons.some(k=>matches.has(k)));
  rows.sort((a,b)=>rank[a.type]-rank[b.type]||Math.min(...a.lessons.filter(k=>matches.has(k)).map(k=>stage.lessons.indexOf(k)))-Math.min(...b.lessons.filter(k=>matches.has(k)).map(k=>stage.lessons.indexOf(k)))||a.id.localeCompare(b.id,'en',{numeric:true}));
  return rows[0]||null
@@ -134,11 +170,23 @@ function validChallenges(b){
   seen.add(q);return true;
  }))
 }
+const GAP_IDS=['s69','s74','s114'];
+function validGaps(b){
+ if(!exactKeys(b,['revision','lessons'])||b.revision!==1||!exactKeys(b.lessons,GAP_IDS))return false;
+ const seen=new Set();
+ return GAP_IDS.every(id=>{
+  const row=b.lessons[id];if(!Array.isArray(row)||row.length!==4)return false;
+  const [q,options,correct,why]=row;
+  if(!text(q,1000)||seen.has(q)||!Array.isArray(options)||options.length!==3||!options.every(o=>text(o,500))||new Set(options).size!==3||!Number.isInteger(correct)||correct<0||correct>=options.length||!text(why,1000))return false;
+  seen.add(q);return true;
+ })
+}
 function challenges(id){
  if(!stable(id)||id[0]!=='s'||!text(media?.sysadmin30?.lessons?.[+id.slice(1)]?.title,240))return [];
- const bank=media?.practice56Challenges;if(!validChallenges(bank))return [];
- const domain=Object.keys(DOMAINS).find(k=>DOMAINS[k].includes(id));if(!domain)return [];
- return bank.domains[domain].map(([q,options,correct,why],i)=>{const shift=(+id.slice(1)+i+1)%options.length;return {kind:'mc',q,options:options.slice(shift).concat(options.slice(0,shift)),correct:(correct-shift+options.length)%options.length,answer:options[correct],why,scenario:true}})
+ const bank=media?.practice56Challenges,gaps=media?.practice58Gaps;
+ const domain=Object.keys(DOMAINS).find(k=>DOMAINS[k].includes(id));
+ const rows=GAP_IDS.includes(id)&&validGaps(gaps)?[gaps.lessons[id]]:domain&&validChallenges(bank)?bank.domains[domain]:[];
+ return rows.map(([q,options,correct,why],i)=>{const shift=(+id.slice(1)+i+1)%options.length;return {kind:'mc',q,options:options.slice(shift).concat(options.slice(0,shift)),correct:(correct-shift+options.length)%options.length,answer:options[correct],why,scenario:true}})
 }
-const api={init,evidence,next,challenges,validChallenges};root.KVPractice56=api;if(typeof module==='object'&&module.exports)module.exports=api;
+const api={init,evidence,next,challenges,validChallenges,validGaps};root.KVPractice56=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
