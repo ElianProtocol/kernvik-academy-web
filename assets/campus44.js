@@ -163,7 +163,7 @@ function unit(i){
  if(i>=270){const [topic,group]=techRef(i-270),pair=media?.englishLab?.topics?.[topic],chunk=pair?.[1]?.[group];return Array.isArray(chunk?.[0])&&chunk[0].length&&[pair[0]+' · '+chunk[0][0][0],chunk[0].map(x=>x.join(' — ')).join('\n'),chunk[1],chunk[2]]}
  const pattern=patterns[Math.floor((i-30)/10)],x=verbs[i%10];if(!pattern||!x)return null;
  const [t,r,p]=pattern;
- return [t+' · '+x[0],r+'\n\n'+x[0]+' → '+x[1]+' → '+x[2]+' · '+x[5]+'.\nФорма процесса — '+(verbOverrides[i%10+':3']??x[3])+'.',p.replace(/\$(\d)/g,(_,n)=>verbOverrides[i%10+':'+n]??x[n]),media?.theory45?.translations?.[Math.floor((i-30)/10)]?.[i%10]||x[5]]
+ return [t+' · '+x[0],r+'\n\n'+x[0]+' → '+x[1]+' → '+x[2]+' · '+x[5]+'.\nФорма процесса — '+x[3]+'.'+(verbOverrides[i%10+':3']?'\nВ примере процесса — '+verbOverrides[i%10+':3']+' (искать).':''),p.replace(/\$(\d)/g,(_,n)=>verbOverrides[i%10+':'+n]??x[n]),media?.theory45?.translations?.[Math.floor((i-30)/10)]?.[i%10]||x[5]]
 }
 function english(root,id,v,save){
  if(id==='en'){
