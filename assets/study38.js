@@ -52,10 +52,7 @@ function decorate(ctx,route){
  }
  if(route==='settings'){const b=A.querySelector('#resetProgress');if(b)b.addEventListener('click',ev=>{try{if(window.KVProgress?.writable?.()===false||window.KVProgress?.freshFor?.(S)===false){ev.stopImmediatePropagation();alert('Прогресс изменился или хранилище недоступно. Обнови страницу перед сбросом.');return}if(prompt('Для сброса введи СБРОС. Сначала будет создана локальная копия.')!=='СБРОС'){ev.stopImmediatePropagation();return}if(window.KVProgress?.writable?.()!==true||window.KVProgress?.freshFor?.(S)!==true){ev.stopImmediatePropagation();alert('Прогресс изменился во время подтверждения. Сброс отменён.');return}snapshot(S)}catch{ev.stopImmediatePropagation();alert('Не удалось создать копию. Сброс отменён.')}},true)}
  if(route==='ready')link(A,'Проверка перед работой','study/offline',true);
- if(route==='lesson'||/^sysadmin\/lesson-/.test(path)||/^study\/read-/.test(path)||/^english\/day/.test(path)){
-  const content=A.querySelector('.reader38')||A.querySelector('.sa30')||A;
-  reader(ctx,content,path,state(S))
- }
+
 }
 // Older highlights store a paragraph index and exact quote. Compact reading
 // changes DOM order, so recover an unambiguous exact quote without rewriting
@@ -67,49 +64,94 @@ function highlightTarget53(texts,index,quote){
  const candidates=Array.from(texts).filter(matches);
  return candidates.length===1?candidates[0]:null;
 }
+
+// Read only actual lesson theory. Answers and controls are not narration targets.
+const readSkip57='[data-reader57="skip"],.readbar38,#quiz,#quizbox,#task,.sa-question,.recall47,.feedback,.mem-lesson-add,.bookControls39,.popup38,.lesson-nav,form';
+function readerTexts57(host){
+ return Array.from(host.querySelectorAll('p,li')).filter(p=>!p.closest(readSkip57)&&!p.querySelector('p,input,button,li,textarea')&&String(p.textContent||'').trim().length>15)
+}
+const anchor57=n=>{let h=2166136261;const t=String(n?.textContent||'').trim().replace(/\s+/g,' ');for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(16).padStart(8,'0')};
+function validPosition57(p){return p?.revision===1&&Object.keys(p).length===4&&/^[a-f0-9]{8}$/.test(p.anchor)&&Number.isInteger(p.index)&&p.index>=0&&p.index<10000&&Number.isFinite(p.offset)&&p.offset>=0&&p.offset<=1}
+function positionTarget57(texts,p){
+ if(!validPosition57(p))return null;
+ const matches=Array.from(texts).filter(n=>anchor57(n)===p.anchor);
+ if(matches.length===1)return matches[0];return matches.length>1&&matches.includes(texts[p.index])?texts[p.index]:null
+}
 function reader(ctx,host,key,v){
  const bar=el(host,'details',null,'readbar38 card');host.prepend(bar);
  const summary=el(bar,'summary','Читалка'),tools=row(bar),out=el(bar,'p');out.setAttribute('role','status');
- const texts=Array.from(host.querySelectorAll('p,li')).filter(p=>!bar.contains(p)&&!p.querySelector('input,button,li,textarea')&&p.textContent.length>15);
- const words=texts.filter(p=>!p.closest('details')).map(p=>p.textContent).join(' '),minutes=Math.max(1,Math.ceil(words.split(/\s+/).length/175));
- const write=()=>save38(ctx,v);
- function style(){texts.forEach(p=>{p.style.fontSize=[16,19,22,25][v.size??1]+'px';p.style.lineHeight=[1.45,1.75,2][v.spacing??1]})}
- select(tools,'Текст',['16','19','22','25'],v.size??1,i=>{v.size=i;style();write()});select(tools,'Интервал',['1,45','1,75','2'],v.spacing??1,i=>{v.spacing=i;style();write()});style();
+ const texts=()=>readerTexts57(host),visible=()=>texts().filter(p=>p.getClientRects().length>0);
+ const canWrite=()=>{try{return window.KVProgress?.writable?.()!==false&&window.KVProgress?.freshFor?.(ctx.S)!==false}catch{return false}};
+ const write=()=>{try{save38(ctx,v);return window.KVProgress?.writable?.()!==false}catch{return false}};
+ const report=ok=>out.textContent=ok?'Сохранено.':'Сохранение не подтверждено. Проверь прогресс или сохрани копию.';
+ function style(){texts().forEach(p=>{p.style.fontSize=[16,19,22,25][v.size??1]+'px';p.style.lineHeight=[1.45,1.75,2][v.spacing??1]})}
+ const size=select(tools,'Текст',['16','19','22','25'],v.size??1,i=>{if(!canWrite()){size.value=v.size??1;report(false);return}v.size=i;style();report(write())});
+ const spacing=select(tools,'Интервал',['1,45','1,75','2'],v.spacing??1,i=>{if(!canWrite()){spacing.value=v.spacing??1;report(false);return}v.spacing=i;style();report(write())});
  let selection='',node;
- function explain(ev){const word=String(getSelection()).trim();if(!word||!host.contains(ev.target)||bar.contains(ev.target))return;const found=terms.find(x=>x[0].toLowerCase()===word.toLowerCase());if(!found)return;const popup=el(host,'div',found.join(' — '),'popup38 card');btn(popup,'Закрыть',()=>popup.remove());setTimeout(()=>popup.remove(),12000)}
+ const dict=media.glossary||[],l=key.startsWith('study/')?lesson(+key.split('-')[1]):key.startsWith('sysadmin/')?media.sysadmin30?.lessons?.[+key.split('-')[1]]:null,terms=[...(l?.terms||[]),...dict];
+ function explain(ev){const word=String(getSelection()).trim();if(!word||!texts().some(p=>p.contains(ev.target)))return;const found=terms.find(x=>x[0].toLowerCase()===word.toLowerCase());if(!found)return;const popup=el(host,'div',found.join(' — '),'popup38 card');btn(popup,'Закрыть',()=>popup.remove());setTimeout(()=>popup.remove(),12000)}
  host.addEventListener('dblclick',explain);
- function pick(){const s=getSelection();if(!s?.isCollapsed&&host.contains(s?.anchorNode)&&!bar.contains(s.anchorNode)){selection=s.toString().trim().slice(0,800);node=texts.find(p=>p.contains(s.anchorNode));out.textContent='Выбрано · '+selection.slice(0,60)}}
+ function pick(){const s=getSelection();if(!s?.isCollapsed&&host.contains(s?.anchorNode)&&!bar.contains(s.anchorNode)){const p=texts().find(p=>p.contains(s.anchorNode)&&p.contains(s.focusNode));if(!p){selection='';node=null;return}selection=s.toString().trim().slice(0,800);node=p;out.textContent='Выбрано · '+selection.slice(0,60)}}
  document.addEventListener('selectionchange',pick);
  function mark(p,t,color){
-  if(!p||!t)return false;const walk=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;
+  if(!p||!t||!Number.isInteger(color)||color<0||color>2)return false;const walk=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;
   while(n=walk.nextNode()){const k=n.data.indexOf(t);if(k<0||n.parentElement.closest('mark'))continue;const r=new Range();r.setStart(n,k);r.setEnd(n,k+t.length);const m=document.createElement('mark');m.style.background=['#f9d675','#80e4c2','#c6abff'][color];m.style.color='#132131';r.surroundContents(m);return true}return false
  }
- const list=()=>v.highlights?.[key]||[];
- for(const [i,t,c] of list())mark(highlightTarget53(texts,i,t),t,c);
- for(const [i,t] of ['Жёлтый','Мятный','Сиреневый'].entries())btn(tools,t,()=>{if(!mark(node,selection,i)){out.textContent='Выдели фразу внутри одного абзаца.';return}v.highlights??={};(v.highlights[key]??=[]).push([texts.indexOf(node),selection,i]);write();out.textContent='Выделение сохранено.'});
- btn(tools,'В карточки',()=>{if(!selection){out.textContent='Сначала выдели фразу в уроке.';return}const q=prompt('Вопрос для карточки',selection.slice(0,45));if(q?.trim()){v.cards??=[];v.cards.push({q:q.slice(0,200),a:selection,key});write();out.textContent='Добавлено в «Мои карточки».'}});link(tools,'Мои карточки','study/cards');
- const dict=media.glossary||[],l=key.startsWith('study/')?lesson(+key.split('-')[1]):key.startsWith('sysadmin/')?media.sysadmin30?.lessons[+key.split('-')[1]]:null;
- const terms=[...(l?.terms||[]),...dict];const query=el(bar,'input');query.placeholder='Термин из текста';query.setAttribute('aria-label','Найти определение');
+ const list=()=>Array.isArray(v.highlights?.[key])?v.highlights[key]:[];
+ function highlights(){const pool=texts();for(const item of list())if(Array.isArray(item)){const [i,t,c]=item;const target=highlightTarget53(pool,i,t);if(target&&!Array.from(target.querySelectorAll('mark')).some(m=>m.textContent===t))mark(target,t,c)}}
+ for(const [i,t] of ['Жёлтый','Мятный','Сиреневый'].entries())btn(tools,t,()=>{if(!canWrite()){report(false);return}const pool=texts();if(!pool.includes(node)||!mark(node,selection,i)){out.textContent='Выдели фразу внутри одного абзаца.';return}v.highlights??={};(v.highlights[key]??=[]).push([pool.indexOf(node),selection,i]);report(write())});
+ btn(tools,'В карточки',()=>{if(!selection||!texts().includes(node)){out.textContent='Сначала выдели фразу в уроке.';return}if(!canWrite()){report(false);return}const q=prompt('Вопрос для карточки',selection.slice(0,45));if(q?.trim()&&canWrite()){v.cards??=[];v.cards.push({q:q.slice(0,200),a:selection,key});report(write())}});link(tools,'Мои карточки','study/cards');
+ const query=el(bar,'input');query.placeholder='Термин из текста';query.setAttribute('aria-label','Найти определение');
  btn(bar,'Что значит?',()=>{const t=(query.value.trim()||selection).toLowerCase();const found=t&&(terms.find(x=>x[0].toLowerCase()===t)||terms.find(x=>x[0].toLowerCase().includes(t)));out.textContent=found?found[0]+' — '+found[1]:'Выдели термин или введи его вручную. Больше определений в справочнике.'});
  link(bar,'Справочник','shift/book');
- btn(tools,'Объясни проще',()=>{const ib=ctx.C.lessons.find(x=>'lesson/'+x.id===key);out.textContent=l?l.terms.slice(0,3).map(x=>x.join(' — ')).join('. ')+'. Пример. '+l.practice[2]:ib?.example||texts[0]?.textContent||'Открой справочник'});
- btn(tools,'Озвучить',()=>{const ss=window.speechSynthesis,voice=ss?.getVoices().find(x=>x.localService&&x.lang.startsWith('ru'));if(!voice){out.textContent='Локальный русский голос не найден. Проверь настройки синтеза речи устройства.';return}ss.cancel();for(const t of words.match(/.{1,170}(?:\s|$)/gu)||[]){const u=new SpeechSynthesisUtterance(t);u.voice=voice;u.lang=voice.lang;ss.speak(u)}});
+ btn(tools,'Объясни проще',()=>{const ib=ctx.C.lessons.find(x=>'lesson/'+x.id===key);out.textContent=l?l.terms.slice(0,3).map(x=>x.join(' — ')).join('. ')+'. Пример. '+l.practice[2]:ib?.example||visible()[0]?.textContent||'Открой справочник'});
+ btn(tools,'Озвучить открытую теорию',()=>{const ss=window.speechSynthesis,voice=ss?.getVoices().find(x=>x.localService&&x.lang.startsWith('ru'));if(!voice){out.textContent='Локальный русский голос не найден. Проверь настройки синтеза речи устройства.';return}const words=visible().map(p=>p.textContent).join(' ');if(!words){out.textContent='Открой теорию. Ответы проверок не озвучиваются.';return}ss.cancel();for(const t of words.match(/.{1,170}(?:\s|$)/gu)||[]){const u=new SpeechSynthesisUtterance(t);u.voice=voice;u.lang=voice.lang;ss.speak(u)}});
  btn(tools,'Режим книги',()=>KV39.book(host));btn(tools,'Стоп',()=>window.speechSynthesis?.cancel());
- const posKey='kv-position38:'+owner()+':'+key;
- const fraction=()=>Math.min(1,scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight));
- let last=+localStorage.getItem(posKey)||0;
- const display=()=>summary.textContent='Читалка · осталось около '+Math.ceil(minutes*(1-fraction()))+' мин';
- if(last>.01)btn(tools,'К месту чтения',()=>{bar.open=false;scrollTo(0,last*(document.documentElement.scrollHeight-innerHeight))},true);
- function remember(){if(location.hash.slice(1)!==key||!bar.isConnected)return;display();try{localStorage.setItem(posKey,String(fraction()))}catch{}}
- display();window.addEventListener('scroll',remember,{passive:true});cleanup=()=>{host.removeEventListener('dblclick',explain);window.removeEventListener('scroll',remember);document.removeEventListener('selectionchange',pick);window.speechSynthesis?.cancel()}
+ let identity=null,saved=null,legacy=0;try{identity=owner();if(identity){const raw=JSON.parse(localStorage.getItem('kv-position57:'+identity+':'+key)||'null');saved=validPosition57(raw)?raw:null;const x=Number(localStorage.getItem('kv-position38:'+identity+':'+key));legacy=Number.isFinite(x)&&x>=0&&x<=1?x:0}}catch{}
+ const posKey=identity?'kv-position57:'+identity+':'+key:null,oldKey=identity?'kv-position38:'+identity+':'+key:null;
+ function place(){const pool=visible(),edge=100;const node=pool.find(p=>{const r=p.getBoundingClientRect();return r.bottom>edge&&r.top<Math.min(innerHeight,edge+100)});if(!node)return null;const r=node.getBoundingClientRect();return {revision:1,anchor:anchor57(node),index:texts().indexOf(node),offset:Math.max(0,Math.min(1,(edge-r.top)/Math.max(1,r.height)))}}
+ function display(){const pool=visible(),words=pool.reduce((n,p)=>n+p.textContent.trim().split(/\s+/).length,0),current=place(),idx=current?pool.indexOf(positionTarget57(texts(),current)):-1,remaining=idx<0?words:pool.slice(idx).reduce((n,p)=>n+p.textContent.trim().split(/\s+/).length,0);const t='Читалка · открытый текст'+(words?' · около '+Math.max(1,Math.ceil(remaining/175))+' мин':'');if(summary.textContent!==t)summary.textContent=t}
+ let armed=0,lastStored=saved?JSON.stringify(saved):'',lastWrite=0;
+ function arm(ev){if(ev.isTrusted===false||location.hash.slice(1)!==key)return;const control=ev.target?.closest?.('button,a,input,select,textarea,summary,[contenteditable=true]');if(ev.type==='keydown'&&!['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(ev.key))return;if(control&&!control.closest?.('.bookControls39'))return;armed=Date.now()+2500}
+ function remember(){
+  if(!bar.isConnected||location.hash.slice(1)!==key)return;display();if(!posKey||Date.now()>armed||Date.now()-lastWrite<180)return;
+  const p=place();if(!validPosition57(p))return;const raw=JSON.stringify(p);if(raw===lastStored)return;
+  try{if(owner()!==identity)return;localStorage.setItem(posKey,raw);saved=p;lastStored=raw;lastWrite=Date.now();const height=document.documentElement.scrollHeight-innerHeight;if(height>0&&!document.body.classList.contains('reading39'))localStorage.setItem(oldKey,String(Math.max(0,Math.min(1,scrollY/height))))}catch{}
+ }
+ if(saved||legacy>.01)btn(tools,'К месту чтения',()=>{
+  armed=0;bar.open=false;const target=positionTarget57(texts(),saved);
+  if(target){for(let d=target.closest('details');d;d=d.parentElement?.closest('details'))d.open=true;if(!target.getClientRects().length){out.textContent='Открой раздел с сохранённым абзацем. Старое место сохранено.';return}const r=target.getBoundingClientRect(),delta=r.top+saved.offset*r.height-100;if(document.body.classList.contains('reading39'))host.scrollTop+=delta;else scrollTo(0,scrollY+delta)}
+  else if(legacy>.01)scrollTo(0,legacy*Math.max(0,document.documentElement.scrollHeight-innerHeight));else out.textContent='Сохранённый абзац не найден в открытом разделе. Старое место сохранено.'
+ },true);
+ function refresh(){style();highlights();display();if(!bar.isConnected)window.speechSynthesis?.cancel()}
+ refresh();
+ const observe=typeof MutationObserver==='function'?new MutationObserver(records=>{if(records.some(r=>!bar.contains(r.target))){window.speechSynthesis?.cancel();refresh()}}):null;
+ observe?.observe(host,{childList:true,subtree:true,attributes:true,attributeFilter:['data-reader57','open']});
+ for(const type of ['wheel','touchstart','pointerdown','keydown'])window.addEventListener(type,arm,{passive:true});
+ window.addEventListener('scroll',remember,{passive:true});host.addEventListener('scroll',remember,{passive:true});
+ return ()=>{observe?.disconnect();host.removeEventListener('dblclick',explain);host.removeEventListener('scroll',remember);window.removeEventListener('scroll',remember);for(const type of ['wheel','touchstart','pointerdown','keydown'])window.removeEventListener(type,arm);document.removeEventListener('selectionchange',pick);window.speechSynthesis?.cancel()}
 }
+// Called after guide construction; English quiz switches are in-place and
+// temporarily remove data-unit, so never attach a reader to answer screens.
+function attachReader(ctx,route){
+ const {A,S}=ctx,path=location.hash.slice(1);
+ if(route==='lesson'||/^sysadmin\/lesson-\d+$/.test(path)||/^study\/read-\d+$/.test(path)){
+  const content=A.querySelector('.reader38')||A.querySelector('.sa-reading')||A.querySelector('.reading');if(content)cleanup=reader(ctx,content,path,state(S));return
+ }
+ if(!/^english\/(?:day|it)\d+$/.test(path))return;
+ const host=A.querySelector('#en-body');if(!host)return;let dispose=()=>{};
+ function refresh(){if(host.dataset.unit!==path.split('/')[1]){dispose();dispose=()=>{};return}if(!host.querySelector('.readbar38')){dispose();dispose=reader(ctx,host,path,state(S))}}
+ refresh();const watch=typeof MutationObserver==='function'?new MutationObserver(refresh):null;watch?.observe(host,{attributes:true,attributeFilter:['data-unit']});
+ cleanup=()=>{watch?.disconnect();dispose()}
+}
+
 const pages=[['','Сегодня'],['base','IT-фундамент'],['fix','Диагностика'],['map','Карьера'],['exam','Экзамены'],['stats','Аналитика'],['cards','Карточки'],['offline','Офлайн']];
 const tracks=['Help Desk','Junior SysAdmin','SOC L1','Сети','Linux','Windows Server','Итоговая аттестация'];
 function render(ctx,id=''){
  const {A,S}=ctx;A.replaceChildren();const root=div(A,'dash20 hub36 pro37 learn38'),head=div(root,'card pad37'),v=state(S),write=()=>save38(ctx,v);
  const idx=+id.split('-')[1],go=t=>location.hash='study'+(t?'/'+t:''),refresh=()=>render(ctx,id);
  el(head,'div','KERNVIK   /   '+(window.KVRelease?.version||''),'eyebrow');el(head,'h1','Учебный центр');const nav=row(head);
- for(const [k,t] of pages)link(nav,t,'study'+(k?'/'+k:''),id===k);
+ for(const [k,t] of pages)link(nav,t,'study'+(k?'/'+k:''),id===k||k===''&&/^today-(?:soc|sa)$/.test(id));
  const done=i=>!!v.done?.[i],solved=i=>v.cases?.[i]?.pass,nDone=syllabus.filter((_,i)=>done(i)).length;
  if(faults.length!==100&&(id==='fix'||id.startsWith('case-'))){const b=box(root,'Нужна защищённая копия диагностики');el(b,'p','Ранее выполненные решения и прогресс сохранены. С интернетом обнови офлайн-копию, чтобы открыть полный набор задач.');link(b,'Без интернета','ready',true);return;}
  function set(k,x){v[k]=x;write()}
@@ -127,14 +169,15 @@ function render(ctx,id=''){
   for(const ref of l.refs||[]){
    const n=Number(ref.slice(1)),src=ref.startsWith('d')?media.dstu27?.textbook?.[n]:ctx.C.lessons.find(x=>x.id===n);
    if(!src)continue;
-   const expanded=el(b,'details');el(expanded,'summary','Подробнее · '+src.title);
-   for(const section of src.sections||[]){el(expanded,'h3',section.title||section[0]);const body=section.text||section[1];for(const text of Array.isArray(body)?body:String(body||'').split('\n\n'))el(expanded,'p',text)}
+   const expanded=el(b,'details');el(expanded,'summary','Связанный материал · '+src.title);
+   const isD=ref.startsWith('d'),canonical=isD?'dstu/read/'+n+'/0':'lesson/'+n;
+   const available=!isD||window.KVDstu?.valid?.(media.dstu27)===true&&window.KVDstu?.readable?.(media.dstu27)===true;
+   if(available)link(expanded,'Открыть полную главу',canonical);else{el(expanded,'p','Полная глава недоступна в этой копии. Ниже сохранённый справочный фрагмент.');for(const section of src.sections||[]){el(expanded,'h3',section.title||section[0]);const body=section.text||section[1];for(const text of Array.isArray(body)?body:String(body||'').split('\n\n'))el(expanded,'p',text)}}
   }
   el(b,'h3','Частая ошибка');el(b,'p',l.error.join(' · '));
-  const exercise=el(b,'details');el(exercise,'summary',l.independent[0]);el(exercise,'p',l.independent[1]);
-  const practice=box(root,'Практическая проверка');el(practice,'p',l.practice[0]);const a=el(practice,'input');a.placeholder='Введи ответ';const msg=el(practice,'p');
-  const norm=t=>t.trim().toLowerCase().replace(/\s+/g,' ');
-  btn(practice,'Проверить',()=>{if(!a.value.trim())return;const ok=l.practice[1].some(t=>norm(t)===norm(a.value));v.first??={};v.first[idx]??={ok,date:today()};if(ok){v.done??={};v.done[idx]=today();msg.textContent='✓ Зачтено. '+l.practice[2]}else msg.textContent='Проверь формулировку. Образец ответа — '+l.practice[1][0];write()},true);
+  const exercise=el(b,'details');exercise.setAttribute('data-reader57','skip');el(exercise,'summary',l.independent[0]);el(exercise,'p',l.independent[1]);
+  const practice=box(root,'Практическая проверка');el(practice,'p',l.practice[0]);const a=el(practice,'input');a.placeholder='Введи ответ';const msg=el(practice,'p',v.done?.[idx]?'✓ Практика ранее зачтена':'');msg.setAttribute('role','status');
+  btn(practice,'Проверить',()=>{if(!a.value.trim())return;if(typeof window.KVWork?.saAnswerMatches!=='function'){msg.textContent='Проверка синтаксиса недоступна. Обнови копию; прежние отметки сохранены.';return}const ok=window.KVWork.saAnswerMatches(a.value,l.practice[1]);v.first??={};v.first[idx]??={ok,date:today()};if(ok){v.done??={};v.done[idx]=today();msg.textContent='✓ Зачтено. '+l.practice[2]}else msg.textContent='Проверь формулировку. Образец ответа — '+l.practice[1][0];write()},true);
   const r=row(practice);link(r,'Полный урок','sysadmin/lesson-'+i);link(r,'Карта','study/base');if(idx<74)link(r,'Дальше','study/read-'+(idx+1),true);return
  }
  if(id==='fix'){
@@ -235,7 +278,7 @@ function render(ctx,id=''){
  }
  // The unified daily planner is primary; the previous IT-foundation day
  // remains reachable with all of its controls and existing progress.
- const todayPlan=id===''?window.KVToday54?.render?.(ctx,root):null;
+ const roleHint=/^today-(soc|sa)$/.exec(id)?.[1];const todayPlan=id===''||roleHint?window.KVToday54?.render?.(ctx,root,roleHint):null;
  const legacy=todayPlan?el(root,'details',null,'legacy-today54 card'):root;
  if(todayPlan)el(legacy,'summary','Прежний план IT-фундамента и настройки дня');
  const b=box(legacy,(todayPlan?'План IT-фундамента':'Сегодня')+' · '+new Date().toLocaleDateString('ru-RU')),r=row(b);
@@ -251,5 +294,5 @@ function render(ctx,id=''){
  const pending=[chosen,...order.filter(x=>x!==chosen)].filter(x=>!done(x));const months=planMonths53();for(let i=0;i<months.length;i++){const a=pending.slice(Math.ceil(i*pending.length/6),Math.ceil((i+1)*pending.length/6)),d=el(plan,'details');el(d,'summary',months[i].toLocaleDateString('ru-RU',{month:'long',year:'numeric'})+' · '+a.length+' тем');a.forEach(k=>tile(d,name(k),done(k)?'Зачтено':'Открыть','study/read-'+k))}
  const l=box(root,'Настройка главной');select(l,'Быстрый доступ',['Все разделы','Только курсы','Курсы и статистика'],v.layout||0,x=>set('layout',x));link(row(l),'Цвет и порядок курсов','hub/style')
 }
-return {highlightTarget53,planMonths53,get faults(){return faults},lesson,render,index,decorate,init:m=>{media=m||{};faults=window.KVSimulations?.valid(media.simulations47)?media.simulations47.study.faults:[]}}
+return {highlightTarget53,readerTexts57,anchor57,validPosition57,positionTarget57,attachReader,planMonths53,get faults(){return faults},lesson,render,index,decorate,init:m=>{media=m||{};faults=window.KVSimulations?.valid(media.simulations47)?media.simulations47.study.faults:[]}}
 })();

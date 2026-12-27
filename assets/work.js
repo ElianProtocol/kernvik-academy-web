@@ -68,7 +68,7 @@ function ready(A,backup,{C}={}){
  });
  async function refresh22(){
   const v=await KVPrivateCache.details(owner);
-  const prior=await window.KVPrivateRecoveryInfo?.().catch(()=>null);recover.hidden=!prior;
+  const prior=await window.KVPrivateRecoveryInfo?.().catch(()=>null);recover.hidden=!prior;archiveCurrent.hidden=!v;archivePrevious.hidden=!prior;
   const budget=await navigator.storage?.estimate?.().catch(()=>null);
   const kept=await navigator.storage?.persisted?.().catch(()=>false);
   let q=0,count=0;
@@ -114,6 +114,12 @@ function ready(A,backup,{C}={}){
   message.textContent='Проверяю предыдущую копию…';try{const result=await window.KVPrivateRestorePrevious(pw);if(result?.restored&&!result.reloaded){message.textContent='Предыдущая копия восстановлена. Перезапуск отложен: сохранение прогресса не подтверждено. Экспортируй прогресс и перезапусти Академию безопасно.';await refresh22()}}catch{message.textContent='Восстановление не выполнено. Проверь пароль, доступ к аккаунту, целостность копии и свободное место.'}
  });
  recover.hidden=true;
+ const archiveCurrent=button22('Скачать зашифрованный архив курса',async()=>{if(typeof window.KVPrivateExportArchive!=='function')return;try{await window.KVPrivateExportArchive('current');message.textContent='Запрошена загрузка архива зашифрованной учебной копии. Храни файл .kvbackup отдельно от данных сайта; пароль копии нужен для восстановления. Прогресс и видео в него не входят.'}catch{message.textContent='Не удалось скачать зашифрованный архив. Проверь доступ к аккаунту и размер копии.'}});
+ const archivePrevious=button22('Скачать архив предыдущей копии',async()=>{try{await window.KVPrivateExportArchive('previous');message.textContent='Запрошена загрузка предыдущей зашифрованной копии. После смены пароля может потребоваться старый пароль.'}catch{message.textContent='Не удалось скачать предыдущую копию.'}});
+ archiveCurrent.hidden=true;archivePrevious.hidden=true;
+ const archiveBox=el(panel,'details'),archiveSummary=el(archiveBox,'summary','Восстановить из файла .kvbackup');el(archiveBox,'p','Этот архив хранится отдельно от браузера. После полной очистки данных сайта сначала войди в тот же аккаунт с интернетом. Для проверки файла понадобится пароль исходной учебной копии. Прогресс и скачанные видео сохраняются отдельно.');
+ const archiveLabel=el(archiveBox,'label','Файл зашифрованной учебной копии'),archiveFile=el(archiveLabel,'input');archiveFile.type='file';archiveFile.accept='.kvbackup';const archivePwLabel=el(archiveBox,'label','Пароль архивной копии'),archivePw=el(archivePwLabel,'input');archivePw.type='password';archivePw.autocomplete='off';
+ const archiveRestore=el(archiveBox,'button','Проверить и восстановить архив',async e=>{const btn=e.currentTarget;if(window.KVProgress?.writable?.()!==true){message.textContent='Сохранение прогресса не подтверждено; сначала экспортируй его.';return}const file=archiveFile.files?.[0],pw=archivePw.value;if(!file||!pw){message.textContent='Выбери файл .kvbackup и введи пароль исходной копии.';return}archiveFile.value='';archivePw.value='';btn.disabled=true;message.textContent='Проверяю архив…';try{const result=await window.KVPrivateImportArchive(file,pw);if(result?.restored&&!result.reloaded){message.textContent='Архив восстановлен. Перезапуск отложен: экспортируй прогресс и перезапусти Академию безопасно.';await refresh22()}}catch(err){message.textContent=err?.code==='cancelled'?'Восстановление отменено. Копии не изменены.':'Архив не восстановлен. Проверь файл, аккаунт, пароль исходной копии и свободное место.'}finally{btn.disabled=false}});archiveRestore.type='button';
  const reloadAfterRefresh=button22('Перезапустить Академию',async()=>{
   if(window.KVProgress?.writable?.()===false){message.textContent='Сохранение не подтверждено. Сначала экспортируй прогресс.';return}
   location.reload();
@@ -489,9 +495,14 @@ function english(A,S,save){
   if(back)btn(root,'← Назад',back);
   window.scrollTo(0,0);
  }
+ function navigateEnglish(part,render){const next='#english'+(part?'/'+part:'');if(location.hash===next)render();else location.hash=next}
+ function goDay(i){navigateEnglish('day'+i,()=>day(i))}
+ function goLesson(i){navigateEnglish('it'+i,()=>lesson(i))}
+ function goStart(){navigateEnglish('',start)}
+ function goIT(){navigateEnglish('it',home)}
  function grade(i){return englishData[i].quiz.filter((_,j)=>status['g'+i+'-'+j]===1).length}
  function home(){
-  reset(beginner?start:null);
+  reset(beginner?goStart:null);
   if(!beginner)el(root,'p','Для курса с нуля обнови офлайн-копию в меню облака при подключении к сети.');
   el(root,'h2','Английский для ИБ');
   const total=score(all),weak=missed();
@@ -499,7 +510,7 @@ function english(A,S,save){
   const meter=el(root,'progress');meter.max=all.length;meter.value=total;
   el(root,'p','Начни с правила и трёх заданий. Затем прочитай примеры и проверь восемь слов в обе стороны.');
   const next=englishData.findIndex((l,i)=>grade(i)<l.quiz.length||score(all.filter(x=>x.i===i))<l.words.length);
-  btn(root,next<0?'Повторить курс':'Открыть урок '+(next+1),()=>lesson(Math.max(0,next)),true);
+  btn(root,next<0?'Повторить курс':'Открыть урок '+(next+1),()=>goLesson(Math.max(0,next)),true);
   btn(root,'Все термины',()=>vocab(all,home));
   if(readings.length){
    const done=readings.reduce((n,r,i)=>n+readingScore(i,0)+readingScore(i,1),0);
@@ -508,12 +519,12 @@ function english(A,S,save){
   if(weak.length)btn(root,'Повторить ошибки · '+weak.length,()=>practice(weak,home,false));
   englishData.forEach((l,i)=>{
    const row=el(root,'div');row.className='en-line';
-   btn(row,(i+1)+'. '+l.intro[0],()=>lesson(i));
+   btn(row,(i+1)+'. '+l.intro[0],()=>goLesson(i));
    el(row,'small','Грамматика '+grade(i)+'/3 · Слова '+score(all.filter(x=>x.i===i))+'/8');
   });
  }
  function lesson(i){
-  reset(home);root.dataset.unit='it'+i;
+  reset(goIT);root.dataset.unit='it'+i;
   const l=englishData[i], [title,rule,text,...samples]=l.intro;
   el(root,'h2',title);
   // A validated basic course and the guide supply the canonical grammar links.
@@ -525,7 +536,7 @@ function english(A,S,save){
   const back=()=>lesson(i);
   btn(root,'Проверить правило · '+grade(i)+'/3',()=>quiz(l.quiz.map(([prompt,answer,a,b,explain],j)=>({prompt,answer,options:[answer,a,b],explain,key:'g'+i+'-'+j})),back,()=>vocab(all.filter(x=>x.i===i),back)),true);
   btn(root,'Слова урока',()=>vocab(all.filter(x=>x.i===i),back));
-  if(i+1<englishData.length)btn(root,'Следующий урок →',()=>lesson(i+1));
+  if(i+1<englishData.length)btn(root,'Следующий урок →',()=>goLesson(i+1));
  }
  function readingScore(i,j){
   return readings[i].parts[j].quiz.filter((_,k)=>status['r'+i+'-'+j+'-'+k]===1).length;
@@ -689,22 +700,22 @@ function english(A,S,save){
   el(root,'h2','С нуля · '+days.filter((_,i)=>done(i)).length+' из 30');
   const bar=el(root,'progress');bar.max=tasks.length;bar.value=score(tasks);
   el(root,'p','Один урок в день. Прочитай правило, повтори за диктором и реши 8 заданий. Урок зачтётся, когда исправишь все ошибки.');
-  btn(root,next<0?'Перейти к английскому для ИБ':(score(tasks)||errors().length?'Продолжить':'Начать')+' · '+days[next].title,next<0?home:()=>day(next),true);
+  btn(root,next<0?'Перейти к английскому для ИБ':(score(tasks)||errors().length?'Продолжить':'Начать')+' · '+days[next].title,next<0?goIT:()=>goDay(next),true);
   if(errors().length)btn(root,'Разобрать ошибки · '+errors().length,()=>run(errors(),start));
-  btn(root,'Английский для ИБ · 500 терминов и разборы',home);
+  btn(root,'Английский для ИБ · 500 терминов и разборы',goIT);
   units.forEach((unit,u)=>{
    const block=el(root,'details');block.className='en-case';block.open=u===Math.floor(next/5);
    const from=u*5,group=days.slice(from,from+5);
    el(block,'summary',(u+1)+'. '+unit+' · '+group.filter((_,j)=>done(from+j)).length+'/5');
    group.forEach((d,j)=>{
     const i=from+j;
-    btn(block,(i+1)+'. '+d.title+'   '+(done(i)?'✓':score(keys(i))+'/8'),()=>day(i)).className='basic-day';
+    btn(block,(i+1)+'. '+d.title+'   '+(done(i)?'✓':score(keys(i))+'/8'),()=>goDay(i)).className='basic-day';
    });
    btn(block,'Повторить блок · 10 заданий',()=>run(shuffle(group.flatMap((_,j)=>[keys(from+j)[4],shuffle(keys(from+j).filter(t=>t.n!==4))[0]])),start));
   });
  }
  function day(i){
-  reset(start);root.dataset.unit='day'+i;
+  reset(goStart);root.dataset.unit='day'+i;
   const d=days[i],base=26+i*7;
   el(root,'small','Урок '+(i+1)+' / 30 · '+units[Math.floor(i/5)]);
   el(root,'h2',d.title);
@@ -734,7 +745,7 @@ function english(A,S,save){
   });
   el(root,'h3','Скажи вслух');el(root,'p',d.say);
   btn(root,done(i)?'Повторить задания':'К практике',()=>exercise(i),true);
-  btn(root,'Все уроки',start);
+  btn(root,'Все уроки',goStart);
  }
  function exercise(i){
   const list=keys(i);
@@ -750,9 +761,9 @@ function english(A,S,save){
     if(retry.length)btn(root,'Исправить ошибки · '+retry.length,()=>run(retry,back,lessonIndex),true);
     else if(lessonIndex!=null){
      el(root,'p','Урок пройден. Попробуй ещё раз сказать вслух фразу из урока по памяти.');
-     btn(root,lessonIndex<29?'Дальше · '+days[lessonIndex+1].title:'Английский для ИБ',lessonIndex<29?()=>day(lessonIndex+1):home,true);
+     btn(root,lessonIndex<29?'Дальше · '+days[lessonIndex+1].title:'Английский для ИБ',lessonIndex<29?()=>goDay(lessonIndex+1):goIT,true);
     }
-    btn(root,'Все уроки',start);return;
+    btn(root,'Все уроки',goStart);return;
    }
    const {i,n,key}=list[pos],d=days[i],base=26+i*7;
    el(root,'small','Урок '+(i+1)+' · Задание '+(pos+1)+' / '+list.length);
@@ -812,7 +823,8 @@ function english(A,S,save){
  const sub25=location.hash.split('/')[1]||'',idx25=Number(sub25.match(/\d+$/)?.[0]);
  if(/^day\d+$/.test(sub25)&&days[idx25])day(idx25);
  else if(/^it\d+$/.test(sub25)&&englishData[idx25])lesson(idx25);
- else if(/^terms\d+$/.test(sub25)&&englishLab?.topics?.[idx25])vocab(all.filter(x=>x.i===englishData.length+idx25),home);
+ else if(/^terms\d+$/.test(sub25)&&englishLab?.topics?.[idx25])vocab(all.filter(x=>x.i===englishData.length+idx25),goIT);
+ else if(sub25==='it')home();
  else if(beginner)start();else home();
 }
 let scenarios;

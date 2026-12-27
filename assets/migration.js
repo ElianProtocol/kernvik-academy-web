@@ -9,7 +9,8 @@ const enc=new TextEncoder(),dec=new TextDecoder();
 function allowed(k,owner){
  if(typeof k!=='string'||!ID.test(owner)||k.length>400)return false;
  if(FIXED.has(k)||OWNED.some(p=>k===p+':'+owner))return true;
- if(k==='kv-cloud-v1:'+owner+':academy'||k==='kv-cloud-v1:'+owner+':watchlist')return true;
+ if(k==='kv-cloud-v1:'+owner+':academy'||k==='kv-cloud-v1:'+owner+':watchlist'||k==='kv-progress55-restored:'+owner+':academy'||k==='kv-progress55-restored:'+owner+':watchlist')return true;
+ const position='kv-position57:'+owner+':';if(k.startsWith(position)&&/^(?:lesson\/(?:[1-9]|[12]\d|3[0-8])|sysadmin\/lesson-(?:\d|[1-9]\d|1[012]\d)|study\/read-(?:\d|[1-6]\d|7[0-4])|english\/(?:day(?:\d|[12]\d)|it[0-5]))$/.test(k.slice(position.length)))return true;
  if(/^(?:kernvik:position:|kv-local-seen:|kv-timestamps:)[\w-]{1,160}$/.test(k)||/^kv-duration:[\w-]{1,160}:\d{1,20}$/.test(k))return true;
  for(const p of ['kv44','kv-career32','kv-position38']){
   const prefix=p+':'+owner+':';if(k.startsWith(prefix)&&/^[\w/-]{1,150}$/.test(k.slice(prefix.length)))return true;
@@ -30,6 +31,7 @@ function checkOwnerMarkers(storage,owner){
 function collect(storage,owner){
  if(currentOwner(storage)!==owner)throw Error('Аккаунт изменился.');
  checkOwnerMarkers(storage,owner);
+ for(const section of ['academy','watchlist'])if(storage.getItem('kernvik-'+section+'-v1')!==null&&storage.getItem('kv-cloud-v1:owner:'+section)===null)throw Error('Сначала подтверди владельца локального прогресса в Академии.');
  const entries=[];
  for(let i=0;i<storage.length;i++){
   const k=storage.key(i);if(!allowed(k,owner))continue;const v=storage.getItem(k);
@@ -69,11 +71,13 @@ function progress(v){
 const watchlist=v=>object(v)&&Object.entries(v).every(([k,x])=>mediaId(k)&&x===true);
 function validEntry(k,v,owner){
  if(k.startsWith('kv-cloud-v1:owner:'))return json(v)===owner;
+ if(k==='kv-progress55-restored:'+owner+':academy'||k==='kv-progress55-restored:'+owner+':watchlist')return v==='1';
  if(k==='kv-fold20'||k.startsWith('kv-local-seen:'))return v==='0'||v==='1';
  if(k.startsWith('kernvik:position:')||k.startsWith('kv-duration:'))return v.trim()!==''&&nonnegative(Number(v));
  if(k.startsWith('kv-position38:'))return v.trim()!==''&&nonnegative(Number(v))&&Number(v)<=1;
  if(k.startsWith('kv-deadline20:'))return !v||dateKey(v);
  const parsed=json(v);
+ if(k.startsWith('kv-position57:'+owner+':'))return object(parsed)&&Object.keys(parsed).length===4&&parsed.revision===1&&typeof parsed.anchor==='string'&&/^[a-f0-9]{8}$/.test(parsed.anchor)&&Number.isInteger(parsed.index)&&parsed.index>=0&&parsed.index<10000&&Number.isFinite(parsed.offset)&&parsed.offset>=0&&parsed.offset<=1;
  if(k===PROGRESS[0])return progress(parsed);
  if(k===PROGRESS[1])return watchlist(parsed);
  if(k.startsWith('kv-cloud-v1:'))return object(parsed)&&Number.isInteger(parsed.revision)&&parsed.revision>=0&&
@@ -158,7 +162,7 @@ async function apply(payload,owner,storage,adapter){
  const operation=async()=>{
   const existing=await adapter.list(owner),plan=planImport(payload,owner,storage,existing),written=[];let inserted=false;
   try{
-   for(const [k,v] of plan.writes){
+   for(const [k,v] of [...plan.writes].sort(([a],[b])=>Number(!/^(?:kv-progress55-restored:|kv-cloud-v1:owner:)/.test(a))-Number(!/^(?:kv-progress55-restored:|kv-cloud-v1:owner:)/.test(b)))){
     if(currentOwner(storage,true)!==owner||storage.getItem(k)!==null)throw Error('Данные изменились во время переноса.');
     storage.setItem(k,v);written.push([k,v]);
    }

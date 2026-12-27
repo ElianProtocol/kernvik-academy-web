@@ -200,14 +200,14 @@ function section(p,n,label,minutes){
 function button(p,t,fn,primary=false){const n=el(p,'button',t,primary?'primary':null);n.type='button';n.onclick=fn;return n}
 function navTo(path){try{const loc=root.location||globalThis.location;if(loc&&safePath(path))loc.hash='#'+path}catch{}}
 function confirmReset(){try{return (root.confirm||globalThis.confirm)?.('Сбросить только закреплённый план этого дня и роли? Оценки, очередь повторения и результаты уроков останутся без изменений.')===true}catch{return false}}
-function render(ctx,host){
+function render(ctx,host,roleHint){
  if(!host||!root.document)return null;
  let panel=host.querySelector?.('.today54');if(!panel)panel=el(host,'section',null,'card today54');
  panel.replaceChildren();
  const token={},version=revision,id=owner();panelTokens.set(panel,token);
  el(panel,'div','НА СЕГОДНЯ','today54-kicker');el(panel,'h2','Что делать сегодня');
  if(!active()){el(panel,'p','Учебный план пока недоступен. Открой защищённую учебную копию.');link(panel,'Проверить копию','ready',true);return panel}
- let pref=preferences(),notice='',paintVersion=0;
+ let pref=preferences(),notice='',paintVersion=0;if(ROLES.includes(roleHint))pref={...pref,role:roleHint};
  const controls=row(panel,'today54-controls'),body=el(panel,'div',null,'today54-body'),status=el(panel,'p',null,'today54-status');status.setAttribute('role','status');
  const canChange=()=>panelTokens.get(panel)===token&&revision===version&&owner()===id&&scope===id&&panel.isConnected!==false;
  function set(k,v){
@@ -254,7 +254,8 @@ function render(ctx,host){
   function markStep(value){
    if(!canAct()||!s||current<0||s.marks[current]!=='pending')return;
    const next={...s,marks:s.marks.map((v,i)=>i===current?value:v)};
-   saveChange(read,next,value==='ack'?'Шаг отмечен тобой; оценки не изменены.':'Шаг пропущен; он не засчитан как учебный результат.')
+   const ok=saveChange(read,next,value==='ack'?'Шаг отмечен тобой; оценки не изменены.':'Шаг пропущен; он не засчитан как учебный результат.');
+   const nextIndex=next.marks.indexOf('pending');if(ok&&value==='ack'&&nextIndex>=0&&open[nextIndex])navTo(open[nextIndex])
   }
   if(s){
    const done=s.marks.filter(x=>x==='ack'||x==='skip').length,total=s.marks.filter(x=>x!=='none').length;
@@ -272,7 +273,7 @@ function render(ctx,host){
    const value=s.marks[i],label=value==='ack'?'Отмечено тобой':value==='skip'?'Пропущено':value==='none'?'Не входило в закреплённый план':i===current?'Текущий шаг':'Ожидает';
    el(box,'span',label,'today56-mark '+value);
    if(!s.finished&&i===current&&value==='pending'){
-    const a=row(box);button(a,'Отметить шаг и дальше',()=>markStep('ack'),true);button(a,'Пропустить',()=>markStep('skip'))
+    const a=row(box);button(a,current===s.marks.lastIndexOf('pending')||!open[s.marks.findIndex((v,i)=>i>current&&v==='pending')]?'Отметить шаг':'Отметить шаг и дальше',()=>markStep('ack'),true);button(a,'Пропустить',()=>markStep('skip'))
    }
   }
   const firstStep=section(body,'01','Повторить',p.repeat.minutes);
@@ -317,14 +318,15 @@ function render(ctx,host){
 function decorate(ctx,route){
  if(!ctx?.A||!root.document||!active()||ctx.A.querySelector?.('.today56-return'))return;
  const path=(root.location||globalThis.location)?.hash?.replace(/^#/,'')||'';
- if(!path||path==='home'||path==='study')return;
+ if(!path||path==='home'||path==='study'||/^study\/today-(?:soc|sa)$/.test(path))return;
  const selected=preferences().role,order=[selected,...ROLES.filter(x=>x!==selected)];
  for(const role of order){
   const read=readSession(role),s=read.record;if(!s||s.finished)continue;
   const p=anchored(ctx,s),candidates=paths(p,s.repeatMode);
   if(s.repeatStatus==='due')candidates[0]='repeat50/'+s.repeatMode;
   if(path!==candidates[0]&&path!==candidates[1]&&path!==candidates[2]&&path!==p.practice.route)continue;
-  const b=el(null,'aside',null,'card today56-return');el(b,'strong','Закреплённое занятие · '+(role==='soc'?'SOC L1':'Junior SysAdmin'));link(b,'К чек-листу занятия','study');ctx.A.prepend(b);return
+  function returnBar(){const b=el(null,'aside',null,'card today56-return');el(b,'strong','Закреплённое занятие · '+(role==='soc'?'SOC L1':'Junior SysAdmin'));link(b,'К чек-листу занятия','study/today-'+role);return b}
+  ctx.A.prepend(returnBar());ctx.A.append(returnBar());return
  }
 }
 const api={init,render,plan,preferences,decorate,readSession,validSession,makeSession,anchored};root.KVToday54=api;if(typeof module==='object'&&module.exports)module.exports=api;

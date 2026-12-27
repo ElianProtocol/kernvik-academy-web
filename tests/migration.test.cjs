@@ -9,7 +9,7 @@ function storage(entries={}){
  const data=new Map(Object.entries(entries));return {get length(){return data.size},key:i=>[...data.keys()][i],getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k),data};
 }
 const source=()=>storage({
- 'kv-cloud-session-v1':session(owner),'kv-tablet-key-v1':'never-export','kernvik-vault-v1':'never-export',
+ 'kv-cloud-session-v1':session(owner),'kv-cloud-v1:owner:academy':JSON.stringify(owner),'kv-cloud-v1:owner:watchlist':JSON.stringify(owner),'kv-tablet-key-v1':'never-export','kernvik-vault-v1':'never-export',
  'kernvik-academy-v1':progress,'kernvik-watchlist-v1':'{"video":true}','kernvik:local-video:v1':'["abc"]','kv-offline-links-v1':'{"file-a":"abc"}','kernvik:position:abc':'32',
  ['kv-cloud-v1:'+owner+':academy']:JSON.stringify({revision:1,payload:JSON.parse(progress)}),
  ['kv-queue22:'+owner]:'{"ids":["abc"],"quality":"720"}',['kv-queue22:'+other]:'{"ids":["other"]}'
@@ -61,4 +61,24 @@ test('account change during snapshot commit rolls back both newly inserted local
  const transient={list:async()=>snapshots,insert:async rows=>{snapshots.push(...rows);dest.setItem('kv-cloud-session-v1',session(other))},removeInserted:async rows=>{for(const r of rows){const i=snapshots.indexOf(r);if(i>=0)snapshots.splice(i,1)}}};
  await assert.rejects(M.apply(payload(),owner,dest,transient),/Аккаунт изменился/);
  assert.equal(dest.getItem('kernvik-academy-v1'),null);assert.equal(dest.getItem('kernvik-watchlist-v1'),'{"video":true}');assert.equal(snapshots.length,0);
+});
+test('recovery-choice marker survives encrypted transfer, only exact current owner+section and literal value',async()=>{
+ const src=source(),k='kv-progress55-restored:'+owner+':academy',otherKey='kv-progress55-restored:'+other+':academy';
+ src.setItem(k,'1');src.setItem(otherKey,'1');src.setItem('kv-progress55-restored:'+owner+':other','1');
+ const p={format:M.FORMAT,owner,entries:M.collect(src,owner),snapshots:[]};
+ assert(p.entries.some(([x,v])=>x===k&&v==='1'));assert(!p.entries.some(([x])=>x===otherKey||x.endsWith(':other')));
+ const text=await M.seal(p,'a-strong-backup-password'),opened=await M.unseal(text,'a-strong-backup-password',owner),dest=storage({'kv-cloud-session-v1':session(owner)});
+ await M.apply(opened,owner,dest,adapter());assert.equal(dest.getItem(k),'1');
+ await assert.rejects(M.apply({...p,entries:p.entries.map(([x,v])=>[x,x===k?'true':v])},owner,storage({'kv-cloud-session-v1':session(owner)}),adapter()),/недопустим/i);
+});
+test('migration export refuses any unowned progress before explicit local adoption',()=>{
+ const src=source();src.removeItem('kv-cloud-v1:owner:academy');assert.throws(()=>M.collect(src,owner),/владельца/);
+});
+test('precise reading position migrates only for its owner and bounded canonical lesson route',async()=>{
+ const src=source(),k='kv-position57:'+owner+':lesson/1',otherKey='kv-position57:'+other+':lesson/1',badRoute='kv-position57:'+owner+':settings';
+ const v=JSON.stringify({revision:1,anchor:'1a2b3c4d',index:9,offset:.5});src.setItem(k,v);src.setItem(otherKey,v);src.setItem(badRoute,v);
+ const p={format:M.FORMAT,owner,entries:M.collect(src,owner),snapshots:[]};
+ assert(p.entries.some(([x,y])=>x===k&&y===v));assert(!p.entries.some(([x])=>x===otherKey||x===badRoute));
+ const dest=storage({'kv-cloud-session-v1':session(owner)});await M.apply(p,owner,dest,adapter());assert.equal(dest.getItem(k),v);
+ await assert.rejects(M.apply({...p,entries:p.entries.map(([x,y])=>[x,x===k?'{"revision":1,"anchor":"private prose","index":1,"offset":0}':y])},owner,storage({'kv-cloud-session-v1':session(owner)}),adapter()),/недопустим/i);
 });

@@ -266,7 +266,7 @@ function settings53(ctx){
 }
 
 function afterRender(ctx,route){
- try{KV36.theme(ctx.S);KV37.decorate(ctx.A,ctx.S,route);toolbar();recordRoute(location.hash.slice(1));if(route==='home')home(ctx);if(route==='ready')storage(ctx);KV38.decorate(ctx,route);KV39.decorate(ctx,route);KV44.decorate(ctx,route);if(route==='settings')settings53(ctx);if(route==='home')refineHome(ctx.A,ctx);window.KVIntegrated?.updateBreadcrumb()}catch(e){console.warn('Academy 3.5 UI:',e)}
+ try{KV36.theme(ctx.S);KV37.decorate(ctx.A,ctx.S,route);toolbar();recordRoute(location.hash.slice(1));if(route==='home')home(ctx);if(route==='ready')storage(ctx);KV38.decorate(ctx,route);KV44.decorate(ctx,route);KV38.attachReader?.(ctx,route);KV39.decorate(ctx,route);if(route==='settings')settings53(ctx);if(route==='home')refineHome(ctx.A,ctx);window.KVIntegrated?.updateBreadcrumb()}catch(e){console.warn('Academy 3.5 UI:',e)}
  try{window.KVMastery54?.decorate?.(ctx,route)}catch(e){console.warn('Academy mastery UI:',e)}
  try{window.KVToday54?.decorate?.(ctx,route)}catch(e){console.warn('Academy daily session UI:',e)}
 }

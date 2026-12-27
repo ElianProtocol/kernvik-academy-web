@@ -32,7 +32,7 @@ test('malformed optional pack or broken validator preserves unrelated and core r
 test('search click bridge passes stable ID; video focuses ID and clears stale filters without auto marking; route handlers preserve canonical task keys',()=>{
  const integrated=source('integrated.js'),library=source('library.js'),career=source('career.js'),pro=source('pro39.js'),shift=source('shift37.js');
  assert.match(integrated,/window\.KVVideo54=videoId56\(x\.videoId\)/);
- const focus=library.slice(library.indexOf('function focusQueue22()'),library.indexOf('function checkActive()'));
+ const focus=library.slice(library.indexOf('function focusQueue22()'),library.indexOf('function checkActive('));
  assert.match(focus,/rows\.get\(id\)\?\.card/);assert.match(focus,/selectTrack\(card\?\.dataset\.track\|\|activeTrack,true\)/);assert.doesNotMatch(focus,/openVideo|commit\(|saved\.add|data-watch/);
  assert.match(career,/selectedTask\?taskId===selectedTask/);assert.match(career,/deviceGet\(key,E\.terminal\(mode\)\)/);
  assert.match(pro,/'pro\/jobs-'\+i/);assert.match(shift,/'shift\/tip-'\+i/);

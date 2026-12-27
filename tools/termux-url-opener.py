@@ -83,7 +83,8 @@ PORT = 38671
 ORIGIN = LEGACY_ORIGIN
 ROOT = Path.home()/'storage/downloads/KERNVIK'
 KEY = Path.home()/'.kernvik-video-key'
-TICKETS = {}
+TICKETS = {}  # opaque capability -> (catalog ID, canonical root, root identity, basename, file identity)
+MAX_TICKETS = 10000
 
 def rotate():
     with tempfile.NamedTemporaryFile(mode='w', dir=KEY.parent, delete=False) as f:
@@ -107,6 +108,7 @@ import concurrent.futures
 import math
 import hmac
 import fcntl
+import stat
 
 REPORT=Path.home()/'.kernvik-last-run.json'
 SALT=secrets.token_bytes(32)
@@ -142,6 +144,95 @@ def scan():
         except FileNotFoundError:
             continue
     return media
+
+def root_identity(st):
+    return (st.st_dev, st.st_ino)
+
+def file_identity(st):
+    if not stat.S_ISREG(st.st_mode) or st.st_size <= 0:
+        raise OSError('Not a regular nonempty media file')
+    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+def root_fd():
+    # Termux ~/storage/downloads can itself be an intentional symlink.
+    # Pin its resolved directory and verify identity on every range.
+    root = ROOT.resolve(strict=True)
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISDIR(st.st_mode):
+            raise OSError('Not a directory')
+        return root, fd, root_identity(st)
+    except BaseException:
+        os.close(fd)
+        raise
+
+def issue_tickets(items, server, key):
+    # Avoid an unbounded capability table. Refuse an enormous inventory rather
+    # than silently imply omitted files are missing.
+    if len(items) > MAX_TICKETS:
+        raise OverflowError('Inventory exceeds capability limit')
+    root, fd, root_id = root_fd()
+    candidates = {}
+    paths = {}
+    try:
+        for i,p in items.items():
+            try:
+                if p.parent.resolve(strict=True) != root or p.name in ('','.','..'):
+                    continue
+                sig = file_identity(os.stat(p.name, dir_fd=fd, follow_symlinks=False))
+                candidates[i] = (i, root, root_id, p.name, sig)
+                paths[i] = root/p.name
+            except (OSError,ValueError):
+                continue
+    finally:
+        os.close(fd)
+    with LOCK:
+        if not secrets.compare_digest(server.key, key):
+            raise PermissionError('Key changed')
+        old = {entry:ticket for ticket,entry in TICKETS.items()}
+        replacement = {}
+        result = {}
+        for i,entry in candidates.items():
+            ticket = old.get(entry) or secrets.token_urlsafe(24)
+            replacement[ticket] = entry
+            result[i] = ticket
+        TICKETS.clear()
+        TICKETS.update(replacement)
+    return result,paths
+
+def open_ticket(ticket):
+    # O(1) lookup; do not rescan the video directory for each Range/HEAD.
+    # The token is tied to one immutable file identity and configured root.
+    if not re.fullmatch(r'[a-zA-Z0-9_-]{32}',ticket):
+        raise KeyError('Invalid ticket')
+    with LOCK:
+        entry = TICKETS.get(ticket)
+    if entry is None:
+        raise KeyError('Unknown ticket')
+    _,expected_root,expected_root_id,name,expected = entry
+    root, rootfd, root_id = root_fd()
+    mediafd = None
+    try:
+        if root != expected_root or root_id != expected_root_id or name in ('','.','..') or Path(name).name != name:
+            raise OSError('Root or path changed')
+        if file_identity(os.stat(name,dir_fd=rootfd,follow_symlinks=False)) != expected:
+            raise OSError('File changed')
+        mediafd = os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=rootfd)
+        if file_identity(os.fstat(mediafd)) != expected or file_identity(os.stat(name,dir_fd=rootfd,follow_symlinks=False)) != expected:
+            raise OSError('File changed after lookup')
+        # Check the capability is still current after opening (key rotation or
+        # a concurrent new inventory may have invalidated it).
+        with LOCK:
+            if TICKETS.get(ticket) != entry:
+                raise KeyError('Ticket invalidated')
+        stream = os.fdopen(mediafd,'rb')
+        mediafd = None
+        return root/name,stream
+    finally:
+        if mediafd is not None:
+            os.close(mediafd)
+        os.close(rootfd)
 
 def inspect_file(p):
     duration=0
@@ -249,9 +340,14 @@ class Video(BaseHTTPRequestHandler):
                 items=scan()
             except OSError:
                 return self.reply(503)
-            result={i:TICKETS.setdefault(i,secrets.token_urlsafe(24)) for i in items}
             try:
-                result.update(inventory(items))
+                result,verified_items=issue_tickets(items,self.server,key)
+                result.update(inventory(verified_items))
+                result['_bridge']=57  # optional; old clients ignore unknown metadata
+            except OverflowError:
+                return self.reply(413)
+            except PermissionError:
+                return self.reply(403)
             except OSError:
                 return self.reply(503)
             data=json.dumps(result).encode()
@@ -259,13 +355,11 @@ class Video(BaseHTTPRequestHandler):
             if self.command=='GET':
                 self.wfile.write(data)
             return
-        item=next((k for k,t in TICKETS.copy().items() if self.path=='/play/'+t),None)
-        if not item:
+        if not self.path.startswith('/play/'):
             return self.reply(404)
         try:
-            p=scan()[item]
-            stream=open(os.open(p,os.O_RDONLY|os.O_NOFOLLOW),'rb')
-        except (KeyError,OSError):
+            p,stream=open_ticket(self.path[6:])
+        except (KeyError,OSError,ValueError):
             return self.reply(404)
         with stream:
             size=os.fstat(stream.fileno()).st_size
