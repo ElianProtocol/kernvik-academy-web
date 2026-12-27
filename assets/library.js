@@ -333,9 +333,15 @@ function track(v,id,message,mark){
  for(const name of ['waiting','pause','ended'])v.addEventListener(name,()=>{flush();playing=false});
  return flush;
 }
-function openVideo(id,upcoming=[]){
- const file=files.get(id)||extraFiles.get(id),card=rows.get(id)?.card;
+let playProofRun=0;
+async function openVideo(id,upcoming=[]){
+ const run=++playProofRun,file=files.get(id)||extraFiles.get(id),card=rows.get(id)?.card;
  if(!file)return choose(id);
+ if(file.streamURL){
+  const candidate=token,active=()=>ownerStill54()&&keyStill(candidate)&&run===playProofRun&&(files.get(id)||extraFiles.get(id))===file&&/^#watchlist(?:\/(?:ib|sysadmin))?$/.test(parent.location.hash);
+  try{if(!parent.KVTermux55)throw Error();await parent.KVTermux55.verify(parent.fetch.bind(parent),candidate,{timeoutMs:12000,active});if(!active())return}
+  catch{if(active()){clearStreams();paint();info.textContent=parent.KVTermux55?.HELP||'Обнови загрузчик Termux и повтори --pair.'}return}
+ }
  if(card)touchRecent(card.dataset.id,'opened');
  const dialog=el('dialog',doc.body);dialog.id='kv-file-player';dialog.className='kv-player-dialog';
  const head=el('header',dialog);el('h2',head,card?.querySelector('h3').textContent||file.title);
@@ -493,10 +499,13 @@ async function removeFile(x){
  if(!parent.confirm('Удалить файл с планшета навсегда?\n\n'+x.file.name+'\n'+volume(x.file.size)+'\n\nОтметка просмотра сохранится.'))return;
  busy=true;
  try{
-  const res=await parent.fetch(localBase+'/remove/'+x.file.remove,{method:'DELETE',headers:{Authorization:'Bearer '+token},credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
+  const candidate=token,active=()=>ownerStill54()&&keyStill(candidate)&&(files.get(x.id)||extraFiles.get(x.id))===x.file;
+  if(!parent.KVTermux55)throw Object.assign(Error(),{code:'TERMUX_PROOF'});
+  const res=await parent.KVTermux55.request(parent.fetch.bind(parent),candidate,'remove/'+x.file.remove,{method:'DELETE',timeoutMs:12000,active});
+  if(!active())return;
   if(res.ok&&files.get(x.id)===x.file){saved.delete(x.id);files.delete(x.id);commit('Удаление подтверждено.')}
   info.textContent=res.ok?'Файл удалён.':'Не удалось удалить файл. Проверь папку и права Termux.';
- }catch{info.textContent='Нет подтверждения удаления. Проверь папку.'}
+ }catch(e){if(ownerStill54())info.textContent=e?.code==='TERMUX_PROOF'?(parent.KVTermux55?.HELP||'Обнови загрузчик Termux и повтори --pair.'):'Нет подтверждения удаления. Проверь папку.'}
  finally{busy=false;await scanFolder()}
 }
 const shelf38=el('div',dashboard);shelf38.className='kv-tools';
@@ -664,7 +673,9 @@ function updateQueueCount(){
 }
 const localBase='http://127.0.0.1:38671';
 const authKey='kv-tablet-key-v1',autoKey='kv-tablet-files-v1';
-let token='',autoIds=new Set(),busy=false;
+let token='',autoIds=new Set(),busy=false,memoryKeyBaseline;
+const storedKey=()=>{try{return localStorage.getItem(authKey)}catch{return undefined}};
+const keyStill=candidate=>token===candidate&&(storedKey()===candidate||memoryKeyBaseline!==undefined&&storedKey()===memoryKeyBaseline);
 try{
  token=localStorage.getItem(authKey)||'';
  autoIds=new Set(JSON.parse(localStorage.getItem(autoKey)||'[]'));
@@ -694,14 +705,14 @@ async function scanFolder(candidate=token,linking=false){
  if(!candidate||busy)return;
  busy=true;pair.disabled=retry.disabled=unlink.disabled=true;
  const controller=new AbortController();
- const timeout=setTimeout(()=>controller.abort(),linking?60000:5000);
+ const timeout=setTimeout(()=>controller.abort(),linking?60000:12000);
+ const priorKey=storedKey(),active=()=>ownerStill54()&&(linking?storedKey()===priorKey:keyStill(candidate));
  try{
-  const response=await parent.fetch(localBase+'/videos',{
-   headers:{Authorization:'Bearer '+candidate},signal:controller.signal,
-   credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'
-  });
+  if(!parent.KVTermux55)throw Object.assign(Error(),{code:'TERMUX_PROOF'});
+  const response=await parent.KVTermux55.request(parent.fetch.bind(parent),candidate,'videos',{signal:controller.signal,timeoutMs:linking?60000:12000,active});
   if(!response.ok)throw Error(String(response.status));
   const result=await response.json();
+  if(!active())return;
   if(!result||Array.isArray(result)||typeof result!=='object')throw Error();
   const next=new Set(), extras=new Map();
   const stamp=()=>JSON.stringify([disk?volume(disk.free):null,report]);
@@ -742,7 +753,7 @@ async function scanFolder(candidate=token,linking=false){
   for(const id of autoIds)if(!next.has(id)&&(!files.has(id)||files.get(id).streamURL)){
    files.delete(id);changed=true;
   }
-  autoIds=next;token=candidate;
+  autoIds=next;token=candidate;memoryKeyBaseline=undefined;
   state.textContent='Termux подключён · найдено роликов: '+(next.size+extras.size)+(disk?'':' · обнови загрузчик Termux для статистики');
   if(linking){code.value='';panel.open=false}
   controlsState();
@@ -751,10 +762,11 @@ async function scanFolder(candidate=token,linking=false){
    localStorage.setItem(authKey,token);
    localStorage.setItem(autoKey,JSON.stringify([...next]));
    localStorage.setItem(key,JSON.stringify([...saved]));
-  }catch{state.textContent+=' · только на время сеанса'}
+  }catch{if(storedKey()!==candidate)memoryKeyBaseline=storedKey();state.textContent+=' · только на время сеанса'}
  }catch(error){
-  if(!linking){clearStreams();paint()}
-  state.textContent=error.message==='403'?'Проверь ключ Termux.':'Нет связи с Termux. Запусти ~/bin/termux-url-opener --pair и разреши доступ к локальной сети. Можно выбрать файлы вручную.';
+  if(!ownerStill54())return;
+  if(!linking||error?.code==='TERMUX_PROOF'){clearStreams();paint()}
+  state.textContent=error?.code==='TERMUX_PROOF'?(parent.KVTermux55?.HELP||'Обнови загрузчик Termux и повтори --pair.')+' Можно выбрать файлы вручную.':error.message==='403'?'Проверь ключ Termux.':'Нет связи с Termux. Запусти ~/bin/termux-url-opener --pair и разреши доступ к локальной сети. Можно выбрать файлы вручную.';
  }finally{
   clearTimeout(timeout);busy=false;pair.disabled=retry.disabled=unlink.disabled=false;
  }
@@ -765,7 +777,7 @@ pair.onclick=()=>{
  scanFolder(value,true);
 };
 unlink.onclick=()=>{
- token='';clearStreams();autoIds.clear();code.value='';
+ token='';memoryKeyBaseline=undefined;clearStreams();autoIds.clear();code.value='';
  try{localStorage.removeItem(authKey);localStorage.removeItem(autoKey)}catch{}
  state.textContent='Автоподключение выключено. Отметки сохранены.';
  controlsState();paint();

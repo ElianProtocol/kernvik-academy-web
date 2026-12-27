@@ -1,5 +1,7 @@
 """Non-production allowlist and old/new queue compatibility tests."""
 import importlib.util
+import hmac
+import json
 import tempfile
 import unittest
 import threading
@@ -47,4 +49,34 @@ class Origins(unittest.TestCase):
     finally:conn.close()
   finally:
    server.shutdown();server.server_close();mod.PORT=port
+ def test_pair_proof_matches_browser_protocol_without_bearer(self):
+  # All state stays in a disposable synthetic root. Never read the installed key or files.
+  saved=(mod.KEY,mod.ROOT,mod.REPORT,mod.PORT)
+  mod.KEY=Path(self.tmp.name)/'synthetic-key'
+  mod.ROOT=Path(self.tmp.name)/'empty-videos';mod.ROOT.mkdir()
+  mod.REPORT=Path(self.tmp.name)/'absent-report'
+  key='k'*24;mod.KEY.write_text(key)
+  server=ThreadingHTTPServer((mod.HOST,0),mod.Video);server.key=key;mod.PORT=server.server_port
+  thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+  try:
+   def request(path,auth=None):
+    conn=HTTPConnection(mod.HOST,mod.PORT,timeout=2)
+    try:
+     headers={'Origin':mod.LEGACY_ORIGIN}
+     if auth:headers['Authorization']='Bearer '+auth
+     conn.request('GET',path,headers=headers)
+     response=conn.getresponse();return response.status,response.getheader('Content-Length'),response.read()
+    finally:conn.close()
+   nonce='/pair/'+'0'*32
+   status,length,proof=request(nonce)
+   self.assertEqual((status,length),(200,'64'))
+   self.assertTrue(hmac.compare_digest(proof,hmac.digest(key.encode(),nonce.encode(),'sha256').hex().encode()))
+   self.assertEqual(request('/videos')[0],403)
+   status,_,inventory=request('/videos',key)
+   self.assertEqual(status,200);self.assertEqual(json.loads(inventory)['_metadata'],{})
+   second='/pair/'+'1'*32
+   self.assertNotEqual(proof,request(second)[2])
+  finally:
+   server.shutdown();server.server_close()
+   mod.KEY,mod.ROOT,mod.REPORT,mod.PORT=saved
 if __name__=='__main__':unittest.main()

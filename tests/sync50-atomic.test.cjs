@@ -65,3 +65,5 @@ test('5.4 structured transfer attempts merge disjoint lab IDs and conflict atomi
  const older=clone(old);older.meta.legacy=2;const merged=merge(old,older,late);
  assert.deepEqual(merged.conflicts,[]);assert.deepEqual(json(merged.value.meta.socskills54),late.meta.socskills54);
 });
+
+test('legacy lesson/exam/lab and career question records never hybridize grading state',()=>{for(const section of ['lessons','exams','labs']){const b={[section]:{1:{pass:false,score:1,attempts:1,date:'a'}}},l=clone(b),r=clone(b);l[section][1].score=2;r[section][1].pass=true;r[section][2]={pass:true};const out=merge(b,l,r);assert.deepEqual(out.conflicts,[section+'.1']);assert.deepEqual(json(out.value[section][1]),l[section][1]);assert.equal(out.value[section][2].pass,true)}const b={meta:{career32:{questions:{q:{known:false,seen:true}}}}},l=clone(b),r=clone(b);l.meta.career32.questions.q.known=true;r.meta.career32.questions.q.seen=false;assert.deepEqual(merge(b,l,r).conflicts,['meta.career32.questions.q'])});
