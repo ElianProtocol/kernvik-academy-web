@@ -60,6 +60,9 @@ function model(ctx,now=Date.now()){
  }
  if(core?.valid?.(map)===true)try{covered=core.analyze(map,[...direct],[...weak])}catch{covered=null}
  const soc=socEvidence(S,m,now);
+ let practices=null;try{practices=root.KVPractice56?.evidence?.(ctx,m)||null}catch{}
+ for(const r of Object.values(rows))r.practices=[];
+ for(const p of practices?.items||[])for(const id of p.lessons||[])if(rows[id])rows[id].practices.push(p);
  for(const l of soc?.labs||[])if(l.result||l.transfer)for(const id of l.lessons){const r=rows[id];if(!r)continue;r.labs.push(l);if(l.result?.missed>0||l.transfer?.missed>0)r.gap=true}
  let recallValid=false;
  try{
@@ -80,11 +83,12 @@ function model(ctx,now=Date.now()){
   const coveredRow=covered?.lessons?.[r.id];r.linkedCoverage=coveredRow?.state==='shared'||coveredRow?.state==='partial'?coveredRow.state:null;
   r.recall.sort((a,b)=>b.last.localeCompare(a.last)||a.id.localeCompare(b.id));r.delayed=r.recall.filter(v=>v.delayed).length;r.practiceVerified=r.labs.some(l=>l.result);r.practiceTransfer=r.labs.some(l=>l.transfer);r.missingEvidence=!r.passed&&!r.practiceVerified&&!r.practiceTransfer&&!r.recall.length;
   r.gap=r.gap||(!r.passed&&r.linkedCoverage!=='shared');
+  r.relatedPracticeDone=r.practices.filter(x=>x.done===true).length;r.relatedPracticeOpen=r.practices.filter(x=>x.done===false).length;
  }
  if(covered)for(const v of covered.skills){const ids=Object.keys(map.lessons).filter(k=>map.lessons[k].includes(v.id)),linked=ids.map(k=>rows[k]).filter(Boolean);
-  skills.push({id:v.id,title:v.title,group:v.group,lessonIds:ids,direct:linked.filter(r=>r.passed).map(r=>r.id),practiceMarks:linked.filter(r=>r.practiceMarks>0).map(r=>r.id),practiceVerified:linked.filter(r=>r.practiceVerified).map(r=>r.id),practiceTransfer:linked.filter(r=>r.practiceTransfer).map(r=>r.id),recall:linked.filter(r=>r.recall.length>0).map(r=>r.id),delayed:linked.filter(r=>r.delayed>0).map(r=>r.id),gaps:linked.filter(r=>r.gap).map(r=>r.id),coverage:v.status});
+  skills.push({id:v.id,title:v.title,group:v.group,lessonIds:ids,direct:linked.filter(r=>r.passed).map(r=>r.id),practiceMarks:linked.filter(r=>r.practiceMarks>0).map(r=>r.id),practiceVerified:linked.filter(r=>r.practiceVerified).map(r=>r.id),practiceTransfer:linked.filter(r=>r.practiceTransfer).map(r=>r.id),relatedPracticeDone:[...new Set(linked.flatMap(r=>r.practices.filter(x=>x.done===true).map(x=>x.id)))],relatedPracticeOpen:[...new Set(linked.flatMap(r=>r.practices.filter(x=>x.done===false).map(x=>x.id)))],recall:linked.filter(r=>r.recall.length>0).map(r=>r.id),delayed:linked.filter(r=>r.delayed>0).map(r=>r.id),gaps:linked.filter(r=>r.gap).map(r=>r.id),coverage:v.status});
  }
- return {rows,skills,recallValid,soc};
+ return {rows,skills,recallValid,soc,practices};
 }
 function diagnostic(ctx,id){
  if(!ID.test(id))return [];
@@ -103,6 +107,8 @@ function diagnostic(ctx,id){
   if(out.length<3){const p=m.theory46?.revision===1?m.theory46.lessons?.[id]?.checkpoint?.[0]:null;if(Array.isArray(p)&&p.length===2)addOpen(p[0],p[1])}
  }else{
   const l=m.sysadmin30?.lessons?.[i]||m.sysadmin?.lessons?.[i];if(!l)return [];
+  // New context variants are a separate session check, never historical q0–14.
+  try{for(const q of root.KVPractice56?.challenges?.(id)||[])if(out.length<2)addMC(q.q,q.options,q.correct,q.why)}catch{}
   const q=m.sysadmin?.lessons?.[i]?.quiz?.[0];if(Array.isArray(q)&&q.length===5)addMC(q[0],q.slice(1,4),0,q[4]);
   if(!out.length&&Array.isArray(l.terms)&&l.terms.length>=3&&l.terms.slice(0,3).every(t=>Array.isArray(t)&&t.length===2&&t.every(v=>txt(v))))addMC('Что означает «'+l.terms[0][0]+'»?',l.terms.slice(0,3).map(t=>t[1]),0,'');
   const p=l.practice;if(Array.isArray(p)&&p.length===3&&Array.isArray(p[1])&&p[1].length>0&&p[1].length<=12&&p[1].every(v=>txt(v,500)))addOpen(p[0],p[1][0],typeof root.KVWork?.saAnswerMatches==='function'?'practice':'recall',p[2],p[1]);
@@ -125,6 +131,11 @@ function decorate(ctx,r){
  el(ev,'li',row.passed?'Зачёт урока сохранён':row.linkedCoverage==='shared'?'Связанные темы покрыты; зачёта этого урока нет':'Зачёта этого урока нет');
  if(row.practiceTotal)el(ev,'li','Учебная симуляция: ранее принято '+row.practiceMarks+'/'+row.practiceTotal+' заданий; сохранённые отметки, не повторная проверка ответа.');
  for(const l of row.labs){const li=el(ev,'li');el(li,'span',l.title+': '+(l.result?l.result.checked+'/'+l.result.total+' базовых ответов (пересчитано); ':'')+(l.transfer?l.transfer.checked+'/'+l.transfer.total+' перенос навыка (сохранённая проверка); ':'')+'связь с уроком, не экзамен этого навыка. ');link(li,'Открыть практикум',l.route)}
+ if(row.practices?.length){
+  const d=el(host,'details');el(d,'summary','Связанные задания · '+row.relatedPracticeDone+' выполнено / '+row.practices.length);
+  el(d,'p','Тип доказательства зависит от тренажёра. Связь с темой не заменяет зачёт этого урока.');
+  for(const p of row.practices){const li=el(d,'p');el(li,'span',(p.done===true?'Выполнено · ':p.done===false?'Не завершено · ':'Статус неизвестен · ')+p.title+' · '+p.detail);if(p.reachable!==false)link(li,'Открыть упражнение',p.route)}
+ }
  if(row.recall.length){const latest=row.recall[0];el(ev,'li','Последняя самооценка запоминания: '+latest.last+' · '+({good:'вспомнил',hard:'трудно',again:'не вспомнил'}[latest.rating])+'. '+(row.delayed?'Есть самооценка «вспомнил» в более позднюю дату после датированного зачёта.':'Точный фактический интервал после изучения не подтверждён.'))}
  else el(ev,'li','Датированного повторения нет.');
  if(row.gap)el(host,'p','Есть пробелы или связанная тема для повторения. Это не сбрасывает предыдущий прогресс.','mastery54-note');

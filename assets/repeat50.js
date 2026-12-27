@@ -152,14 +152,19 @@ function button(p,text,fn,primary=false){const n=el(p,'button',text,primary?'pri
 function link(p,label,path){const a=el(p,'a',label,'btn');a.href='#'+path;return a}
 function render(ctx,id){
  const A=ctx?.A;if(!A||!root.document)return;let queue=null,cursor=0,grades=[],failedSave=false,lastSave='';
- function frame(title,sub){A.replaceChildren();const r=el(A,'section',null,'repeat50');el(r,'div','KERNVIK / MEMORY','repeat50-eyebrow');el(r,'h1',title);el(r,'p',sub,'muted');return r}
- function dashboard(){const st=state(ctx.S?.meta?.repeat50),p=plan(ctx,media,st?.minutes);const r=frame('Адаптивное повторение','Вспоминай без подсказок, сверяй ответ и оценивай себя. План работает без интернета и не изменяет оценки, XP и прежние карточки.');
+ // Explicit daily session handoff. The URL fixes only this view's budget;
+ // ratings keep their existing storage semantics and never replace minutes.
+ const override=typeof id==='string'&&['5','15','30'].includes(id)?Number(id):null;
+ function frame(title,sub){A.replaceChildren();const r=el(A,'section',null,'repeat50');el(r,'div','KERNVIK / MEMORY','repeat50-eyebrow');el(r,'h1',title);el(r,'p',sub,'muted');if(override)link(r,'К чек-листу занятия','study');return r}
+ function dashboard(){const st=state(ctx.S?.meta?.repeat50),p=plan(ctx,media,override??st?.minutes);const r=frame('Адаптивное повторение','Вспоминай без подсказок, сверяй ответ и оценивай себя. План работает без интернета и не изменяет оценки, XP и прежние карточки.');
   if(p.error){el(r,'p','Не удалось прочитать состояние повторения. Данные не перезаписываются. Обнови приложение или проверь дату устройства.','repeat50-notice');return}
   if(p.clockIssues)el(r,'p','Дата устройства раньше последнего повторения для '+p.clockIssues+' карточек. Они не изменяются; проверь часы устройства.','repeat50-notice');
   if(!p.total){el(r,'p','Нет доступных учебных вопросов. Подключись к интернету и обнови зашифрованную копию материалов.','repeat50-notice');link(r,'Проверить офлайн-копию','ready');return}
   if(lastSave)el(r,'p',saveNotice(lastSave),lastSave==='saved'?'muted':'repeat50-notice');if(failedSave&&lastSave==='saved')el(r,'p','В этом занятии были неподтверждённые или незаписанные отметки. Проверь резервную копию.','repeat50-notice');
   const metrics=el(r,'div',null,'repeat50-metrics');for(const [v,t] of [[p.remaining,'На сегодня'],[p.weakDue,'Из них слабые темы'],[p.future.length,'На будущие даты']]){const d=el(metrics,'div',null,'card flat');el(d,'strong',v);el(d,'small',t)}
-  const card=el(r,'section',null,'card flat');el(card,'h2','Персональный план');const modes=el(card,'div',null,'repeat50-actions');for(const m of MODES){const b=button(modes,m+' мин',()=>{const next=state(ctx.S?.meta?.repeat50);if(!next)return;next.minutes=m;lastSave=persist(ctx,next);if(lastSave!=='saved')failedSave=true;dashboard()},p.minutes===m);b.setAttribute('aria-pressed',String(m===p.minutes))}
+  const card=el(r,'section',null,'card flat');el(card,'h2','Персональный план');
+  if(override){el(card,'p','Лимит закреплённого шага: '+override+' мин. Постоянная настройка повторения не изменена.','repeat50-notice');link(card,'Обычная очередь и её настройки','repeat50')}
+  else{const modes=el(card,'div',null,'repeat50-actions');for(const m of MODES){const b=button(modes,m+' мин',()=>{const next=state(ctx.S?.meta?.repeat50);if(!next)return;next.minutes=m;lastSave=persist(ctx,next);if(lastSave!=='saved')failedSave=true;dashboard()},p.minutes===m);b.setAttribute('aria-pressed',String(m===p.minutes))}}
   el(card,'p',p.queue.length?'До '+LIMITS[p.minutes]+' заданий (ориентировочно 1–2 минуты на ответ). Сегодня предложено '+p.queue.length+'. В приоритете ошибки, затем просроченные карточки.':'Сегодня нет обязательных повторений. Новые темы лучше сначала изучить.');
   if(p.queue.length){button(card,'Начать повторение',()=>{queue=p.queue.slice();cursor=0;grades=[];question()},true);const list=el(card,'ol',null,'repeat50-plan');for(const c of p.queue){const li=el(list,'li');el(li,'strong',c.title);el(li,'small',c.reason+' · срок '+c.due)}}
   if(p.future.length){const future=el(r,'section',null,'card flat');el(future,'h2','Ближайшие повторения');const list=el(future,'ul',null,'repeat50-plan');for(const q of p.future.slice(0,8)){const li=el(list,'li');el(li,'strong',q.title);el(li,'small',q.due)}if(p.future.length>8)el(future,'p','И ещё '+(p.future.length-8)+' в очереди.','muted')}

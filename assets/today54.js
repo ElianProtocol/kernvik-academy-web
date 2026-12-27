@@ -48,6 +48,15 @@ function practiceAvailable(path){
   }
  }catch{return false}
 }
+const exactID=x=>typeof x==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9:_-]{0,119}$/.test(x);
+const safePath=x=>typeof x==='string'&&x.length<=160&&/^[a-z][\w-]*(?:\/[\w-]+){0,3}$/.test(x);
+function exactPractice(ctx,role,stage){
+ try{
+  const x=root.KVPractice56?.next?.(ctx,role,stage);
+  if(x&&exactID(x.id)&&safePath(x.route)&&safeTitle(x.title)&&x.done===false&&x.status==='not-done'&&x.reachable!==false)return x
+ }catch{}
+ return null
+}
 function plan(ctx,role,minutes,now=Date.now()){
  role=ROLES.includes(role)?role:DEFAULT.role;minutes=MINUTES.includes(minutes)?minutes:DEFAULT.minutes;
  const [repeatBudget,studyBudget,practiceBudget]=split[minutes];
@@ -84,19 +93,100 @@ function plan(ctx,role,minutes,now=Date.now()){
   }else{
    const weakSet=new Set(weak),weakStage=roleStages.find(s=>s.lessons.some(id=>weakSet.has(id)));
    const d=new Date(now),index=Number.isFinite(d.getTime())?Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000):0;
-   stage=weakStage||roleStages[((index%roleStages.length)+roleStages.length)%roleStages.length];
-   reason=weakStage?'Связь с темой, отмеченной для повторения':'Предложение на сегодня · этапы чередуются по календарю';
+   const start=((index%roleStages.length)+roleStages.length)%roleStages.length,rotation=roleStages.slice(start).concat(roleStages.slice(0,start)),ordered=weakStage?[weakStage,...rotation.filter(x=>x!==weakStage)]:rotation;
+   stage=ordered.find(x=>exactPractice(ctx,role,x))||ordered[0];
+   reason=stage===weakStage?'Связь с темой, отмеченной для повторения':'Предложение на сегодня · этапы чередуются по календарю';
    out.theory={...out.theory,status:'covered',minutes:0,covered};
    out.practice.minutes+=studyBudget+(out.repeat.status==='none'||out.repeat.status==='clock'?repeatBudget:0)
   }
   if(stage){
    out.stage={id:stage.id,title:stage.title};
-   const choices=stage.practice.filter(x=>safeTitle(x?.title)&&safeTitle(x?.result)&&typeof x.route==='string'&&/^[a-z][\w-]*(?:\/[\w-]+){0,3}$/.test(x.route));
-   const p=choices.find(x=>practiceAvailable(x.route))||choices[0];
-   if(p)out.practice={...out.practice,status:'suggested',stage:stage.title,title:p.title,result:p.result,route:p.route,available:practiceAvailable(p.route),reason}
+   const exact=exactPractice(ctx,role,stage);
+   if(exact)out.practice={...out.practice,status:'suggested',kind:'exact',id:exact.id,stage:stage.title,title:exact.title,result:'Выполни указанное задание и проверь результат в самом тренажёре.',detail:safeTitle(exact.detail)?exact.detail:'',route:exact.route,available:true,reason,evidence:'not-done'};
+   else{
+    const choices=stage.practice.filter(x=>safeTitle(x?.title)&&safeTitle(x?.result)&&safePath(x.route));
+    const p=choices.find(x=>practiceAvailable(x.route))||choices[0];
+    if(p)out.practice={...out.practice,status:'suggested',kind:'category',id:null,stage:stage.title,title:p.title,result:p.result,route:p.route,available:practiceAvailable(p.route),reason,evidence:'unknown'}
+   }
   }
  }catch{}
  return out
+}
+// One bounded local session per role. No progress, answers, or private text
+// are written here. A record is replaced only by Start/Next/Finish/Reset.
+const sessionKey=(id,role)=>'kv-today56:'+id+':'+role;
+const marks=['pending','ack','skip','none'];
+const dayOf=now=>{const d=new Date(now);return Number.isFinite(d.getTime())?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):''};
+const dayOK=x=>typeof x==='string'&&/^20\d\d-\d\d-\d\d$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
+function validSession(s,role){
+ const keys=['revision','day','role','minutes','stageId','lessonId','practiceId','practiceRoute','practiceKind','repeatMode','repeatStatus','theoryStatus','budgets','marks','finished'];
+ return !!s&&typeof s==='object'&&Object.keys(s).length===keys.length&&keys.every(k=>Object.hasOwn(s,k))&&s.revision===1&&s.role===role&&ROLES.includes(role)&&MINUTES.includes(s.minutes)&&dayOK(s.day)&&
+  (s.stageId===null||typeof s.stageId==='string'&&new RegExp('^'+role+'-[a-z][a-z0-9-]{1,50}$').test(s.stageId))&&
+  (s.lessonId===null||stable(s.lessonId)&&!!s.stageId)&&['exact','category','none'].includes(s.practiceKind)&&
+  (s.practiceKind==='none'?s.practiceId===null&&s.practiceRoute===null:safePath(s.practiceRoute)&&!!s.stageId&&(s.practiceKind==='exact'?exactID(s.practiceId):s.practiceId===null))&&
+  s.repeatMode===split[s.minutes][0]&&['due','none','clock','unknown','unavailable'].includes(s.repeatStatus)&&['gap','covered','unknown','unavailable'].includes(s.theoryStatus)&&
+  Array.isArray(s.budgets)&&s.budgets.length===3&&s.budgets.every(n=>Number.isInteger(n)&&n>=0&&n<=s.minutes)&&s.budgets.reduce((a,b)=>a+b,0)<=s.minutes&&
+  Array.isArray(s.marks)&&s.marks.length===3&&s.marks.every(x=>marks.includes(x))&&typeof s.finished==='boolean'&&(!s.finished||!s.marks.includes('pending'))&&
+  (s.marks[0]==='none'||s.repeatStatus==='due')&&(s.marks[1]==='none'||s.theoryStatus==='gap'&&!!s.lessonId)&&(s.marks[2]==='none'||s.practiceKind!=='none')
+}
+function readSession(role){
+ const id=owner();if(!id||!active()||!ROLES.includes(role))return {status:'unavailable',raw:null,record:null};
+ try{
+  const raw=root.localStorage.getItem(sessionKey(id,role));
+  if(raw===null)return {status:'missing',raw:null,record:null};
+  if(typeof raw!=='string'||raw.length>2048)return {status:'invalid',raw,record:null};
+  let s;try{s=JSON.parse(raw)}catch{return {status:'invalid',raw,record:null}}
+  return validSession(s,role)?{status:'valid',raw,record:s}:{status:'invalid',raw,record:null}
+ }catch{return {status:'unavailable',raw:null,record:null}}
+}
+function commitSession(role,old,next,id,version){
+ if(!id||id!==scope||owner()!==id||revision!==version||!active()||!ROLES.includes(role)||!old||old.status==='unavailable'||next!==null&&!validSession(next,role))return false;
+ try{
+  const key=sessionKey(id,role),current=root.localStorage.getItem(key);if(current!==old.raw)return false;
+  if(next===null){root.localStorage.removeItem(key);return root.localStorage.getItem(key)===null}
+  const raw=JSON.stringify(next);if(raw.length>2048)return false;root.localStorage.setItem(key,raw);return root.localStorage.getItem(key)===raw
+ }catch{return false}
+}
+function makeSession(p,now=Date.now()){
+ const exact=p.practice.kind==='exact'&&exactID(p.practice.id),category=p.practice.kind==='category';
+ const hasPractice=p.practice.status==='suggested'&&safePath(p.practice.route)&&(exact||category)&&!!p.stage;
+ const s={revision:1,day:dayOf(now),role:p.role,minutes:p.minutes,stageId:p.stage?.id||null,lessonId:p.theory.lesson?.id||null,
+  practiceId:hasPractice&&exact?p.practice.id:null,practiceRoute:hasPractice?p.practice.route:null,practiceKind:hasPractice?(exact?'exact':'category'):'none',
+  repeatMode:split[p.minutes][0],repeatStatus:p.repeat.status,theoryStatus:p.theory.status,budgets:[p.repeat.minutes,p.theory.minutes,p.practice.minutes],
+  marks:[p.repeat.status==='due'?'pending':'none',p.theory.status==='gap'&&p.theory.lesson?.available?'pending':'none',hasPractice&&p.practice.available?'pending':'none'],finished:false};
+ return validSession(s,p.role)?s:null
+}
+function anchored(ctx,s,now=Date.now()){
+ const out={role:s.role,minutes:s.minutes,stage:null,repeat:{status:s.repeatStatus,minutes:s.budgets[0],count:0,remaining:null,titles:[]},theory:{status:s.theoryStatus,minutes:s.budgets[1]},practice:{status:'unknown',minutes:s.budgets[2]}};
+ try{
+  const p=root.KVRepeat50?.plan?.(ctx,media,s.repeatMode,now);
+  if(s.repeatStatus==='due'&&p&&!p.error&&Number.isInteger(p.total)&&p.total>0&&Array.isArray(p.queue)&&Number.isInteger(p.remaining)){
+   out.repeat={status:p.queue.length?'due':p.clockIssues?'clock':'none',minutes:s.budgets[0],count:p.queue.length,remaining:p.remaining,titles:[...new Set(p.queue.map(c=>c.title).filter(safeTitle))],clockIssues:p.clockIssues||0,anchored:true}
+  }else if(s.repeatStatus==='due')out.repeat.status='unknown'
+ }catch{if(s.repeatStatus==='due')out.repeat.status='unknown'}
+ let stage;
+ try{const b=media?.foundation51;if(root.KVFoundation51?.valid?.(b))stage=b.roles[s.role].stages.find(x=>x.id===s.stageId&&x.tier==='must')}catch{}
+ if(stage)out.stage={id:stage.id,title:stage.title};
+ if(s.theoryStatus==='gap'&&s.lessonId){
+  const item=lessonInfo(ctx,s.lessonId);let passed=false;
+  try{passed=(root.KVKnowledge49Core?.completed?.(ctx)||[]).includes(s.lessonId)}catch{}
+  out.theory={...out.theory,stage:stage?.title||'Этап не подтверждён',lesson:{...item,available:!!stage&&stage.lessons.includes(s.lessonId)&&item?.available===true},state:'anchored',passed}
+ }else if(s.theoryStatus==='covered')out.theory.anchored=true;
+ if(stage&&s.practiceKind==='category'){
+  const p=stage.practice.find(x=>x.route===s.practiceRoute);
+  if(p&&safeTitle(p.title)&&safeTitle(p.result))out.practice={...out.practice,status:'suggested',kind:'category',id:null,title:p.title,result:p.result,route:p.route,stage:stage.title,available:practiceAvailable(p.route),reason:'Закреплённая категория · точный незавершённый результат не подтверждён',evidence:'unknown'}
+ }else if(stage&&s.practiceKind==='exact'){
+  try{
+   const item=root.KVPractice56?.evidence?.(ctx)?.items?.find?.(x=>x.id===s.practiceId&&x.route===s.practiceRoute);
+   if(item&&safeTitle(item.title)&&safePath(item.route))out.practice={...out.practice,status:'suggested',kind:'exact',id:item.id,title:item.title,result:'Выполни указанное задание и проверь результат в самом тренажёре.',detail:safeTitle(item.detail)?item.detail:'',route:item.route,stage:stage.title,available:item.reachable!==false,reason:'Закреплённое задание',evidence:item.status==='done'&&item.done===true?'done':item.status==='not-done'&&item.done===false?'not-done':'unknown'}
+  }catch{}
+  // No matching authenticated evidence: never silently replace the target.
+  if(out.practice.status==='unknown')out.practice={...out.practice,status:'anchored-unavailable',kind:'exact',id:s.practiceId,stage:stage.title,available:false}
+ }
+ return out
+}
+function paths(p,mode){
+ return [p.repeat.status==='due'?'repeat50/'+mode:null,p.theory.status==='gap'&&p.theory.lesson?.available?p.theory.lesson.route:null,p.practice.status==='suggested'&&p.practice.available?p.practice.route:null]
 }
 function el(p,t,v,c){const a=root.document.createElement(t);if(c)a.className=c;if(v!==null&&v!==undefined)a.textContent=String(v);if(p)p.append(a);return a}
 function link(p,t,r,primary=false){const a=el(p,'a',t,'btn'+(primary?' primary':''));a.href='#'+r;return a}
@@ -107,6 +197,9 @@ function section(p,n,label,minutes){
  el(h,'span',n,'today54-number');el(h,'h3',label);if(minutes>0)el(h,'small','≈ '+minutes+' мин');
  return b
 }
+function button(p,t,fn,primary=false){const n=el(p,'button',t,primary?'primary':null);n.type='button';n.onclick=fn;return n}
+function navTo(path){try{const loc=root.location||globalThis.location;if(loc&&safePath(path))loc.hash='#'+path}catch{}}
+function confirmReset(){try{return (root.confirm||globalThis.confirm)?.('Сбросить только закреплённый план этого дня и роли? Оценки, очередь повторения и результаты уроков останутся без изменений.')===true}catch{return false}}
 function render(ctx,host){
  if(!host||!root.document)return null;
  let panel=host.querySelector?.('.today54');if(!panel)panel=el(host,'section',null,'card today54');
@@ -114,7 +207,7 @@ function render(ctx,host){
  const token={},version=revision,id=owner();panelTokens.set(panel,token);
  el(panel,'div','НА СЕГОДНЯ','today54-kicker');el(panel,'h2','Что делать сегодня');
  if(!active()){el(panel,'p','Учебный план пока недоступен. Открой защищённую учебную копию.');link(panel,'Проверить копию','ready',true);return panel}
- let pref=preferences(),notice='';
+ let pref=preferences(),notice='',paintVersion=0;
  const controls=row(panel,'today54-controls'),body=el(panel,'div',null,'today54-body'),status=el(panel,'p',null,'today54-status');status.setAttribute('role','status');
  const canChange=()=>panelTokens.get(panel)===token&&revision===version&&owner()===id&&scope===id&&panel.isConnected!==false;
  function set(k,v){
@@ -123,45 +216,116 @@ function render(ctx,host){
   pref=next;notice=persistPreference(id,pref,version)?'Настройка сохранена на этом устройстве.':'Настройка действует на открытом экране; сохранение на устройстве не подтверждено.';
   paint()
  }
- select(controls,'Рабочая роль',[['soc','SOC L1'],['sa','Junior SysAdmin']],pref.role,v=>set('role',v));
- select(controls,'Время на занятия',MINUTES.map(m=>[m,m+' мин']),pref.minutes,v=>set('minutes',Number(v)));
+ const roleInput=select(controls,'Рабочая роль',[['soc','SOC L1'],['sa','Junior SysAdmin']],pref.role,v=>set('role',v));
+ const timeInput=select(controls,'Время на занятия',MINUTES.map(m=>[m,m+' мин']),pref.minutes,v=>set('minutes',Number(v)));
+ function saveChange(expected,next,msg){
+  if(!canChange())return false;
+  const ok=commitSession(pref.role,expected,next,id,version);
+  notice=ok?msg:'Не удалось подтвердить запись плана на устройстве или его изменил другой экран. Старые оценки не изменены.';
+  paint();return ok
+ }
  function paint(){
-  body.replaceChildren();const p=plan(ctx,pref.role,pref.minutes);
-  el(body,'p','По умолчанию выбран SOC L1; если сейчас цель администрирование — выбери Junior SysAdmin. Повторение учитывает обе изучавшиеся специальности; новая тема и практика выбираются по роли. Настройки только на этом устройстве, автоматического зачёта нет.','today54-hint');
-  const start=p.repeat.status==='due'?'repeat50':p.theory.status==='gap'&&p.theory.lesson.available?p.theory.lesson.route:p.practice.status==='suggested'&&p.practice.available?p.practice.route:null;
-  if(start)link(body,'Начать занятие →',start,true);else link(body,'Проверить копию','ready',true);
-  const first=section(body,'01','Повторить',p.repeat.minutes);
+  const thisPaint=++paintVersion,canAct=()=>canChange()&&paintVersion===thisPaint;
+  body.replaceChildren();let read=readSession(pref.role),s=read.status==='valid'&&(!read.record.finished||read.record.day===dayOf(Date.now()))?read.record:null;
+  roleInput.value=pref.role;timeInput.value=String(s?.minutes??pref.minutes);timeInput.disabled=!!s;
+  el(body,'p','Повторение учитывает обе изучавшиеся специальности; новая тема и практика выбираются по роли. План фиксируется при начале, а отметки здесь не заменяют зачёт урока или лаборатории.','today54-hint');
+  if(read.status==='invalid'||read.status==='unavailable'){
+   el(body,'p',read.status==='invalid'?'Сохранённый план не прошёл проверку. Он не перезаписывается автоматически.':'Локальное хранилище плана недоступно. Запись и возобновление не подтверждены.','today54-hint');
+   if(read.status==='invalid')button(body,'Сбросить только этот план',()=>{if(canAct()&&confirmReset())saveChange(read,null,'План удалён, учебный прогресс сохранён.')});
+   link(body,'Открыть рабочий маршрут','foundation51/'+pref.role);link(body,'Проверить копию','ready');status.textContent=notice;return
+  }
+  const p=s?anchored(ctx,s):plan(ctx,pref.role,pref.minutes),mode=s?.repeatMode??split[pref.minutes][0];
+  const open=paths(p,mode);
+  // A review already performed may now have zero due cards. Keep the anchored
+  // review route reachable, but never declare the checklist step complete.
+  if(s?.repeatStatus==='due'&&(p.repeat.status==='none'||p.repeat.status==='clock'))open[0]='repeat50/'+mode;
+  const current=s?s.marks.indexOf('pending'):-1,first=open.find(Boolean);
+  function begin(ev,target){
+   ev?.preventDefault?.();if(!canAct())return;
+   const fresh=readSession(pref.role);
+   if(fresh.raw!==read.raw||fresh.status!==read.status){notice='План уже изменён на другом экране. Проверь текущий вариант.';paint();return}
+   const latest=plan(ctx,pref.role,pref.minutes),next=makeSession(latest),destinations=paths(latest,mode);
+   if(!next||!next.marks.includes('pending')||!destinations.includes(target)){notice='План изменился. Проверь обновлённые шаги.';paint();return}
+   if(saveChange(fresh,next,'Занятие закреплено на устройстве.'))navTo(target)
+  }
+  function openLink(p,t,path,primary=false){
+   const a=link(p,t,path,primary);if(!s)a.onclick=e=>begin(e,path);return a
+  }
+  function markStep(value){
+   if(!canAct()||!s||current<0||s.marks[current]!=='pending')return;
+   const next={...s,marks:s.marks.map((v,i)=>i===current?value:v)};
+   saveChange(read,next,value==='ack'?'Шаг отмечен тобой; оценки не изменены.':'Шаг пропущен; он не засчитан как учебный результат.')
+  }
+  if(s){
+   const done=s.marks.filter(x=>x==='ack'||x==='skip').length,total=s.marks.filter(x=>x!=='none').length;
+   const summary=el(body,'section',null,'today56-session');
+   el(summary,'strong',(s.finished?'Занятие закрыто':s.day===dayOf(Date.now())?'Закреплено на сегодня':'Незавершённое занятие за '+s.day)+' · '+s.minutes+' мин');
+   el(summary,'p','Отмечено или пропущено '+done+' из '+total+' шагов. Теория и практика не перестраиваются до конца этого занятия.','today54-hint');
+   const bar=el(summary,'progress');bar.max=Math.max(1,total);bar.value=done;bar.setAttribute('aria-label','Отметки плана');
+   if(s.finished)el(summary,'p','Чек-лист закрыт. Это твоя отметка о занятии, а не новый экзаменационный результат.');
+   else if(current>=0){if(open[current])openLink(summary,'Продолжить занятие →',open[current],true);else link(summary,'Проверить копию','ready',true)}
+   else button(summary,'Завершить занятие',()=>{if(canAct())saveChange(read,{...s,finished:true},'Занятие закрыто по твоей отметке; оценки не изменены.')},true);
+   button(summary,s.finished?'Составить новый план':'Сбросить только этот план',()=>{if(canAct()&&confirmReset())saveChange(read,null,'План удалён, учебный прогресс сохранён.')});
+  }else if(first)openLink(body,'Начать занятие →',first,true);else link(body,'Проверить копию','ready',true);
+  function stepState(box,i){
+   if(!s)return;
+   const value=s.marks[i],label=value==='ack'?'Отмечено тобой':value==='skip'?'Пропущено':value==='none'?'Не входило в закреплённый план':i===current?'Текущий шаг':'Ожидает';
+   el(box,'span',label,'today56-mark '+value);
+   if(!s.finished&&i===current&&value==='pending'){
+    const a=row(box);button(a,'Отметить шаг и дальше',()=>markStep('ack'),true);button(a,'Пропустить',()=>markStep('skip'))
+   }
+  }
+  const firstStep=section(body,'01','Повторить',p.repeat.minutes);
   if(p.repeat.status==='due'){
-   el(first,'strong',p.repeat.count+' заданий из '+p.repeat.remaining+' к повторению сейчас');
-   if(p.repeat.titles.length)el(first,'p',p.repeat.titles.join(' · '),'today54-detail');
-   if(p.repeat.clockIssues)el(first,'p','Часть карточек исключена из-за даты устройства. Проверь часы.');
-   el(first,'small','В разделе повторения выбери '+p.repeat.minutes+' мин. Настройка его очереди не меняется автоматически.');
-   link(first,'Открыть очередь повторения','repeat50')
-  }else if(p.repeat.status==='none'){el(first,'p','По текущим данным срок повторения сегодня не наступил.')}
-  else if(p.repeat.status==='clock'){el(first,'p','Нет доступных карточек на сегодня; часть сроков зависит от неверной даты устройства. Проверь часы.');link(first,'Открыть повторение','repeat50')}
-  else{el(first,'p','Не удалось подтвердить очередь повторения. Это не означает, что повторов нет.');link(first,'Проверить копию','ready')}
+   el(firstStep,'strong',p.repeat.count+' заданий из '+p.repeat.remaining+' к повторению сейчас');
+   if(p.repeat.titles.length)el(firstStep,'p',p.repeat.titles.join(' · '),'today54-detail');
+   if(p.repeat.clockIssues)el(firstStep,'p','Часть карточек исключена из-за даты устройства. Проверь часы.');
+   el(firstStep,'small','Лимит этого шага — '+mode+' мин. Постоянная настройка повторения не меняется.');
+   openLink(firstStep,'Открыть очередь повторения','repeat50/'+mode)
+  }else if(p.repeat.status==='none'){
+   el(firstStep,'p',s?.repeatStatus==='due'?'Сейчас в очереди нет карточек со сроком сегодня. Проверь и отметь шаг сам.':'По текущим данным срок повторения сегодня не наступил.');
+   if(s?.repeatStatus==='due')openLink(firstStep,'Сверить очередь','repeat50/'+mode)
+  }else if(p.repeat.status==='clock'){el(firstStep,'p','Нет доступных карточек на сегодня; часть сроков зависит от неверной даты устройства. Проверь часы.');link(firstStep,'Открыть повторение','repeat50/'+mode)}
+  else{el(firstStep,'p','Не удалось подтвердить очередь повторения. Это не означает, что повторов нет.');link(firstStep,'Проверить копию','ready')}
+  stepState(firstStep,0);
   const second=section(body,'02','Разобрать новое',p.theory.minutes);
   if(p.theory.status==='gap'){
    el(second,'small',p.theory.stage+' · рабочий минимум');el(second,'strong',p.theory.lesson.title);
-   el(second,'p',p.theory.state==='partial'?'Часть понятий уже покрыта связанными уроками. Открой только незнакомые части и проверь понимание.':'По карте знаний эта тема ещё не покрыта. Разбери главное и попробуй объяснить своими словами.');
-   if(p.theory.lesson.available)link(second,'Открыть урок',p.theory.lesson.route);else{el(second,'p','Текст урока не найден в доступной копии.');link(second,'Проверить копию','ready')}
+   el(second,'p',s?(p.theory.passed?'Урок сейчас подтверждён как зачтённый в курсе. Отметь шаг явно, чтобы продолжить занятие.':'Это тема, закреплённая при начале занятия. Сверь незнакомые части и проверь понимание.'):p.theory.state==='partial'?'Часть понятий уже покрыта связанными уроками. Открой только незнакомые части и проверь понимание.':'По карте знаний эта тема ещё не покрыта. Разбери главное и попробуй объяснить своими словами.');
+   if(p.theory.lesson.available)openLink(second,'Открыть урок',p.theory.lesson.route);else{el(second,'p','Текст или исходный этап урока не подтверждён в доступной копии.');link(second,'Проверить копию','ready')}
   }else if(p.theory.status==='covered'){
-   el(second,'p','Рабочий минимум теоретически покрыт по текущей карте: '+p.theory.covered.direct+' напрямую, '+p.theory.covered.shared+' через связанные уроки. Повторять весь курс не нужно; это не подтверждает практические навыки.');link(second,'Сверить маршрут','foundation51/'+p.role)
+   el(second,'p',s?'На момент начала рабочий минимум был покрыт по карте. Это не подтверждает практические навыки.':'Рабочий минимум теоретически покрыт по текущей карте: '+p.theory.covered.direct+' напрямую, '+p.theory.covered.shared+' через связанные уроки. Повторять весь курс не нужно; это не подтверждает практические навыки.');link(second,'Сверить маршрут','foundation51/'+p.role)
   }else{
    el(second,'p','Не удалось определить следующий пробел по сохранённой карте. Прогресс не считаем потерянным.');
    link(second,'Проверить копию','ready');link(second,'Открыть рабочий маршрут','foundation51/'+p.role)
   }
+  stepState(second,1);
   const third=section(body,'03','Закрепить на практике',p.practice.minutes);
   if(p.practice.status==='suggested'){
    el(third,'small',p.practice.stage+' · '+p.practice.reason);el(third,'strong',p.practice.title);el(third,'p','Ожидаемый учебный результат: '+p.practice.result);
-   el(third,'small','Выполни один небольшой шаг. Доступность стенда проверь в копии; результат автоматически не засчитывается.');
-   if(p.practice.available)link(third,'Перейти к практике',p.practice.route);else {el(third,'p','Наличие этого стенда в защищённом наборе не подтверждено.');link(third,'Проверить копию','ready')}
-  }else{el(third,'p','Не удалось выбрать практику, связанную с этапом. Открой рабочий маршрут или проверь материалы.');link(third,'Проверить копию','ready')}
+   if(p.practice.detail)el(third,'small','Как учитывается результат: '+p.practice.detail);
+   el(third,'small',p.practice.evidence==='done'?'Сохранённая учебная запись отмечает задание выполненным. Это не независимая проверка; отметь шаг явно.':p.practice.evidence==='not-done'?'По проверяемым данным конкретное задание ещё не завершено.':'Незавершённость конкретного задания не подтверждена; это категория практики, а не точное задание.');
+   if(p.practice.available)openLink(third,'Перейти к практике',p.practice.route);else {el(third,'p','Наличие или доступность этого задания в защищённом наборе не подтверждена.');link(third,'Проверить копию','ready')}
+  }else{el(third,'p',s?.practiceId?'Закреплённое задание не найдено в текущей копии. Оно не заменено другим автоматически.':'Не удалось выбрать практику, связанную с этапом. Открой рабочий маршрут или проверь материалы.');link(third,'Проверить копию','ready')}
+  stepState(third,2);
   const foot=row(body);link(foot,'Рабочий маршрут','foundation51/'+p.role);link(foot,'Подготовка без интернета','ready');
   el(body,'small','Перед работой проверь оболочку, защищённую копию и нужные скачанные файлы в разделе «Без интернета». План не проверяет наличие видео.','today54-hint');
   status.textContent=notice;
  }
  paint();return panel
 }
-const api={init,render,plan,preferences};root.KVToday54=api;if(typeof module==='object'&&module.exports)module.exports=api;
+function decorate(ctx,route){
+ if(!ctx?.A||!root.document||!active()||ctx.A.querySelector?.('.today56-return'))return;
+ const path=(root.location||globalThis.location)?.hash?.replace(/^#/,'')||'';
+ if(!path||path==='home'||path==='study')return;
+ const selected=preferences().role,order=[selected,...ROLES.filter(x=>x!==selected)];
+ for(const role of order){
+  const read=readSession(role),s=read.record;if(!s||s.finished)continue;
+  const p=anchored(ctx,s),candidates=paths(p,s.repeatMode);
+  if(s.repeatStatus==='due')candidates[0]='repeat50/'+s.repeatMode;
+  if(path!==candidates[0]&&path!==candidates[1]&&path!==candidates[2]&&path!==p.practice.route)continue;
+  const b=el(null,'aside',null,'card today56-return');el(b,'strong','Закреплённое занятие · '+(role==='soc'?'SOC L1':'Junior SysAdmin'));link(b,'К чек-листу занятия','study');ctx.A.prepend(b);return
+ }
+}
+const api={init,render,plan,preferences,decorate,readSession,validSession,makeSession,anchored};root.KVToday54=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
