@@ -271,6 +271,7 @@ function afterRender(ctx,route){
  try{window.KVToday54?.decorate?.(ctx,route)}catch(e){console.warn('Academy daily session UI:',e)}
  try{window.KVCampaign61?.decorate(ctx,route)}catch(e){console.warn('Academy campaign UI:',e)}
  try{window.KVPath62?.decorate(ctx,route)}catch(e){console.warn('Academy path UI:',e)}
+ try{window.KVPlan63?.decorate(ctx,route)}catch(e){console.warn('Academy half-year plan UI:',e)}
 }
 window.KVUX35={afterRender,allowedRoute,actionableRoute};
 })();
