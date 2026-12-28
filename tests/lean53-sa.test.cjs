@@ -33,7 +33,7 @@ function harness(media,flags={}){
  window.KVWork.init(media);
  const A=new Element('main'),S={meta:{sysadmin:{0:{read:true,practice:true,q0:true,q1:true},36:{r0:true}},english:{'basic0_0':1}}};
  let saves=0;
- const render=i=>window.KVWork.sysadmin(A,S,()=>saves++,'lesson-'+i);
+ const render=i=>window.KVWork.sysadmin(A,S,()=>{saves++;return true},'lesson-'+i);
  return {window,A,S,render,saves:()=>saves};
 }
 test('real SA exported route uses compact reading only for the validated lesson; no progression writes',()=>{

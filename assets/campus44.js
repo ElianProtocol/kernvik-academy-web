@@ -45,13 +45,20 @@ function work(root,id,v,save,S){
  if((id==='projects'||id.startsWith('project-'))&&projects.length!==10){const b=box(root,'Дипломные проекты');el(b,'p','Обнови защищённую учебную копию. Сохранённые черновики и отметки останутся.');link(b,'Проверить копию','ready');return}
  if(id==='projects'){const b=box(root,'Десять дипломных проектов');el(b,'p','Подготовь проект, проведи проверку и оформи отчёт. Для развёртывания реальных служб понадобится ПК. Не добавляй пароли и рабочие данные.');const g=grid(b);projects.forEach(([t,k],n)=>tile(g,t,k+(v.projects?.[n]?.finished?' · ✓':''),'campus/project-'+n));return}
  if(id.startsWith('project-')&&projects[i]){
-  const [t,k,task,artifact,test,path]=projects[i],b=box(root,t),d=v.projects?.[i]||{};
+  const [t,k,task,artifact,test,path]=projects[i],b=box(root,t),d=v.projects?.[i]||{};let savedFields=Array.from({length:4},(_,j)=>d[j]||'');
   el(b,'p',k+' · '+task);link(b,'К практике',path);
   const fields=['Цель и ограничения',artifact,test,'Вывод, риски и откат'],msg=el(b,'p');
-  const inputs=fields.map((title,j)=>{const l=el(b,'label',title),a=el(l,'textarea');a.maxLength=3000;a.value=d[j]||'';a.onchange=()=>{if(d[j]===a.value)return;d[j]=a.value;d.finished=false;store()};return a});
-  function store(){v.projects??={};v.projects[i]=d;save();msg.textContent=KVProgress.writable()?(d.finished?'✓ Самопроверка завершена':'Черновик сохранён'):'Скачай отчёт, запись недоступна.'}
+  const inputs=fields.map((title,j)=>{const l=el(b,'label',title),a=el(l,'textarea');a.maxLength=3000;a.value=savedFields[j];a.onchange=()=>{if(inputs.some((x,k)=>x.value!==savedFields[k]))store(false)};return a});
+  function store(finished){
+   const values=inputs.map(a=>a.value);
+   if(!save(draft=>{draft.projects??={};const p=draft.projects[i]??={};values.forEach((value,j)=>p[j]=value);p.finished=finished})){
+    msg.textContent='Сохранение не подтверждено. Текст остался в форме; попробуй снова или скачай отчёт.';return false
+   }
+   savedFields=values;msg.textContent=finished?'✓ Самопроверка завершена':'Черновик сохранён';return true
+  }
   const actions=row(b);
-  btn(actions,'Подтверждаю проверку',()=>{if(inputs.some(a=>a.value.trim().length<15)){msg.textContent='Опиши каждый этап минимум в 15 символах.';return}inputs.forEach((a,j)=>d[j]=a.value);d.finished=true;store()},true);
+  btn(actions,'Сохранить черновик',()=>{if(inputs.some((a,j)=>a.value!==savedFields[j]))store(false);else msg.textContent='Изменений нет.'});
+  btn(actions,'Подтверждаю проверку',()=>{if(inputs.some(a=>a.value.trim().length<15)){msg.textContent='Опиши каждый этап минимум в 15 символах.';return}store(true)},true);
   btn(actions,'Скачать отчёт',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([[t,...fields.map((f,j)=>f+'\n'+inputs[j].value)].join('\n\n')],{type:'text/plain'}));a.download='project-'+(i+1)+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000)});
   link(actions,'Все проекты','campus/projects');return
  }
@@ -65,7 +72,8 @@ function work(root,id,v,save,S){
  if(campaignBriefs[j])el(d,'blockquote','Руководитель · '+campaignBriefs[j]+(n<3?' Испытание — первые три работы.':' Испытание пройдено.'));
  const mail=el(d,'details');el(mail,'summary','Почта и планёрка');el(mail,'p','Входящие · '+(part.find(x=>!x.ok)?.title||'Все заявки закрыты')+'. Коллега спрашивает, что уже известно и когда ждать ответ.');
  const reply=el(mail,'textarea');reply.placeholder='Факты, следующий шаг и время связи';reply.value=v.mail?.[j]||'';reply.maxLength=900;
- btn(mail,'Ответить в симуляторе',()=>{v.mail??={};v.mail[j]=reply.value;save();el(mail,'p',/\d/.test(reply.value)&&reply.value.length>40?'Руководитель · Сверь срок с приоритетом и зафиксируй результат.':'Руководитель · Добавь конкретный срок и действие.')});
+ const mailStatus=el(mail,'p');mailStatus.setAttribute('role','status');
+ btn(mail,'Ответить в симуляторе',()=>{const value=reply.value;if(!save(draft=>{draft.mail??={};draft.mail[j]=value})){mailStatus.textContent='Сохранение не подтверждено; ответ остался в форме. Попробуй снова.';return}mailStatus.textContent=/\d/.test(value)&&value.length>40?'Руководитель · Сверь срок с приоритетом и зафиксируй результат.':'Руководитель · Добавь конкретный срок и действие.'});
  const g=grid(d);part.forEach(x=>tile(g,x.title,x.ok?'✓ Выполнено':x.bad?'Ошибок · '+x.bad:'Открыть',x.path))})
 }
 const labNames=['Кабель','IPv4','Префикс','VLAN','Шлюз','Транк','DHCP','DNS','NAT','Веб-служба'];
@@ -112,8 +120,9 @@ function network(root,id,v,save){
  }
  btn(actions,'Проверить сеть',()=>{
   const results=['PC1','PC2'].map(x=>E.ping(n,x,'SRV1')),ok=results.every(x=>x.ok)&&n.dns===a+'20'&&n.web&&n.nat&&n.dhcp&&n.nodes.slice(0,3).every((x,j)=>x.addr===[a+'11/24',c+'12/24',a+'20/24'][j]);
-  out.textContent=results.map((x,j)=>'PC'+(j+1)+' · '+x.why).join(' ')+(ok?' ✓ Зачёт модели: ICMP-достижимость подтверждена; параметры DNS, DHCP, NAT и веб-службы совпадают с эталоном. Это не захват пакетов и не проверка реальных протоколов.':' Проверь адресный план, достижимость и учебные параметры DNS, DHCP, NAT и веб-службы.');
-  map.classList.toggle('flow44',ok);if(ok){v.lab??={};v.lab[i]=true;save()}
+  const saved=ok&&save(draft=>{draft.lab??={};draft.lab[i]=true});
+  out.textContent=results.map((x,j)=>'PC'+(j+1)+' · '+x.why).join(' ')+(ok?(saved?' ✓ Зачёт модели: ':' Модель верна, но сохранение не подтверждено. Зачёт не записан; попробуй снова. ' )+'ICMP-достижимость подтверждена; параметры DNS, DHCP, NAT и веб-службы совпадают с эталоном. Это не захват пакетов и не проверка реальных протоколов.':' Проверь адресный план, достижимость и учебные параметры DNS, DHCP, NAT и веб-службы.');
+  map.classList.toggle('flow44',ok)
  },true);
  btn(actions,'Сначала',()=>{if(confirm('Вернуть исходную схему этой задачи? Зачёт останется.')){n=makeLab(i);commit()}});link(actions,'Все задачи','campus/net');draw()
 }
@@ -177,9 +186,9 @@ function english(root,id,v,save){
  btn(a,'Прослушать',()=>{const ss=window.speechSynthesis,voice=ss?.getVoices().find(x=>x.localService&&x.lang.startsWith('en'));if(!voice){status.textContent='Установи английский голос для офлайн-синтеза.';return}const phrase=new SpeechSynthesisUtterance(line);phrase.voice=voice;phrase.lang=voice.lang;ss.cancel();ss.speak(phrase)});
  const d=el(b,'details');el(d,'summary','Образец · произнеси вслух');el(d,'p',line);
  el(b,'h3','Собери предложение');const result=el(b,'p'),words=row(b),picked=[];
- const source=shuffle(line.split(/\s+/));
+ const source=shuffle(line.trim().split(/\s+/));
  function paint(){words.replaceChildren();result.textContent=picked.map(n=>source[n]).join(' ')||'Выбирай слова по порядку.';source.forEach((x,n)=>btn(words,x,()=>{picked.push(n);paint()}).disabled=picked.includes(n))}
- paint();btn(a,'Отменить слово',()=>{picked.pop();paint()});btn(a,'Проверить',()=>{if(result.textContent!==line.trim().replace(/\s+/g,' ')){status.textContent='Проверь порядок слов, время и знаки препинания.';return}v.en??={};v.en[i]=true;save();status.textContent='✓ Верно. Измени одно обстоятельство и повтори без подсказки.'},true);
+ paint();btn(a,'Отменить слово',()=>{picked.pop();paint()});btn(a,'Проверить',()=>{if(result.textContent!==line.trim().replace(/\s+/g,' ')){status.textContent='Проверь порядок слов, время и знаки препинания.';return}if(!save(i)){status.textContent='Верно, но сохранение не подтверждено. Повтори проверку после обновления прогресса.';return}status.textContent='✓ Верно. Измени одно обстоятельство и повтори без подсказки.'},true);
  if(i<30)link(row(b),'Подробный урок','english/day'+i);else if(i>=270)link(row(b),'Технический словарь','english/terms'+techRef(i-270)[0]);
  link(a,'К разделам','campus/en');if(i<englishTotal-1)link(a,'Далее','campus/en-'+(i+1))
 }
@@ -201,12 +210,17 @@ function tutor(ctx,route){
  btn(r,'Теория + стенд',()=>{let pane=p.querySelector('.pair44');if(pane){pane.remove();return}pane=div(p,'pair44');const text=div(pane);el(text,'p',examples.join('\n\n'),'text39');desktop(div(pane))})
 }
 function render(ctx,id=''){
- const {A,S,save}=ctx;A.replaceChildren();const root=div(A,'pro39 campus44'),head=div(root,'header39'),v=S.meta?.campus44||{},store=()=>{S.meta??={};S.meta.campus44=v;save()};
+ const {A,S,save}=ctx;A.replaceChildren();const root=div(A,'pro39 campus44'),head=div(root,'header39'),v=S.meta?.campus44||{},renderOwner=owner;
+ const store=mutate=>{
+  if(root.isConnected===false||owner!==renderOwner)return false;
+  try{local('menu')}catch{return false}
+  return window.KVWork?.commitSection?.(S,save,'campus44',mutate)===true
+ };
  el(head,'small','KERNVIK   /   '+(window.KVRelease?.version||''),'tag39');el(head,'h1','Академия');const nav=row(head);
  for(const [k,t] of tabs)link(nav,t,'campus'+(k?'/'+k:''),id.split('-')[0]===k);
  if(id==='os')return desktop(root);
  if(id==='net'||id.startsWith('lab-'))return network(root,id,v,store);
- if(id==='en'||id.startsWith('en-'))return english(root,id,v,store);
+ if(id==='en'||id.startsWith('en-'))return english(root,id,v,i=>Number.isInteger(i)&&i>=0&&i<englishTotal&&store(draft=>{draft.en??={};draft.en[i]=true}));
  if(id==='career'||id.startsWith('project'))return work(root,id,v,store,S);
  if(id==='menu'){
  const b=box(root,'Нижнее меню планшета');el(b,'p','Главная и меню всегда на месте. Выбери три разных раздела для быстрого доступа.');
@@ -232,7 +246,7 @@ function swapMenuChoice(value,i,n){
 function menu(){window.KVIntegrated?.configureMobile(menuChoices(read('menu',[16,17,15])).map(i=>navs[i]))}
 function decorate(ctx,route){menu();if(route==='home'){const r=ctx.A.querySelector('.kv35-actions');if(r)link(r,'Академия 4.5','campus',true)}
  if(route==='english')ctx.A.prepend(link(ctx.A,'Английский · A0 → B1','campus/en',true));tutor(ctx,route);KV45.show(ctx,media,unit,techRef)}
-function index(add){projects.forEach(([t,k,q],i)=>add('Дипломный проект',t,'campus/project-'+i,[k,q]));for(let i=0;i<englishTotal;i++){const u=unit(i);if(u)add('English',u[0],'campus/en-'+i,u.slice(1))}}
+function index(add){projects.forEach(([t,k,q],i)=>add('Дипломный проект',t,'campus/project-'+i,[k,q]));for(let i=0;i<englishTotal;i++){const u=unit(i);if(u)add('English',u[0],'campus/en-'+i,[u[1],u[3]])}}
 function init(m){
  media=m||{};owner=JSON.parse(localStorage.getItem('kv-cloud-session-v1'))?.user?.id;
  const pack=media.simulations47?.campus,word=x=>typeof x==='string'&&x.trim().length>0;

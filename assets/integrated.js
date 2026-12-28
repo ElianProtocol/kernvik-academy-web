@@ -236,17 +236,22 @@ function patchProgress55(code,section){
  if(![boot,save,get,apply,reload].every(x=>code.indexOf(x)>=0&&code.indexOf(x)===code.lastIndexOf(x))){if(code.includes(acad?'kernvik-academy-v1':'kernvik-watchlist-v1')&&code.includes('window.KVProgress={section:'))throw Error('Несовместимый адаптер сохранения прогресса');return code}
  const helper=acad?'window.KVProgress55':'parent.KVProgress55',fresh=acad?'fresh()':'{}',view=acad?'window':'parent';
  const prefix=acad?'let S=fresh(), storageOK=true;':'';
- const bootstrap=prefix+`const kvGuard55=${helper}.create({storage:localStorage,key:${key},section:'${section}',decode:raw=>${decode},owner:()=>{try{return JSON.parse(localStorage.getItem('kv-cloud-session-v1')||'null')?.user?.id||null}catch{return null}}});${live}=kvGuard55.boot(${fresh});storageOK=!kvGuard55.reason();function kvNotice55(){${helper}.notice(document,kvGuard55.reason(),()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(window.KVProgress?.pack?.(${live})||${live},null,2)],{type:'application/json'}));a.href=u;a.download='KERNVIK-${section}-draft.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)},()=>{${view}.location.hash='${acad?'home':'watchlist'}';${view}.location.reload()},kvGuard55.exportRaw()!==null?()=>{if(!confirm('Скачать исходные данные? Файл может содержать личные записи; храни его приватно.'))return;const raw=kvGuard55.exportRaw();if(raw===null)return;const a=document.createElement('a'),u=URL.createObjectURL(new Blob([raw],{type:'application/json'}));a.href=u;a.download='KERNVIK-${section}-original.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}:null,['unowned','unowned-corrupt'].includes(kvGuard55.reason())?()=>{if(!confirm('Подтверждаешь, что этот локальный прогресс принадлежит твоему аккаунту? Облачную версию нужно будет выбрать отдельно.'))return;if(kvGuard55.adopt(${live})){${view}.location.reload()}else alert('Не удалось подтвердить владельца. Исходные данные не изменены.')}:null)}if(!storageOK)setTimeout(kvNotice55,0);`;
+ const bootstrap=prefix+`const kvGuard55=${helper}.create({storage:localStorage,key:${key},section:'${section}',decode:raw=>${decode},owner:()=>{try{return JSON.parse(localStorage.getItem('kv-cloud-session-v1')||'null')?.user?.id||null}catch{return null}}});${live}=kvGuard55.boot(${fresh});storageOK=!kvGuard55.reason();function kvNotice55(){${helper}.notice(document,kvGuard55.reason(),kvGuard55.canExport()?()=>{if(!kvGuard55.canExport())return;const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(window.KVProgress?.pack?.(${live})||${live},null,2)],{type:'application/json'}));a.href=u;a.download='KERNVIK-${section}-draft.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}:null,()=>{${view}.location.hash='${acad?'home':'watchlist'}';${view}.location.reload()},kvGuard55.exportRaw()!==null?()=>{if(!confirm('Скачать исходные данные? Файл может содержать личные записи; храни его приватно.'))return;const raw=kvGuard55.exportRaw();if(raw===null)return;const a=document.createElement('a'),u=URL.createObjectURL(new Blob([raw],{type:'application/json'}));a.href=u;a.download='KERNVIK-${section}-original.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}:null,['unowned','unowned-corrupt'].includes(kvGuard55.reason())?()=>{if(!confirm('Подтверждаешь, что этот локальный прогресс принадлежит твоему аккаунту? Облачную версию нужно будет выбрать отдельно.'))return;if(kvGuard55.adopt(${live})){${view}.location.reload()}else alert('Не удалось подтвердить владельца. Исходные данные не изменены.')}:null)}if(!storageOK)setTimeout(kvNotice55,0);`;
  const savePatch=`function save(){storageOK=kvGuard55.save(${live});kvNotice55();${acad?'updateSide();':'warn.hidden=storageOK;'}if(storageOK)window.KVCloud?.changed();return storageOK}`;
  const api=acad?"window.KVProgress={section:'academy'":"window.KVProgress={section:'watchlist'";
  const freshCheck=acad?"syncSnapshot(window.KVProgress55.academyValue(JSON.parse(JSON.stringify(v)),validated))":"parent.KVProgress55.watchlistValue(v,ids)";
  const diskCheck=acad?'syncSnapshot(kvGuard55.disk())':'kvGuard55.disk()';
- const newApi=`window.KVProgress={writable:()=>storageOK&&!kvGuard55.reason(),syncCheck:()=>{const ok=kvGuard55.check();if(!ok){storageOK=false;kvNotice55()}return ok},recovery:()=>kvGuard55.reason(),needsChoice:()=>kvGuard55.needsChoice(),clearRecoveryChoice:()=>kvGuard55.clearChoice(),draft:()=>${acad?'syncSnapshot(S)':'clean(seen)'},raw:()=>kvGuard55.raw(),freshFor:v=>{try{if(!kvGuard55.check()){storageOK=false;kvNotice55();return false}return window.KVSyncCore.equal(${freshCheck},${diskCheck})}catch{return false}},section:'${section}'`;
+ const newApi=`window.KVProgress={exportAllowed:()=>kvGuard55.canExport(),writable:()=>storageOK&&!kvGuard55.reason(),syncCheck:()=>{const ok=kvGuard55.check();if(!ok){storageOK=false;kvNotice55()}return ok},recovery:()=>kvGuard55.reason(),needsChoice:()=>kvGuard55.needsChoice(),clearRecoveryChoice:()=>kvGuard55.clearChoice(),draft:()=>${acad?'syncSnapshot(S)':'clean(seen)'},raw:()=>kvGuard55.raw(),freshFor:v=>{try{if(!kvGuard55.check()){storageOK=false;kvNotice55();return false}return window.KVSyncCore.equal(${freshCheck},${diskCheck})}catch{return false}},section:'${section}'`;
  const newGet=acad?'get:()=>{const v=kvGuard55.disk();return syncSnapshot(v||S)}':'get:()=>kvGuard55.disk()||clean(seen)';
  const newApply=acad?"apply:(v,recover=false)=>{const next=window.KVProgress55.academyValue({...v,theme:S.theme,last:S.last},validated);if(!kvGuard55.apply(next,S,recover)){storageOK=false;kvNotice55();throw Error('Локальные данные изменились')}storageOK=true;S=next;kvNotice55();const pos=window.scrollY;render();window.scrollTo(0,pos);return true}" : "apply:(v,recover=false)=>{const next=parent.KVProgress55.watchlistValue(v,ids);if(!kvGuard55.apply(next,seen,recover)){storageOK=false;kvNotice55();throw Error('Локальные данные изменились')}storageOK=true;seen=next;kvNotice55();render();return true}";
  const newReload=acad?"reload:()=>{const r=kvGuard55.reload(S);if(!r){storageOK=false;kvNotice55();return false}storageOK=true;kvNotice55();if(!window.KVSyncCore.equal(r.value,S)){S=r.value;const pos=window.scrollY;render();window.scrollTo(0,pos)}return true}" : "reload:()=>{const r=kvGuard55.reload(seen);if(!r){storageOK=false;kvNotice55();return false}storageOK=true;seen=r.value;kvNotice55();render();return true}";
  if(code.indexOf(api)<0||code.indexOf(api)!==code.lastIndexOf(api))return code;
  let out=code.replace(boot,bootstrap).replace(save,savePatch).replace(api,newApi).replace(get,newGet).replace(apply,newApply).replace(reload,newReload);
+ // Guard the original signed export handlers as well as the recovery notice.
+ const exportStart=acad?"function exportProgress(){download(":"document.querySelector('#export').onclick=()=>{const data=";
+ const exportSafe=acad?"function exportProgress(){if(!kvGuard55.canExport()){kvNotice55();return}download(":"document.querySelector('#export').onclick=()=>{if(!kvGuard55.canExport()){kvNotice55();return}const data=";
+ if(out.indexOf(exportStart)<0||out.indexOf(exportStart)!==out.lastIndexOf(exportStart))throw Error('Несовместимый экспорт прогресса');
+ out=out.replace(exportStart,exportSafe);
  // The explicit JSON import is also an optimistic write; never replace the live
  // draft before successful persistence. Missing-copy imports require a later cloud choice.
  if(acad){
@@ -474,7 +479,7 @@ function skills24(raw){
  ${badges24().map(([key,icon,name,desc,value,max])=>'<div class="step24"><span><strong>'+name+'</strong><br><small>'+desc+'</small></span><b>'+(value>=max?'Получен':value+' / '+max)+'</b></div>').join('')}
  ${link('inventory','Выбрать знак')}</section></section>`;
  A.querySelectorAll('[data-track24]').forEach(btn=>btn.onclick=()=>{
-  S.meta.track24=Number(btn.dataset.track24);save();
+  if(!window.KVIntegrated.commitMeta631(S,'track24',Number(btn.dataset.track24),save)){alert('Маршрут не сохранён. Проверь прогресс или обнови страницу.');return}
   if(raw)location.hash='skills';else skills24()
  });
  if(raw){const detail=A.querySelector('.detail24');requestAnimationFrame(()=>{if(detail.isConnected){detail.focus({preventScroll:true});detail.scrollIntoView({block:'start'})}})}
@@ -621,7 +626,9 @@ async function buildSearch56(C,m,mods=window,catalog=offlineCatalog54){
  forRows(saCurrent===false?[]:m?.sysadmin30?.labs,(l,i)=>add('Сисадминство · лаборатории',l?.title,'sysadmin/lab-'+i,[l.case,l.guide,rows(l.steps).map(s=>s[0])]));
  forRows(check(mods.KVWork?.basicOK,m?.beginner)===false?[]:m?.beginner?.lessons,(l,i)=>{if(i<30)add('Английский',l?.title,'english/day'+i,[l.rule,l.words,l.phrases,l.say])});
  forRows(m?.english,(l,i)=>{if(i<6)add('Английский для ИБ',rows(l?.intro)[0],'english/it'+i,[l.intro,l.words])});
- forRows(m?.englishLab?.topics,([title,groups],i)=>{if(i<23)add('Термины',title,'english/terms'+i,groups)});
+ // The English example is the hidden sentence used for word-order recall;
+ // search the visible terminology and Russian prompt, not the answer.
+ forRows(m?.englishLab?.topics,([title,groups],i)=>{if(i<23)add('Термины',title,'english/terms'+i,rows(groups).flatMap(g=>Array.isArray(g)?[g[0],g[2]]:[]))});
  // Canonical glossary targets are supplied by KV37.index; retain lesson references
  // under an honest label rather than claiming the lesson opens the exact term.
  forRows(m?.glossary,([name,meaning,id])=>{if(Number.isInteger(id)&&id>=1&&id<=38)add('Словарь ИБ',name,'lesson/'+id,[meaning],{label:'К уроку по термину'})});
@@ -633,14 +640,20 @@ async function buildSearch56(C,m,mods=window,catalog=offlineCatalog54){
  return list
 }
 
+// Transaction for legacy scalar/array metadata controls. The signed adapter
+// is the sole writer; a failing or stale save cannot leave optimistic marks.
+function commitMeta631(S,key,value,save){
+ const g=window.KVProgress,prior=S?.meta,had=!!S&&Object.hasOwn(S,'meta');
+ if(!S||typeof save!=='function'||!['track24','library25'].includes(key)||prior!=null&&(typeof prior!=='object'||Array.isArray(prior)))return false;
+ try{if(g?.writable?.()!==true||g?.freshFor?.(S)!==true)return false;S.meta={...(prior||{}),[key]:value};if(save()===true&&g.writable()===true)return true}catch{}
+ if(had)S.meta=prior;else delete S.meta;return false
+}
 let detach25=()=>{},jump25='',query25='',filter25='Все',index25,index25Course,index25Media;
 function library25({A,C,S,save,noteTitle,exportProgress,storage},page){
  detach25();detach25=()=>{};
  const db=()=>Array.isArray(S.meta.library25)?S.meta.library25:[];
  function commit(next){
-  const before=S.meta.library25;
-  S.meta.library25=next;save();
-  if(!storage()){S.meta.library25=before;alert('Не удалось записать изменения. Проверь свободное место в браузере.');return false}
+  if(!commitMeta631(S,'library25',next,save)){alert('Не удалось подтвердить сохранение. Проверь прогресс или свободное место; введённый текст не удалён.');return false}
   return true
  }
  const make=(host,tag,text,fn)=>{
@@ -948,5 +961,5 @@ function storageNotice(ok){
  const a=document.createElement('a');a.textContent='Экспорт прогресса';a.href='#settings';n.append(a);
  document.body.prepend(n)
 }
-window.KVIntegrated={patchProgress55,offlineCatalog54,patchSettings53Reset,lean53IBPlan,lean53IBReading,lean53IBNav,bindLean53IB,patchLean53IB,applyAudit51,decorateProfession50,lessonKey49,creditText49,decorateKnowledge49,readProgressImport,routeCandidates,pickRoute,iconForRoute,decorateRouteIcon,refreshMobile,configureMobile,updateBreadcrumb,syncFocusControl,showMenu,closeMenu,correctCourse,expandMedia,patchVideo31,groupMenu,storageNotice,library25,reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
+window.KVIntegrated={commitMeta631,patchProgress55,offlineCatalog54,patchSettings53Reset,lean53IBPlan,lean53IBReading,lean53IBNav,bindLean53IB,patchLean53IB,applyAudit51,decorateProfession50,lessonKey49,creditText49,decorateKnowledge49,readProgressImport,routeCandidates,pickRoute,iconForRoute,decorateRouteIcon,refreshMobile,configureMobile,updateBreadcrumb,syncFocusControl,showMenu,closeMenu,correctCourse,expandMedia,patchVideo31,groupMenu,storageNotice,library25,reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
 })();

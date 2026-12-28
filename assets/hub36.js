@@ -49,9 +49,9 @@ function render(ctx,id=''){
  e(head,'div','KERNVIK  /  '+(window.KVRelease?.version||''),'eyebrow');e(head,'h1','Мой маршрут');
  const nav=row(head);for(const [key,name] of pages)link(nav,name,'hub'+(key?'/'+key:''),id===key);
  const warn=e(head,'p','','warn36');warn.setAttribute('role','status');
- const v=prefs(S),write=patch=>{S.meta??={};Object.assign(v,patch);S.meta.hub36=v;save();if(window.KVProgress?.writable?.()===false)warn.textContent='Не удалось сохранить. Сделай резервную копию.';theme(S)};
+ let v=prefs(S);const commit=(key,fn)=>{const ok=window.KVWork.commitSection(S,save,key,fn);warn.textContent=ok?'':'Не сохранено. Повтори действие или сделай резервную копию.';return ok},write=patch=>{if(!commit('hub36',d=>Object.assign(d,patch)))return false;v=prefs(S);theme(S);return true};
  const again=()=>render(ctx,id),role=v.role==='sa'?'sa':'ib',roles=[['ib','SOC L1'],['sa','Junior SysAdmin']];
- function choose(p){select(p,'Направление',roles,role,x=>{write({role:x});again()})}
+ function choose(p){const field=select(p,'Направление',roles,role,x=>{if(write({role:x}))again();else field.value=role})}
  const sys=KVWork.sysStats(S),st=KVCareer.stats(S),ib=C.lessons.filter(lessonDone).length;
  const bank=KVCareer.bank(role),sa=role==='sa',focus=KVCareer.focusStats(S,role,C),focusBank=focus.available?bank.filter(q=>focus.ids.includes(q[0])):[];
  const skills=sa?[[sys.done,sys.total,'Системное администрирование','sysadmin'],[sys.labs,12,'Практикум','sysadmin/labs'],[KVHomelab.stats(S).labs,30,'Homelab','homelab'],[st.network,4,'Сети','career/network']]:
@@ -75,9 +75,9 @@ function render(ctx,id=''){
  }
  if(id==='style'){
   const box=section(root,'Твоя главная'),bar=row(box);
-  select(bar,'Акцент',[['mint','Мята'],['blue','Океан'],['iris','Ирис']],v.tint||'mint',x=>write({tint:x}));
-  select(bar,'Первый курс',[['sysadmin','Сисадминство'],['english','Английский'],['ib','ИБ']],v.first||'sysadmin',x=>write({first:x}));
-  for(const [k,name] of [['compact','Компактная главная'],['hideStats','Скрыть статистику на главной']]){const l=e(box,'label',null,'toggle36'),c=e(l,'input');c.type='checkbox';c.checked=!!v[k];c.onchange=()=>write({[k]:c.checked});l.append(name)}
+  select(bar,'Акцент',[['mint','Мята'],['blue','Океан'],['iris','Ирис']],v.tint||'mint',x=>{if(!write({tint:x}))bar.querySelector('select').value=v.tint||'mint'});
+  select(bar,'Первый курс',[['sysadmin','Сисадминство'],['english','Английский'],['ib','ИБ']],v.first||'sysadmin',x=>{if(!write({first:x}))bar.querySelectorAll('select')[1].value=v.first||'sysadmin'});
+  for(const [k,name] of [['compact','Компактная главная'],['hideStats','Скрыть статистику на главной']]){const l=e(box,'label',null,'toggle36'),c=e(l,'input');c.type='checkbox';c.checked=!!v[k];c.onchange=()=>{if(!write({[k]:c.checked}))c.checked=!!v[k]};l.append(name)}
   link(row(box),'Открыть главную','home',true);return
  }
  if(id==='backup'){
@@ -120,7 +120,7 @@ function render(ctx,id=''){
  }
  const shuffle=arr=>{const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
  if(id==='interview'||id==='exam'){
-  const exam=id==='exam',box=section(root,exam?'Экзамен · 10 вопросов':'Пробное интервью'),session=v.session;
+  const exam=id==='exam',box=section(root,exam?'Экзамен · 10 вопросов':'Пробное интервью');let session=v.session;
   if(!bank.length){e(box,'p','Банк вопросов отсутствует в копии.');link(box,'Проверить копию','ready');return}
   if(!exam){
    choose(row(box));e(box,'p','Ответь своими словами, сравни с эталоном и оцени себя. В начале подборки идут слабые вопросы основного набора; дубликаты курса доступны в полном банке.');
@@ -130,18 +130,18 @@ function render(ctx,id=''){
     area.replaceChildren();if(i===list.length){e(area,'h3','Уверенных ответов · '+score+' из '+i);button(area,'Новая пятёрка',again);return}
     const [key,topic,q,a,why,path]=list[i];e(area,'p',(i+1)+' / '+list.length+' · '+topic);e(area,'h3',q);const t=e(area,'textarea');t.placeholder='Твой ответ или ход рассуждений. Можно ответить вслух.';t.maxLength=2000;
     const reveal=button(area,'Сравнить с эталоном',()=>{reveal.remove();e(area,'h3',a);e(area,'p',why);const r=row(area);
-     for(const ok of [true,false])button(r,ok?'Ответил уверенно':'Повторить',()=>{S.meta.career32??={};const c=S.meta.career32;c.questions??={};c.questions[key]={...c.questions[key],seen:true,known:ok};if(ok)score++;write({});i++;ask()},ok);
+     for(const ok of [true,false])button(r,ok?'Ответил уверенно':'Повторить',()=>{if(!commit('career32',c=>{c.questions??={};c.questions[key]={...c.questions[key],seen:true,known:ok}}))return;if(ok)score++;i++;ask()},ok);
      link(r,'Разобрать тему',path)},true)
    }
    ask();link(row(box),'Весь банк · '+bank.length,'career/interview-'+role);return
   }
   const lookup=k=>bank.find(x=>x[0]===k);
   if(session&&session.role===role&&(!Array.isArray(session.ids)||session.ids.length!==10||!session.answers||!Number.isFinite(session.until)||!session.ids.every(k=>lookup(k)&&Array.isArray(session.options?.[k])&&session.options[k].includes(k)&&session.options[k].every(lookup)))){
-   e(box,'p','Эту попытку не удалось прочитать. Ранее завершённые экзамены сохранены.');button(box,'Сбросить незавершённую попытку',()=>{write({session:null});again()});return
+   e(box,'p','Эту попытку не удалось прочитать. Ранее завершённые экзамены сохранены.');button(box,'Сбросить незавершённую попытку',()=>{if(write({session:null}))again()});return
   }
   if(!session||session.role!==role){
    choose(row(box));e(box,'p','10 минут на попытку. Таймер идёт и при закрытой вкладке. Пропущенные вопросы считаются ошибками.');
-   if(session){button(box,'Вернуться к текущей попытке',()=>{write({role:session.role});again()});return}
+   if(session){button(box,'Вернуться к текущей попытке',()=>{if(write({role:session.role}))again()});return}
    button(box,'Начать экзамен',()=>{
     const ids=shuffle(bank).slice(0,10).map(q=>q[0]),options={};
     for(const key of ids){
@@ -149,7 +149,7 @@ function render(ctx,id=''){
      for(const x of pool){if(!choices.some(k=>lookup(k)[3].trim().toLowerCase()===x[3].trim().toLowerCase()))choices.push(x[0]);if(choices.length===4)break}
      options[key]=shuffle(choices)
     }
-    write({session:{role,ids,options,answers:{},until:Date.now()+600000}});again()
+    if(write({session:{role,ids,options,answers:{},until:Date.now()+600000}}))again()
    },true);
    if(results){
     e(box,'h3','Последняя попытка · '+results.score+' / 10');e(box,'p',new Date(results.at).toLocaleString('ru-RU'));
@@ -158,11 +158,11 @@ function render(ctx,id=''){
    }return
   }
   const timer=e(box,'h3'),area=div(box);let pos=Math.max(0,session.ids.findIndex(x=>!session.answers[x]));
-  function finish(){clearInterval(clock);const errors=session.ids.filter(k=>session.answers[k]!==k);write({results:{...v.results,[role]:{score:session.ids.length-errors.length,errors,answers:session.answers,at:Date.now()}},session:null});again()}
+  function finish(){clearInterval(clock);const errors=session.ids.filter(k=>session.answers[k]!==k);if(write({results:{...v.results,[role]:{score:session.ids.length-errors.length,errors,answers:session.answers,at:Date.now()}},session:null}))again();else timer.textContent='Время истекло или попытка завершена. Итог не сохранён; нажми Завершить ещё раз.'}
   function tick(){if(!root.isConnected){clearInterval(clock);return}const left=Math.ceil((session.until-Date.now())/1000);if(left<=0){finish();return}timer.textContent='Осталось '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' · отвечено '+Object.keys(session.answers).length+'/10'}
   function show(){
    area.replaceChildren();const k=session.ids[pos],q=lookup(k);e(area,'p',(pos+1)+' / 10 · '+q[1]);e(area,'h3',q[2]);
-   for(const opt of session.options[k]){const b=button(area,lookup(opt)[3],()=>{if(Date.now()>=session.until)return finish();session.answers[k]=opt;write({session});show();tick()});b.className='answer36';b.setAttribute('aria-pressed',String(opt===session.answers[k]))}
+   for(const opt of session.options[k]){const b=button(area,lookup(opt)[3],()=>{if(Date.now()>=session.until)return finish();if(write({session:{...session,answers:{...session.answers,[k]:opt}}})){session=v.session;show();tick()}});b.className='answer36';b.setAttribute('aria-pressed',String(opt===session.answers[k]))}
    const r=row(area);button(r,'Назад',()=>{pos--;show()}).disabled=!pos;
    if(pos<9)button(r,'Дальше',()=>{pos++;show()},true);
    button(r,'Завершить',()=>{if(Object.keys(session.answers).length===10||confirm('Завершить с пропусками?'))finish()})
@@ -171,7 +171,7 @@ function render(ctx,id=''){
  }
  const box=section(root,'Сегодня · '+new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long'})),controls=row(box);
  choose(controls);const duration=[30,60,90].includes(v.duration)?v.duration:30;
- select(controls,'Время',[30,60,90].map(n=>[n,n+' минут']),duration,x=>{write({duration:+x});again()});
+ const durationField=select(controls,'Время',[30,60,90].map(n=>[n,n+' минут']),duration,x=>{if(write({duration:+x}))again();else durationField.value=String(duration)});
  const next=sorted[0],why=weak.length?'На повторение — '+weak.length+' вопр. Начни с темы «'+weak[0][1]+'».':next?'Меньше всего выполнено в разделе «'+next[2]+'» — '+next[0]+' из '+next[1]+'.':'Выбери доступное направление.';
  e(box,'p',why+' План пересчитывается по прогрессу и последнему экзамену.');
  const queue=sorted.map(([a,b,label,path])=>[path,label,a+' из '+b+' выполнено']);
@@ -179,7 +179,7 @@ function render(ctx,id=''){
  queue.push(['hub/exam','Контрольная попытка','10 вопросов с разбором'],['hub/interview','Технический разговор','Ответь на пять вопросов']);
  const tasks=queue.slice(0,duration/15),plan=v.plan?.date===day()?v.plan:{date:day()},marks=plan[role]||{};
  for(const [i,[path,title,sub]] of tasks.entries()){
-  const line=div(box,'plan36'),c=e(line,'input');c.type='checkbox';c.checked=!!marks[path];c.setAttribute('aria-label','Выполнено · '+title);c.onchange=()=>{marks[path]=c.checked;write({plan:{...plan,[role]:marks}})};
+  const line=div(box,'plan36'),c=e(line,'input');c.type='checkbox';c.checked=!!marks[path];c.setAttribute('aria-label','Выполнено · '+title);c.onchange=()=>{const current=v.plan?.date===day()?v.plan:{date:day()};if(!write({plan:{...current,[role]:{...current[role],[path]:c.checked}}}))c.checked=!!v.plan?.[role]?.[path]};
   tile(line,path,(i+1)+' · '+title,'15 мин · '+sub+' →')
  }
  const foot=row(box);link(foot,'Записать время','calendar');link(foot,'Карта навыков','hub/skills');link(foot,'Готовность к работе','career/ready');

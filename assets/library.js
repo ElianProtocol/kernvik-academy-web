@@ -44,11 +44,33 @@ const note=document.createElement('small');
 note.setAttribute('role','status');
 note.textContent='Отметки хранятся в этом браузере. Автопривязка доступна во вкладке «Офлайн».';
 bar.append(input,note);
-const files=new Map(), queue=new Set();let saved=new Set();
+const files=new Map(), queue=new Set();let saved=new Set(),savedBase631=[];
+const sameList631=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+function validIds631(a){return Array.isArray(a)&&a.length<=50000&&a.every(x=>typeof x==='string'&&/^[\w-]{1,160}$/.test(x))}
+// Apply only this tab's changes since its last observed snapshot. Preserve
+// independent changes from another Academy tab; an unchanged render adopts
+// the stored list and never rewrites it. Reordering preserves remote-only IDs.
+function mergeIds631(base,local,latest,ordered=false){
+ const b=new Set(base),l=new Set(local),out=latest.filter(x=>!b.has(x)||l.has(x)),set=new Set(out);
+ for(const x of local)if(!b.has(x)&&!set.has(x)){out.push(x);set.add(x)}
+ if(ordered){const commonBase=base.filter(x=>l.has(x)),commonLocal=local.filter(x=>b.has(x));if(!sameList631(commonBase,commonLocal)){
+  const order=local.filter(x=>set.has(x)),known=new Set(order);return [...order,...out.filter(x=>!known.has(x))]
+ }}
+ return out
+}
+function readMarks631(){const raw=localStorage.getItem(key);if(raw===null)return [];const v=JSON.parse(raw);if(!validIds631(v))throw Error('invalid marks');return [...new Set(v)]}
+function syncSaved631(write=false){
+ if(!ownerStill54())return false;
+ try{const latest=readMarks631(),merged=mergeIds631(savedBase631,[...saved],latest);
+  saved=new Set(merged);savedBase631=latest;
+  if(write){if(!sameList631(merged,latest))localStorage.setItem(key,JSON.stringify(merged));savedBase631=merged}
+  return true
+ }catch{return false}
+}
 // Manual associations are current-tab File objects only; never export bytes, paths,
 // names or handles. A restart can leave marks but no accessible manual file.
 const owner54=(()=>{try{return JSON.parse(localStorage.getItem('kv-cloud-session-v1')||'null')?.user?.id}catch{return null}})();
-const ownerStill54=()=>{try{return !!owner54&&JSON.parse(localStorage.getItem('kv-cloud-session-v1')||'null')?.user?.id===owner54}catch{return false}};
+const ownerStill54=()=>{try{const session=JSON.parse(localStorage.getItem('kv-cloud-session-v1')||'null');return !!owner54&&session?.user?.id===owner54&&!session.migrationPending}catch{return false}};
 window.KVOffline54Library=Object.freeze({async manualPrefix(ids){
  const out=Object.create(null);if(!ownerStill54()||!Array.isArray(ids)||ids.length>12)return out;
  for(const id of ids){
@@ -60,18 +82,21 @@ window.KVOffline54Library=Object.freeze({async manualPrefix(ids){
  }
  return out;
 }});
-try{saved=new Set(JSON.parse(localStorage.getItem(key)||'[]'))}catch{}
+try{savedBase631=readMarks631();saved=new Set(savedBase631)}catch{}
 const bindingsKey='kv-offline-links-v1';
 let bindings={};
 try{bindings=JSON.parse(localStorage.getItem(bindingsKey))||{}}catch{}
 function bindFile(raw,id){
- const updated={...bindings};
+ if(!ownerStill54())return;
+ let latest;try{latest=JSON.parse(localStorage.getItem(bindingsKey)||'{}');if(!latest||typeof latest!=='object'||Array.isArray(latest))throw Error()}catch{info.textContent='Не удалось прочитать старые привязки; они не изменены.';return}
+ const updated={...latest};
  if(id)updated[raw]=id;else delete updated[raw];
  try{localStorage.setItem(bindingsKey,JSON.stringify(updated));bindings=updated}
  catch{info.textContent='Не удалось сохранить привязку.';return}
  scanFolder();
 }
 function paint(){
+ if(!ownerStill54())return;syncSaved631();
  for(const [id,{card,b,unmark}] of rows){
   const on=saved.has(id);
   if(card.dataset.related)card.querySelector('.kv-alt').hidden=saved.has(card.dataset.related);
@@ -86,8 +111,8 @@ function paint(){
  updateQueue();refreshOffline();renderRecent();
 }
 function commit(message){
- try{localStorage.setItem(key,JSON.stringify([...saved]));note.textContent=message}
- catch{note.textContent='Хранилище недоступно. Отметки действуют до перезагрузки.'}
+ if(syncSaved631(true))note.textContent=message;
+ else note.textContent='Хранилище недоступно. Отметки действуют до перезагрузки.'
  paint();
 }
 for(const card of document.querySelectorAll('.entry')){
@@ -162,18 +187,30 @@ addAlternatives.onclick=()=>{
 const fallback=el('input',bar);fallback.readOnly=true;fallback.hidden=true;
 fallback.setAttribute('aria-label','Ссылка для Termux');fallback.onclick=()=>fallback.select();
 bar.append(note);
-const queueKey='kv-queue22:'+JSON.parse(localStorage.getItem('kv-cloud-session-v1')||'{}')?.user?.id;
+const queueKey='kv-queue22:'+owner54;
+let queueBase631=[],qualityBase631='720';
 const manager=el('details',bar);manager.className='manager22';
 const heading=el('summary',manager),intro=el('p',manager,'Очередь сохраняется на устройстве. Передай выбор в Termux, затем открой «Офлайн» и проверь папку. Очередь показывает выбранные файлы, а не ход передачи.');
 const estimate22=el('p',manager);estimate22.setAttribute('role','status');
 const nextBatch=button(manager,'Передать первые 5'),scan22=button(manager,'Обновить из Termux');
 const msg22=el('p',manager);msg22.setAttribute('role','status');
 const rows22=el('div',manager);
-try{
- const old=JSON.parse(localStorage.getItem(queueKey)||'{}');
- if(['360','480','720','1080'].includes(old.quality))quality.value=old.quality;
- for(const id of old.ids||[])if(typeof id==='string'&&/^(?:[a-f0-9]{32}|[\w-]{11})$/i.test(id)&&!saved.has(id))queue.add(id);
-}catch{}
+function readQueue631(){
+ const raw=localStorage.getItem(queueKey);if(raw===null)return {quality:'720',ids:[]};const v=JSON.parse(raw);
+ if(!v||!['360','480','720','1080'].includes(v.quality)||!validIds631(v.ids))throw Error('invalid queue');return {quality:v.quality,ids:[...new Set(v.ids)]}
+}
+try{const old=readQueue631();qualityBase631=quality.value=old.quality;queueBase631=old.ids;for(const id of old.ids)queue.add(id)}catch{}
+function syncQueue631(){
+ if(!ownerStill54())return false;
+ try{
+  const latest=readQueue631(),merged=mergeIds631(queueBase631,[...queue],latest.ids,true).filter(id=>!saved.has(id));
+  const q=quality.value!==qualityBase631?quality.value:latest.quality;
+  queue.clear();for(const id of merged)queue.add(id);quality.value=q;
+  queueBase631=latest.ids;qualityBase631=latest.quality;
+  if(!sameList631(merged,latest.ids)||q!==latest.quality)localStorage.setItem(queueKey,JSON.stringify({quality:q,ids:merged}));
+  queueBase631=merged;qualityBase631=q;return true
+ }catch{return false}
+}
 nextBatch.onclick=()=>share(activeQueue().slice(0,5));
 scan22.onclick=async()=>{
  if(!token){msg22.textContent='Подключи Termux во вкладке «Офлайн».';return}
@@ -206,8 +243,7 @@ function estimateText57(e,free,measuredAt){
  return text+(e.already?' Уже найдено/отмечено: '+e.already+(e.existingBytes?' (подтверждённые файлы '+volume(e.existingBytes)+')':'')+'.':'')+(measured?' Свободно по проверке Termux: '+volume(free)+' · '+new Date(measuredAt).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'.':' Свободное место на планшете не проверено.')+(measured&&Date.now()-measuredAt>300000?' Проверка места устарела; обнови перед загрузкой.':'')+(measured&&e.known&&e.high>free?' Возможна нехватка места.':'')+' Битрейт примерный; временные файлы требуют дополнительного запаса.'
 }
 function draw22(){
- try{localStorage.setItem(queueKey,JSON.stringify({quality:quality.value,ids:[...queue]}))}
- catch{msg22.textContent='Не хватает места для сохранения очереди.'}
+ if(!syncQueue631())msg22.textContent='Не удалось сохранить очередь; прежнее хранилище не перезаписывается.'
  const ids=activeQueue();
  estimate22.textContent=estimateText57(queueEstimate57(ids,quality.value,saved,files,rows),disk?.free,diskMeasured57);
  heading.textContent='Менеджер загрузок · '+ids.length+' в разделе · всего '+queue.size+' · до '+quality.value+'p';
@@ -224,6 +260,7 @@ function draw22(){
 }
 
 function updateQueue(userChanged=false){
+ if(!ownerStill54())return;syncSaved631();
  for(const id of saved)queue.delete(id);
  draw22();
  updateQueueCount();
@@ -243,6 +280,7 @@ function eligibleDownloads(ids,saved,files,rows,retryMarked=false){
  return [...new Set(ids.filter(id=>!saved.has(id)||retryMarked&&!files.has(id)).map(id=>rows.get(id)?.card.dataset.mirror||id))];
 }
 async function share(ids,retryMarked=false){
+ if(!ownerStill54())return;
  const estimate=queueEstimate57(ids,quality.value,saved,files,rows,retryMarked);
  ids=eligibleDownloads(ids,saved,files,rows,retryMarked);
  if(!ids.length){note.textContent='Новых загрузок нет. Отметки не подтверждают наличие файла: проверь папку Termux.';return}
@@ -285,14 +323,31 @@ function isDone(id){
 // Device-only. Never migrate legacy seek positions or checklist flags into watched time.
 const statsKey='kernvik:playback:v2';
 function emptyStats(){return {clips:{},days:{}}}
-function readStats(){
- try{
-  const data=JSON.parse(localStorage.getItem(statsKey));
-  if(data?.clips&&data.days)return data;
- }catch{}
- return emptyStats();
+const statsClone631=v=>JSON.parse(JSON.stringify(v));
+function validStats631(v){
+ const obj=x=>x&&typeof x==='object'&&!Array.isArray(x),key=k=>k!=='__proto__'&&k!=='constructor'&&k!=='prototype';
+ return obj(v)&&obj(v.clips)&&obj(v.days)&&(!Object.hasOwn(v,'epoch')||typeof v.epoch==='string'&&v.epoch.length<=100)&&
+ Object.entries(v.clips).every(([k,r])=>key(k)&&Array.isArray(r)&&r.every(x=>Array.isArray(x)&&x.length===2&&x.every(Number.isFinite)&&x[0]>=0&&x[1]>=x[0]))&&
+ Object.entries(v.days).every(([k,n])=>key(k)&&/^\d{4}-\d{2}-\d{2}$/.test(k)&&Number.isFinite(n)&&n>=0)
 }
-let playback=readStats();
+function readStatsStrict631(){const raw=localStorage.getItem(statsKey);if(raw===null)return emptyStats();const v=JSON.parse(raw);if(!validStats631(v))throw Error('invalid playback');return v}
+function readStats(){try{return readStatsStrict631()}catch{return emptyStats()}}
+function mergeRanges631(a,b){
+ const out=[];for(const [x,y] of [...a,...b].map(r=>r.slice()).sort((r,s)=>r[0]-s[0])){
+  const last=out.at(-1);if(last&&x<=last[1])last[1]=Math.max(last[1],y);else out.push([x,y])
+ }return out
+}
+// Playback time is an additive local delta, not the complete stale tab buffer.
+// An explicit reset in another tab stops the old player's accounting until
+// reopened, so previously watched intervals cannot be resurrected.
+function mergePlayback631(base,local,latest){
+ if((base.epoch||null)!==(latest.epoch||null))return {data:statsClone631(latest),reset:true};
+ const data=statsClone631(latest);
+ for(const [id,r] of Object.entries(local.clips))if(JSON.stringify(r)!==JSON.stringify(base.clips[id]||[]))data.clips[id]=mergeRanges631(data.clips[id]||[],r);
+ for(const [day,n] of Object.entries(local.days)){const d=n-(base.days[day]||0);if(d>0)data.days[day]=(data.days[day]||0)+d}
+ return {data,reset:false}
+}
+let playback=readStats(),playbackBase631=statsClone631(playback);
 function coverage(id){
  return (playback.clips[id]||[]).reduce((sum,[a,b])=>sum+b-a,0);
 }
@@ -314,6 +369,7 @@ function checked(id){
  return card?card.classList.contains('done'):isDone(id);
 }
 function setChecked(id,on){
+ if(!ownerStill54())throw Error('owner changed');
  if(checked(id)===on)return;
  const card=catalogCard(id);
  if(card)card.querySelector('[data-watch]').click();
@@ -324,9 +380,10 @@ function markLabel(id){
  return catalogCard(id)?'✓ В просмотренные':'✓ Просмотрено на устройстве';
 }
 function track(v,id,message,mark){
- let playing=false,rate=v.playbackRate,previous=0,stamp=0,dirty=false;
+ let playing=false,rate=v.playbackRate,previous=0,stamp=0,dirty=false,stopped631=false;
  const baseline=()=>{previous=v.currentTime;stamp=performance.now();rate=v.playbackRate};
  function sample(){
+  if(stopped631||!ownerStill54())return;
   if(!Number.isFinite(v.duration)||v.duration<=0)return;
   const before=coverage(id);
   // HTMLMediaElement.played contains actual media intervals, including after a seek.
@@ -352,8 +409,12 @@ function track(v,id,message,mark){
  function flush(){
   sample();
   if(!dirty)return;
-  try{localStorage.setItem(statsKey,JSON.stringify(playback));dirty=false}
-  catch{message.textContent='Не удалось сохранить статистику на устройстве.'}
+  if(!ownerStill54())return;
+  try{
+   const latest=readStatsStrict631(),result=mergePlayback631(playbackBase631,playback,latest);
+   if(result.reset){playback=result.data;playbackBase631=statsClone631(playback);dirty=false;stopped631=true;message.textContent='Статистика сброшена в другом окне. Открой видео заново для записи времени.';return}
+   localStorage.setItem(statsKey,JSON.stringify(result.data));playback=result.data;playbackBase631=statsClone631(playback);dirty=false
+  }catch{message.textContent='Не удалось сохранить статистику на устройстве.'}
  }
  v.addEventListener('playing',()=>{baseline();playing=true});
  v.addEventListener('seeking',()=>{playing=false;baseline()});
@@ -365,6 +426,7 @@ function track(v,id,message,mark){
 }
 let playProofRun=0,playProofPending57=0;
 async function openVideo(id,upcoming=[]){
+ if(!ownerStill54())return;
  const run=++playProofRun,file=files.get(id)||extraFiles.get(id),card=rows.get(id)?.card;
  if(!file)return choose(id);
  if(file.streamURL){
@@ -407,6 +469,7 @@ async function openVideo(id,upcoming=[]){
   });
  }
  function commitMarks(){
+  if(!ownerStill54())return;
   try{localStorage.setItem(markKey,JSON.stringify(marks))}catch{message.textContent='Закладки не сохранены.'}
   paintMarks();
  }
@@ -420,11 +483,11 @@ async function openVideo(id,upcoming=[]){
  if(upcoming.length)button(actions,'Дальше · '+upcoming.length).onclick=()=>{advance=true;dialog.close()};
  let ready=false,last=0;
  function save(){
-  if(!ready)return;
+  if(!ownerStill54()||!ready)return;
   flush();
   try{localStorage.setItem(position(id),String(v.ended?0:v.currentTime))}catch{message.textContent='Не удалось сохранить позицию.'}
  }
- v.onloadedmetadata=()=>{try{if(Number.isFinite(v.duration))localStorage.setItem('kv-duration:'+id+':'+file.size,String(v.duration))}catch{}const t=resume(id);if(t&&t<v.duration)v.currentTime=t;ready=true};
+ v.onloadedmetadata=()=>{if(!ownerStill54())return;try{if(Number.isFinite(v.duration))localStorage.setItem('kv-duration:'+id+':'+file.size,String(v.duration))}catch{}const t=resume(id);if(t&&t<v.duration)v.currentTime=t;ready=true};
  v.ontimeupdate=()=>{if(Date.now()-last>4000){save();last=Date.now()}};
  v.onpause=save;
  v.onended=()=>{save();
@@ -454,8 +517,9 @@ el('p',historyBox,'Общая статистика устройства. Учи�
 const daysBox=el('div',historyBox);
 button(historyBox,'Обнулить статистику').onclick=()=>{
  if(!parent.confirm('Обнулить время занятий, историю по дням и данные о просмотренных отрезках на этом устройстве? Файлы, закладки, позиции и отметки останутся.'))return;
- try{localStorage.removeItem(statsKey)}catch{info.textContent='Не удалось сбросить статистику.';return}
- playback=emptyStats();refreshOffline();
+ if(!ownerStill54())return;
+ try{const next={...emptyStats(),epoch:typeof crypto.randomUUID==='function'?crypto.randomUUID():String(Date.now())+'-'+Math.random()};localStorage.setItem(statsKey,JSON.stringify(next));playback=next;playbackBase631=statsClone631(next)}catch{info.textContent='Не удалось сбросить статистику.';return}
+ refreshOffline();
  info.textContent='Статистика обнулена. Видео и отметки сохранены.';
 };
 function showHistory(){
@@ -549,7 +613,7 @@ const size38=select(shelf38,'Продолжительность',[['any','Люб
 const level38=select(shelf38,'Сложность',[['any','Любой уровень'],['0','Базовый'],['1','Средний'],['2','Продвинутый']],'any');
 const play38=button(shelf38,'Воспроизвести список'),info38=el('small',shelf38);
 const levelOf38=x=>/продвинут|эксперт|углубл|advanced|кластер|kubernetes/i.test(x.title)?2:/основ|введен|начина|нуля|первый|базов|знакомств/i.test(x.title)?0:1;
-function persist38(){try{localStorage.setItem(key38,JSON.stringify(lists38));refreshOffline()}catch{info38.textContent='Не удалось сохранить плейлист. Проверь место.'}}
+function persist38(){if(!ownerStill54())return;try{localStorage.setItem(key38,JSON.stringify(lists38));refreshOffline()}catch{info38.textContent='Не удалось сохранить плейлист. Проверь место.'}}
 button(shelf38,'Новый плейлист').onclick=()=>{const name=prompt('Название плейлиста')?.trim().slice(0,55);if(!name||lists38.some(x=>x.name===name))return;const i=lists38.push({name,ids:[]})-1;collection38.add(new Option(name,i));collection38.value=i;persist38()};
 for(const x of [collection38,size38,level38])x.onchange=()=>refreshOffline();
 function matches38(x){
@@ -654,9 +718,10 @@ function refreshOffline(){
  if(!shown.length)el('p',list,'В этой подборке пока нет видео.');
 }
 let target=null;
-function choose(id){target=id;input.multiple=!id;input.click()}
+function choose(id){if(!ownerStill54())return;target=id;input.multiple=!id;input.click()}
 pick.onclick=offlinePick.onclick=()=>choose(null);
 input.onchange=()=>{
+ if(!ownerStill54()){input.value='';return}
  let n=0;
  for(const f of input.files){
   const found=f.name.match(/\[([\w-]+)\]\.(?:mp4|webm|mkv|mov|m4v)$/i)?.[1];
@@ -759,6 +824,8 @@ async function scanFolder(candidate=token,linking=false,automatic=false){
   const result=await response.json();
   if(!active())return;
   if(!result||Array.isArray(result)||typeof result!=='object')throw Error();
+  // Respect manual associations added in another tab during the network request.
+  try{const x=JSON.parse(localStorage.getItem(bindingsKey)||'{}');if(x&&typeof x==='object'&&!Array.isArray(x))bindings=x}catch{}
   const next=new Set(), extras=new Map();let termuxCount=0;
   const stamp=()=>JSON.stringify([disk?volume(disk.free):null,report]);
   const prev=stamp();
@@ -813,7 +880,7 @@ async function scanFolder(candidate=token,linking=false,automatic=false){
   try{
    localStorage.setItem(authKey,token);
    localStorage.setItem(autoKey,JSON.stringify([...next]));
-   localStorage.setItem(key,JSON.stringify([...saved]));
+   if(!syncSaved631(true))throw Error('saved flags');
   }catch{if(storedKey()!==candidate)memoryKeyBaseline=storedKey();state.textContent+=' · только на время сеанса'}
  }catch(error){
   if(!ownerStill54()||automatic&&(!autoVisible57()||playerOpen57()||controller.signal.aborted&&pendingScan57))return;
@@ -830,6 +897,7 @@ pair.onclick=()=>{
  scanFolder(value,true);
 };
 unlink.onclick=()=>{
+ if(!ownerStill54())return;
  token='';memoryKeyBaseline=undefined;clearStreams();autoIds.clear();code.value='';
  try{localStorage.removeItem(authKey);localStorage.removeItem(autoKey)}catch{}
  state.textContent='Автоподключение выключено. Отметки сохранены.';
@@ -861,6 +929,8 @@ function checkActive(force=false){
  focusQueue22();
  autoScan57(force);
 }
+window.addEventListener('storage',e=>{if(!ownerStill54())return;if([key,queueKey].includes(e.key))paint();if(e.key===statsKey&&!playerOpen57()){try{playback=readStatsStrict631();playbackBase631=statsClone631(playback);refreshOffline()}catch{}}});
+parent.addEventListener('focus',()=>paint());
 parent.addEventListener('focus',()=>checkActive(true));
 parent.addEventListener('hashchange',()=>checkActive(true));
 document.addEventListener('visibilitychange',()=>checkActive(true));
@@ -876,6 +946,7 @@ const recentSearch=el('input',recentPanel);recentSearch.type='search';recentSear
 const recentList=el('div',recentPanel);recentList.className='kv-recent-list';recentSearch.oninput=renderRecent;
 el('p',recentPanel,'Недавние открытия и отметки просмотра на этом устройстве. Для старых просмотров без даты используй вкладку «Просмотренные».');
 function touchRecent(id,kind){
+ if(!ownerStill54())return;
  if(!byCardId.has(id))return;
  recent=[{id,time:Date.now(),kind},...recent.filter(x=>x.id!==id)].slice(0,300);
  try{localStorage.setItem(recentKey,JSON.stringify(recent))}catch{note.textContent='История не сохранена: хранилище недоступно.'}

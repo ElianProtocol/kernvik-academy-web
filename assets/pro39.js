@@ -140,28 +140,28 @@ function render(ctx,id=''){
  for(const [k,t] of routes){const a=link(nav,t,'pro'+(k?'/'+k:''),k===id||k==='jobs'&&/^jobs-\d+$/.test(id));if(k===id||k==='jobs'&&/^jobs-\d+$/.test(id))a.setAttribute('aria-current','page')}
  const m=S.meta||{},stats=measure(S),again=()=>render(ctx,id);
  if(id==='jobs'||/^jobs-\d+$/.test(id)){
-  const personal=m.work39||{},marks=personal.done||{},drafts=personal.drafts||{},count=guides.filter((_,i)=>marks[i]).length;
-  function persist(){S.meta??={};S.meta.work39={done:marks,drafts};save()}
+  let personal=m.work39||{},marks=personal.done||{},drafts=personal.drafts||{};
+  function persist(i,value,done){const ok=window.KVWork.commitSection(S,save,'work39',v=>{(v.drafts??={})[i]=value;if(done!==undefined)(v.done??={})[i]=done});if(ok){personal=S.meta.work39;marks=personal.done||{};drafts=personal.drafts||{}}return ok}
   const intro=panel(root,'Моя первая работа');
   if(guides.length!==8){e(intro,'p','Прежние ответы и прогресс сохранены. Обнови защищённую офлайн-копию с интернетом.');link(intro,'Без интернета','ready',true);button(intro,'Выгрузить сохранённые ответы',()=>download('KERNVIK-interview.txt',Object.entries(drafts).map(([i,v])=>'Задание '+(+i+1)+'\n'+v).join('\n\n')));return;}
   const label=e(intro,'p',''),bar=e(intro,'progress');bar.max=guides.length;bar.setAttribute('aria-label','Практические задания');
   function update(){bar.value=guides.filter((_,i)=>marks[i]).length;label.textContent='Готово '+bar.value+' из 8. Сохраняй здесь учебные примеры без контактов, паролей и данных работодателей.'}update();
   const r=row(intro);link(r,'Конструктор резюме','shift/career');link(r,'Собеседование','hub/interview');
-  button(r,'Выгрузить ответы',()=>download('KERNVIK-interview.txt',guides.map(([title],i)=>title+'\n'+(drafts[i]||'—')).join('\n\n')));
+  const fields={};button(r,'Выгрузить ответы',()=>download('KERNVIK-interview.txt',guides.map(([title],i)=>title+'\n'+(fields[i]?.value||drafts[i]||'—')).join('\n\n')));
   const target=/^jobs-(\d+)$/.exec(id),index=target?Number(target[1]):-1,start=guides[index]?index:guides.findIndex((_,i)=>!marks[i]);
   guides.forEach(([title,sub,body,sample,exercise,path],i)=>{
    const d=e(root,'details',null,'panel39 guide39');d.open=i===start;d.id='pro-guide-'+i;
    const summary=e(d,'summary'),number=e(summary,'b',marks[i]?'✓':String(i+1).padStart(2,'0'));e(summary,'span',title);
    e(d,'h3',sub);e(d,'p',body);e(d,'blockquote',sample);e(d,'strong',exercise);
-   const answer=e(d,'textarea');answer.maxLength=2200;answer.placeholder='Мой ответ';answer.setAttribute('aria-label',title);answer.value=drafts[i]||'';
+   const answer=e(d,'textarea');answer.maxLength=2200;answer.placeholder='Мой ответ';answer.setAttribute('aria-label',title);answer.value=drafts[i]||'';fields[i]=answer;
    const actions=row(d);link(actions,'К практике',path);
    const saved=e(d,'small','','status39');saved.setAttribute('role','status');
-   function commit(){drafts[i]=answer.value;persist();saved.textContent=KVProgress.writable()?'Сохранено':'Ошибка записи. Скачай ответы.'}
+   function commit(done){clearTimeout(wait);const ok=persist(i,answer.value,typeof done==='boolean'?done:undefined);saved.textContent=ok?'Сохранено':'Не сохранено. Ответ остался в поле; повтори сохранение.';return ok}
    let wait;
    answer.oninput=()=>{clearTimeout(wait);saved.textContent='Сохраняем…';wait=setTimeout(()=>{if(answer.isConnected)commit()},450)};
    answer.onchange=()=>{clearTimeout(wait);commit()};
    button(actions,'Сохранить ответ',commit);
-   button(actions,marks[i]?'Вернуть в работу':'Готово',function(){marks[i]=!marks[i];number.textContent=marks[i]?'✓':String(i+1).padStart(2,'0');this.textContent=marks[i]?'Вернуть в работу':'Готово';commit();update()},true)
+   button(actions,marks[i]?'Вернуть в работу':'Готово',function(){if(!commit(!marks[i]))return;number.textContent=marks[i]?'✓':String(i+1).padStart(2,'0');this.textContent=marks[i]?'Вернуть в работу':'Готово';update()},true)
   });if(guides[index])window.requestAnimationFrame?.(()=>{const d=document.getElementById('pro-guide-'+index);if(d?.isConnected){d.querySelector('summary')?.focus?.({preventScroll:true});d.scrollIntoView?.({block:'start'})}});return
  }
  if(id==='style'){

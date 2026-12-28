@@ -52,19 +52,19 @@ function full(p){
 }
 function render({A,C,S,save,lessonDone},id=''){
  clearInterval(timer);A.replaceChildren();const root=div(A,'dash20 hub36 pro37'),head=div(root,'pad37 card');
- const v=S.meta?.shift37||{},list=jobs(),mode=v.level||0;
+ let v=S.meta?.shift37||{};const list=jobs(),mode=v.level||0;
  el(head,'div','KERNVIK   /   '+(window.KVRelease?.version||'')+'    ·    IT OPERATIONS','eyebrow');el(head,'h1','Стажировка');
  const nav=row(head);for(const [k,t] of tabs)link(nav,t,'shift'+(k?'/'+k:''),id===k||k==='book'&&/^(?:term|tip)-\d+$/.test(id));
  const warn=el(head,'p','','warn36');warn.setAttribute('role','status');
  if((configs.length!==20||staff.length!==50||list.length!==100)&&!(id==='book'||id.startsWith('term-')||/^tip-\d+$/.test(id)||id==='career'||id==='repeat')){const b=box(root,'Нужна защищённая копия стажировки');el(b,'p','Прежние заявки, настройки и прогресс сохранены. Обнови офлайн-копию с интернетом.');link(b,'Без интернета','ready',true);return;}
- function write(){S.meta??={};S.meta.shift37=v;save();if(window.KVProgress?.writable?.()===false)warn.textContent='Не удалось сохранить. Проверь место на устройстве.'}
- function set(k,x){v[k]=x;write()}
+ function write(fn){const ok=window.KVWork.commitSection(S,save,'shift37',fn);warn.textContent=ok?'':'Не сохранено. Повтори действие.';if(ok)v=S.meta.shift37;return ok}
+ function set(k,x){return write(d=>{d[k]=x})}
  function again(){render({A,C,S,save,lessonDone},id)}
  const data=i=>v.tickets?.[i]||{step:0,bad:0},idx=Number(id.split('-')[1]),path=i=>'shift/job-'+i;
  const levels37=['Новичок','Стажёр','Junior','Специалист'];
- function schedule(k,good){
-  v.reviews??={};const stage=good?Math.min(4,(v.reviews[k]?.stage??-1)+1):0;
-  v.reviews[k]={stage,due:day()+[1,3,7,14,30][stage],failed:!good}
+ function schedule(d,k,good){
+  d.reviews??={};const stage=good?Math.min(4,(d.reviews[k]?.stage??-1)+1):0;
+  d.reviews[k]={stage,due:day()+[1,3,7,14,30][stage],failed:!good}
  }
  function chart(p){
   const g=div(p,'bars37');for(let i=0;i<10;i++){const n=list.slice(i*10,i*10+10).filter((_,j)=>data(i*10+j).done).length;const a=el(g,'a');a.href='#shift/day-'+i;el(a,'b',n);const bar=div(a);bar.style.height=5+n*8+'px';el(a,'small','С'+(i+1))}
@@ -76,9 +76,9 @@ function render({A,C,S,save,lessonDone},id=''){
   const r=row(main);link(r,'К смене','shift/day-'+Math.max(0,Math.floor(next/10)),true);link(r,'Короткое занятие','shift/repeat');
   const dial=el(lead,'a',null,'dial20');dial.href='#shift/queue';dial.style.setProperty('--arc',Math.round(100*count/(list.length||1))+'%');const a=el(dial,'span');el(a,'b',count);a.append('из '+list.length);
   const panel=box(root,'Режим работы');
-  select(panel,'Сложность новых заявок',levels37,mode,n=>{set('level',n);again()});
+  const levelSelect=select(panel,'Сложность новых заявок',levels37,mode,n=>{if(set('level',n))again();else levelSelect.value=String(mode)});
   el(panel,'p',['Подсказки перед каждым действием и разбор выбора.','Частичная подсказка по запросу.','Самостоятельное решение с разбором после попытки.','На этап даётся 90 реальных секунд. Таймер не останавливается при выходе или офлайн-перерыве; просрочка увеличивает время решения. Для учебного времени без таймера выбери Рабочую смену 5.0.'][mode]);
-  for(const [k,t] of [['still','Отключить анимации'],['hide','Убрать виджеты стажировки с главной']]){const l=el(panel,'label',null,'toggle36'),c=el(l,'input');c.type='checkbox';c.checked=!!v[k];l.append(t);c.onchange=()=>{set(k,c.checked);document.body.classList.toggle('still37',!!v.still)}}
+  for(const [k,t] of [['still','Отключить анимации'],['hide','Убрать виджеты стажировки с главной']]){const l=el(panel,'label',null,'toggle36'),c=el(l,'input');c.type='checkbox';c.checked=!!v[k];l.append(t);c.onchange=()=>{if(!set(k,c.checked))c.checked=!!v[k];document.body.classList.toggle('still37',!!v.still)}}
   const b=box(root,'Закрытые заявки по сменам');chart(b);const g=grid(b);
   tile(g,'Справочник',words().length+' терминов','shift/book');tile(g,'Разбор ошибок',due(v).length+' на сегодня','shift/repeat');tile(g,'Центр карьеры','Резюме и интервью','shift/career');
   if(list.length<100)link(row(b),'Обновить неполную копию','ready');return
@@ -92,16 +92,16 @@ function render({A,C,S,save,lessonDone},id=''){
   const g=grid(b);for(const i of ids){const j=list[i];tile(g,(data(i).done?'✓ ':'')+'P'+j[3]+' · #'+(i+1)+' · '+j[1],j[0]+' · до '+time(sla(i))+(data(i).done?' · закрыто '+time(data(i).finish):''),path(i))}
   const report=['Смена '+(idx+1)+' · '+score+'/100','Ошибки — '+bad+' · нарушений SLA по закрытым — '+late.length,late.length?'Сначала обрабатывай критичные заявки P1.':'Контролируй остаток времени при выборе следующей заявки.',...ids.map(i=>list[i][1]+' · '+(data(i).done?time(data(i).finish):'открыта')+' · ошибок '+data(i).bad)].join('\n');
   el(b,'h3',done.length===10?'Итоги смены':'Промежуточный отчёт');el(b,'p',report.split('\n').slice(0,3).join('\n'),'text36');
-  const note=el(b,'textarea');note.placeholder='Что сделано, какие риски остались, что передать следующей смене';note.maxLength=2000;note.value=v.notes?.[idx]||'';note.onchange=()=>{v.notes??={};v.notes[idx]=note.value;write()};
+  const note=el(b,'textarea');note.placeholder='Что сделано, какие риски остались, что передать следующей смене';note.maxLength=2000;note.value=v.notes?.[idx]||'';note.onchange=()=>{write(d=>{(d.notes??={})[idx]=note.value})};
   btn(row(b),'Скачать отчёт',()=>download('shift-'+(idx+1),report+'\n'+note.value),true);return
  }
  if(id.startsWith('job-')&&list[idx]){
-  const [host,title,body,priority,steps,source]=list[idx],s=data(idx),d=Math.floor(idx/10),b=box(root,'#'+(idx+1)+' · '+title);
+  const [host,title,body,priority,steps,source]=list[idx],d=Math.floor(idx/10),b=box(root,'#'+(idx+1)+' · '+title);let s=data(idx);
   const r=row(b);link(r,'← Смена '+(d+1),'shift/day-'+d);link(r,'Исходный практикум',source);
   el(b,'p',host+' · P'+priority+' · '+time(elapsed(d))+' / срок '+time(sla(idx))+' · '+levels37[s.mode??mode]);
   const reporter=staff[idx%50];link(r,'Контакт · '+reporter.id+' · '+reporter.name,'shift/staff-'+(idx%50));
   el(b,'p',body,'text36');const area=div(b);
-  const commit=()=>{v.tickets??={};v.tickets[idx]=s;write()};
+  const commit=(next,failed=false)=>{if(!write(x=>{(x.tickets??={})[idx]=next;if(failed)schedule(x,'job-'+idx,false)}))return false;s=data(idx);return true};
   function draw(){
    clearInterval(timer);area.replaceChildren();if(s.last)el(area,'p',s.last,'feedback37');
    if(s.done){el(area,'h3','✓ Закрыто в '+time(s.finish)+' · '+(s.finish<=sla(idx)?'SLA соблюдён':'Срок превышен'));el(area,'p','Ошибок — '+s.bad);link(area,'Вернуться в смену','shift/day-'+d,true);return}
@@ -111,12 +111,12 @@ function render({A,C,S,save,lessonDone},id=''){
    if(level===1)btn(area,'Подсказка',function(){this.disabled=true;el(area,'p',why)});
    function answer(ok,msg,timeout=false){
     if(!timeout&&s.until&&Date.now()>=s.until)return answer(false,why,true);
-    s.mode=level;s.time=(s.time||0)+(ok?8:20);s.until=null;
-    if(ok){s.step++;s.last='Верно. '+why;if(s.step===steps.length){s.done=true;s.finish=elapsed(d)+(v.tickets?.[idx]===s?0:s.time)}}
-    else{s.bad++;s.last=(timeout?'Время истекло. ':'Решение не принято. ')+(msg||why)+' Потеряно 12 дополнительных минут.';schedule('job-'+idx,false)}
-    commit();draw()
+    const next={...s,mode:level,time:(s.time||0)+(ok?8:20),until:null};
+    if(ok){next.step++;next.last='Верно. '+why;if(next.step===steps.length){next.done=true;next.finish=elapsed(d)-(s.time||0)+next.time}}
+    else{next.bad++;next.last=(timeout?'Время истекло. ':'Решение не принято. ')+(msg||why)+' Потеряно 12 дополнительных минут.'}
+    if(commit(next,!ok))draw();else if(timeout){clearInterval(timer);if(!area.querySelector('.retry37'))btn(area,'Повторить сохранение просрочки',()=>answer(false,why,true)).className='retry37'}
    }
-   if(level===3){s.mode=3;if(!s.until){s.until=Date.now()+90000;commit()}const t=el(area,'b');const tick=()=>{if(!area.isConnected){clearInterval(timer);return}const left=Math.ceil((s.until-Date.now())/1000);if(left<=0)answer(false,why,true);else t.textContent='Осталось '+left+' с'};timer=setInterval(tick,500);if(s.until<=Date.now()){answer(false,why,true);return}tick()}
+   if(level===3){if(!s.until&&!commit({...s,mode:3,until:Date.now()+90000})){btn(area,'Повторить запуск таймера',draw);return}const t=el(area,'b');const tick=()=>{if(!area.isConnected){clearInterval(timer);return}const left=Math.ceil((s.until-Date.now())/1000);if(left<=0)answer(false,why,true);else t.textContent='Осталось '+left+' с'};timer=setInterval(tick,500);if(s.until<=Date.now()){answer(false,why,true);return}tick()}
    if(k===-1){const f=el(area,'input');f.placeholder='Команда или короткий ответ';btn(row(area),'Проверить',()=>answer(options.some(x=>x.toLowerCase()===f.value.trim().toLowerCase()),why+' Ориентир — '+options[0]),true)}
    else options.forEach((x,i)=>btn(area,x,()=>answer(i===k,feedback?.[i])).className='answer36')
   }
@@ -125,10 +125,10 @@ function render({A,C,S,save,lessonDone},id=''){
  if(id==='staff'||id.startsWith('staff-')){
   const b=box(root,'Каталог · 50 сотрудников'),f=el(b,'input');f.placeholder='Фамилия, отдел или ID';if(staff[idx])f.value=staff[idx].id;const g=div(b);
   f.oninput=()=>{g.replaceChildren();staff.forEach((x,i)=>{if(!Object.values(x).join(' ').toLowerCase().includes(f.value.toLowerCase()))return;
-   const d=el(g,'details'),a=v.users?.[i]||{};d.open=idx===i;el(d,'summary',x.id+' · '+x.name+' · '+x.team);
+   const d=el(g,'details');let a=v.users?.[i]||{};d.open=idx===i;el(d,'summary',x.id+' · '+x.name+' · '+x.team);
    el(d,'p',x.role+' · WS-'+(i+1));const r=row(d),group=select(r,'Группа',rights,a.group||0,()=>{}),state=select(r,'Статус',['Активен','Отключён'],a.state||0,()=>{}),out=el(d,'p');
    function test(){out.textContent=a.state?'Вход заблокирован':a.group===1?'Отчёты доступны для чтения':a.group===3?'Расширенный доступ. Проверь согласование.':a.group===2?'Доступна очередь поддержки':'Базовый доступ'}
-   btn(r,'Применить',()=>{a.group=+group.value;a.state=+state.value;v.users??={};v.users[i]=a;write();test()},true);test()
+   btn(r,'Применить',()=>{if(write(x=>{(x.users??={})[i]={...a,group:+group.value,state:+state.value}})){a=v.users[i];test()}},true);test()
   })};f.oninput();return
  }
  if(id==='lab'||id.startsWith('config-')){
@@ -143,7 +143,7 @@ function render({A,C,S,save,lessonDone},id=''){
    const [app,host,title,k,raw,ok,why]=configs[idx],setbox=box(root,apps[app]+' · '+host),opts=raw.split('|');
    el(setbox,'h3',title);const field=select(setbox,k,opts,v.settings?.[idx]??0,()=>{}),out=el(setbox,'p');out.setAttribute('role','status');
    if(mode===0)el(setbox,'p',why);
-   btn(row(setbox),'Применить и проверить',()=>{const good=+field.value===ok;v.settings??={};v.settings[idx]=+field.value;v.fault??={};v.fault[idx]=!good;v.solved??={};if(good)v.solved[idx]=true;else schedule('config-'+idx,false);write();showStats();if(configTiles[idx])configTiles[idx].textContent=configLabel(idx);out.textContent=(good?'✓ Проверка пройдена. ':'⚠ Конфигурация не соответствует заданию. ')+why;
+   btn(row(setbox),'Применить и проверить',()=>{const good=+field.value===ok;if(!write(d=>{(d.settings??={})[idx]=+field.value;(d.fault??={})[idx]=!good;d.solved??={};if(good)d.solved[idx]=true;else schedule(d,'config-'+idx,false)})){out.textContent='Не сохранено; прежнее состояние не изменено.';return}showStats();if(configTiles[idx])configTiles[idx].textContent=configLabel(idx);out.textContent=(good?'✓ Проверка пройдена. ':'⚠ Конфигурация не соответствует заданию. ')+why;
     [...rack.children].forEach((a,i)=>a.classList.toggle('fault37',configs.some((x,j)=>x[1]===hosts[i].id&&v.fault?.[j])))},true);
    if(app===1)link(row(setbox),'Учётные записи','shift/staff');if([3,4,7].includes(app))link(row(setbox),'Команды и журналы','hub/desk')
    root.insertBefore(setbox,b)
@@ -187,10 +187,10 @@ function render({A,C,S,save,lessonDone},id=''){
    const active=due(v),offset=(weekly?week*10:day()*17)%Math.max(1,pool.length);
    for(let j=0;j<pool.length&&active.length<count;j++){const k='term-'+(j+offset)%pool.length;if(!v.reviews?.[k])active.push(k)}
    deck=active.filter(k=>card(k)).slice(0,count);n=correct=0;
-   function draw(){area.replaceChildren();if(n===deck.length){el(area,'h3','Уверенные ответы · '+correct+' / '+n);if(weekly&&n){v.weeks??={};v.weeks[week]=[correct,n];write()}return}
+   function draw(){area.replaceChildren();if(n===deck.length){el(area,'h3','Уверенные ответы · '+correct+' / '+n);if(weekly&&n){const finish=()=>write(d=>{(d.weeks??={})[week]=[correct,n]});if(!finish())btn(area,'Повторить сохранение итога',function(){if(finish())this.remove()})}return}
     const k=deck[n],[q,a,target]=card(k);el(area,'h3',(n+1)+' / '+deck.length+' · '+q);
     btn(area,'Показать ответ',function(){this.remove();el(area,'p',a,'text36');const actions=row(area);
-     for(const ok of [true,false])btn(actions,ok?'Помню':'Ещё раз',()=>{if(ok)correct++;schedule(k,ok);write();n++;draw()},ok);link(actions,'К теме',target)})
+     for(const ok of [true,false])btn(actions,ok?'Помню':'Ещё раз',()=>{if(!write(d=>schedule(d,k,ok)))return;if(ok)correct++;n++;draw()},ok);link(actions,'К теме',target)})
    }draw()
   }
   for(const [t,n] of [['Лёгкий · 5 мин',3],['10 мин',6],['15 мин',9]])btn(r,t,()=>start(n));
@@ -213,7 +213,7 @@ function render({A,C,S,save,lessonDone},id=''){
     const pct=Math.round(50*(1-missing.length/4+practice.reduce((x,y)=>x+y,0)/practice.length));rating.textContent=role+' · '+pct+'%'+(i&&!focus.available?' (неполная оценка)':'');bar.value=pct;plan.replaceChildren();el(plan,'p','Следующий шаг');const k=missing[0];
     link(plan,k==null?'Проверить себя':requirements[i][k],k==null?'hub/exam':paths[i][k])
    }
-   requirements[i].forEach((t,j)=>{const l=el(a,'label',null,'toggle36'),c=el(l,'input'),key=i+'-'+j;c.type='checkbox';l.append(t);c.checked=!!v.check?.[key];c.onchange=()=>{v.check??={};v.check[key]=c.checked;write();update()}});update()
+   requirements[i].forEach((t,j)=>{const l=el(a,'label',null,'toggle36'),c=el(l,'input'),key=i+'-'+j;c.type='checkbox';l.append(t);c.checked=!!v.check?.[key];c.onchange=()=>{if(write(d=>{(d.check??={})[key]=c.checked}))update();else c.checked=!!v.check?.[key]}});update()
   });
   const practice=box(root,'Собеседование с уточнениями'),controls=row(practice),qa=div(practice);
   el(practice,'p','Для SOC L1 по умолчанию используются дополнительные карточки, а не дубликаты курса.');link(controls,'Весь банк ИБ и повторение','career/interview-ib');
