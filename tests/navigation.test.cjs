@@ -125,10 +125,10 @@ test('5.1 working-foundation and SOC practice routes are reachable from navigati
  assert.match(patched,/foundation51:id=>KVFoundation51.render/);assert.match(patched,/socskills51:id=>KVSocSkills51.render/);assert.match(patched,/correctCourse\(window.COURSE\);window.KVIntegrated.applyAudit51\(window.COURSE\)/)
 });
 
-test('5.4 primary sidebar has seven learning actions and full accessible route directory',()=>{
+test('6.1 primary sidebar has four focused actions and full accessible route directory',()=>{
  const {api,env,nav}=context(),ids=['home','study','foundation51','sysadmin','ib','english','repeat50','ready','watchlist','settings','profile','memory','theory','old-route'];
  for(const id of ids){const a=make('a');a.className='navlink';a.href='#'+id;a.textContent=id;nav.append(a)}
- api.groupMenu('home');const primary=nav.children[0],directory=nav.children[1];assert.equal(primary.className,'academy-nav-primary');assert.equal(primary.querySelectorAll('a.navlink').length,7);assert.equal(directory.tagName,'DETAILS');assert.equal(directory.open,false);assert.equal(directory.children[0].tagName,'SUMMARY');
+ api.groupMenu('home');const primary=nav.children[0],directory=nav.children[1];assert.equal(primary.className,'academy-nav-primary');assert.equal(primary.querySelectorAll('a.navlink').length,4);assert.deepEqual(primary.querySelectorAll('a.navlink').map(a=>a.href),['#home','#campaign61','#study','#repeat50']);assert.equal(directory.tagName,'DETAILS');assert.equal(directory.open,false);assert.equal(directory.children[0].tagName,'SUMMARY');
  for(const id of ids)assert.equal(nav.querySelectorAll('a.navlink').filter(a=>a.href==='#'+id).length,1);
  env.location.hash='#ready';api.groupMenu('ready');assert.equal(nav.children[1].open,true);assert.ok(walk(nav.children[1]).some(x=>x.open&&x.dataset.navGroup==='quick'));assert.equal(nav.querySelectorAll('a.navlink').filter(a=>a.getAttribute('aria-current')==='page').length,1)
 });

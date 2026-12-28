@@ -104,7 +104,7 @@ function ruleText(p){
 function invalidState(root){const b=panel(root,'Попытки недоступны');el(b,'p','Обнаружен неизвестный формат сохранённых попыток. Ничего не изменено. Создай резервную копию прогресса перед восстановлением.');link(b,'Без интернета','ready')}
 function render(ctx,idRoute=''){
  stop();const A=ctx.A;if(!A)return;A.replaceChildren();const host=div(A,'dash20 exam49');
- const header=panel(host,'Квалификационная практика');el(header,'p','Самостоятельная проверка навыков на вымышленных учебных ситуациях без интернета. Прохождение не меняет старые зачёты, уровни или XP.');
+ const header=panel(host,'Квалификационная практика');el(header,'p','Самостоятельная проверка навыков на вымышленных учебных ситуациях без интернета. Прохождение не меняет старые зачёты, уровни или XP персонажа. В отдельной кампании учитывается один сданный учебный экзамен на роль.');
  const nav=row(header);for(const [id,title] of [['','Обзор'],['soc','SOC L1'],['sa','Junior SysAdmin']]){const a=link(nav,title,'exam49'+(id?'/'+id:''),idRoute===id);if(idRoute===id)a.setAttribute('aria-current','page')}
  if(!bank){const p=panel(host,'Нужна новая защищённая копия');el(p,'p','Старые материалы и прогресс продолжат работать. Обнови зашифрованную офлайн-копию с интернетом, чтобы получить экзаменационные банки 4.9. Уже сохранённые попытки здесь не удаляются.');link(p,'Без интернета','ready',true);return}
  const st=state(ctx),has=own(ctx.S?.meta,'exam49');if(has&&!st){invalidState(host);return}
