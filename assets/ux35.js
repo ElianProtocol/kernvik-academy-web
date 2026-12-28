@@ -138,7 +138,7 @@ function refineHome(A,ctx){
   })
  }
  root.querySelectorAll('.kv35-metric,.kv35-shortcut,.pin39,.academy-quick a,.widget37 a').forEach(a=>window.KVIntegrated?.decorateRouteIcon(a,a.hash));
- const today=window.KVToday54?.render?.(ctx,root);if(today&&dashboard)dashboard.after(today);window.KVCampaign61?.organizeHome(ctx,root)
+ const today=window.KVToday54?.render?.(ctx,root);if(today&&dashboard)dashboard.after(today);window.KVPath62?.organizeHome?window.KVPath62.organizeHome(ctx,root):window.KVCampaign61?.organizeHome(ctx,root)
 }
 async function diagnostics(host){
  const result=host.querySelector('[data-kv35-status]');result.textContent='Проверяем…';
@@ -270,6 +270,7 @@ function afterRender(ctx,route){
  try{window.KVMastery54?.decorate?.(ctx,route)}catch(e){console.warn('Academy mastery UI:',e)}
  try{window.KVToday54?.decorate?.(ctx,route)}catch(e){console.warn('Academy daily session UI:',e)}
  try{window.KVCampaign61?.decorate(ctx,route)}catch(e){console.warn('Academy campaign UI:',e)}
+ try{window.KVPath62?.decorate(ctx,route)}catch(e){console.warn('Academy path UI:',e)}
 }
 window.KVUX35={afterRender,allowedRoute,actionableRoute};
 })();

@@ -125,10 +125,29 @@ test('5.1 working-foundation and SOC practice routes are reachable from navigati
  assert.match(patched,/foundation51:id=>KVFoundation51.render/);assert.match(patched,/socskills51:id=>KVSocSkills51.render/);assert.match(patched,/correctCourse\(window.COURSE\);window.KVIntegrated.applyAudit51\(window.COURSE\)/)
 });
 
-test('6.1 primary sidebar has four focused actions and full accessible route directory',()=>{
+test('6.2 primary sidebar has four focused actions and full accessible route directory',()=>{
  const {api,env,nav}=context(),ids=['home','study','foundation51','sysadmin','ib','english','repeat50','ready','watchlist','settings','profile','memory','theory','old-route'];
  for(const id of ids){const a=make('a');a.className='navlink';a.href='#'+id;a.textContent=id;nav.append(a)}
- api.groupMenu('home');const primary=nav.children[0],directory=nav.children[1];assert.equal(primary.className,'academy-nav-primary');assert.equal(primary.querySelectorAll('a.navlink').length,4);assert.deepEqual(primary.querySelectorAll('a.navlink').map(a=>a.href),['#home','#campaign61','#study','#repeat50']);assert.equal(directory.tagName,'DETAILS');assert.equal(directory.open,false);assert.equal(directory.children[0].tagName,'SUMMARY');
+ api.groupMenu('home');const primary=nav.children[0],directory=nav.children[1];assert.equal(primary.className,'academy-nav-primary');assert.equal(primary.querySelectorAll('a.navlink').length,4);assert.deepEqual(primary.querySelectorAll('a.navlink').map(a=>a.href),['#home','#path62','#study','#repeat50']);assert.equal(directory.tagName,'DETAILS');assert.equal(directory.open,false);assert.equal(directory.children[0].tagName,'SUMMARY');
  for(const id of ids)assert.equal(nav.querySelectorAll('a.navlink').filter(a=>a.href==='#'+id).length,1);
  env.location.hash='#ready';api.groupMenu('ready');assert.equal(nav.children[1].open,true);assert.ok(walk(nav.children[1]).some(x=>x.open&&x.dataset.navGroup==='quick'));assert.equal(nav.querySelectorAll('a.navlink').filter(a=>a.getAttribute('aria-current')==='page').length,1)
+});
+
+test('6.2 learning path is primary; XP, all legacy route keys and nested stages remain reachable',()=>{
+ const {api,env,nav}=context();
+ const old=['home','study','foundation51','sysadmin','ib','english','repeat50','ready','watchlist','settings','profile','memory','theory','old-route','campaign61','knowledge49'];
+ for(const id of old){const a=make('a');a.className='navlink';a.href='#'+id;a.textContent=id;nav.append(a)}
+ env.location.hash='#path62/sa-networks';api.groupMenu('path62');
+ const links=nav.querySelectorAll('a.navlink');
+ for(const id of [...old,'path62'])assert.equal(links.filter(a=>a.href==='#'+id).length,1,id);
+ assert.equal(links.find(a=>a.getAttribute('aria-current')==='page').href,'#path62');
+ assert.equal(api.pickRoute(['home','path62','campaign61'],'#path62/sa-networks'),'path62');
+ const fixture='const routes={home:renderHome,other:renderOther,}; const C=window.COURSE,A=1;';
+ const patched=api.patchAcademy(fixture);assert.match(patched,/path62:id=>window\.KVPath62.render\(\{A,C,S,lessonDone\},id\)/);assert.match(patched,/campaign61:id=>window\.KVCampaign61.render/);
+ const window={KVCareerEngine:{}},localStorage={getItem:()=>JSON.stringify({user:{id:'fixture'}})};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../assets/campus44.js'),'utf8'),{window,localStorage});
+ assert.deepEqual([...window.KV44.menuChoices([14,9,15])],[14,9,15],'existing user preferences do not change');
+ assert.deepEqual([...window.KV44.menuChoices([16,9,15])],[16,9,15],'new default path is available');
+ const html=fs.readFileSync(require.resolve('../index.html'),'utf8');assert.equal(html,fs.readFileSync(require.resolve('../watchlist.html'),'utf8'));
+ for(const f of ['path62-core.js','path62.js'])assert(html.indexOf('assets/'+f)>0&&html.indexOf('assets/'+f)<html.indexOf('assets/gate.js'));
 });
