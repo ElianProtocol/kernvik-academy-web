@@ -44,7 +44,7 @@ function model(ctx,media,now=Date.now()){
   }
   if(kind==='pc')for(const b of blocks.filter(b=>b.kind==='practice')){b.requiresPC=true;b.offline=true;b.description+=' ПК рекомендован; офлайн после предварительной подготовки.'}
   const total=blocks.reduce((n,b)=>n+b.minutes,0),minimumBlocks=[];
-  if(total){const primary=blocks[0],recall=blocks.find(b=>b.kind==='recall');minimumBlocks.push({...primary,minutes:Math.min(primary.minutes,35),description:'Минимум: один небольшой шаг. '+primary.description});if(recall)minimumBlocks.push({...recall,minutes:10});else if(blocks[1])minimumBlocks.push({...blocks[1],minutes:Math.min(15,blocks[1].minutes)});if(blocks.some(b=>b.kind==='english'))minimumBlocks.push({...blocks.find(b=>b.kind==='english'),minutes:10});}
+  if(total){const primary=blocks[0],recall=blocks.find(b=>b.kind==='recall');minimumBlocks.push({...primary,minutes:Math.min(primary.minutes,35),description:'Минимум: один небольшой шаг. '+primary.description});if(recall)minimumBlocks.push({...recall,minutes:10});else if(blocks[1])minimumBlocks.push({...blocks[1],minutes:Math.min(15,blocks[1].minutes)});if(blocks.some(b=>b.kind==='english'))minimumBlocks.push({...blocks.find(b=>b.kind==='english'),minutes:10,description:'3 мин слова, 4 мин одна-две фразы, 3 мин воспроизведение вслух без подсказок.'});}
   const minimum=minimumBlocks.reduce((n,b)=>n+b.minutes,0);
   days.push({date,week,month,kind,title,blocks,total,minimum,minimumBlocks,stageId,lessonId,actual,next:blocks[0]||null});
  }
