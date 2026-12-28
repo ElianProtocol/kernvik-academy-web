@@ -21,7 +21,7 @@ function read(k,d){try{return JSON.parse(localStorage.getItem(local(k)))??d}catc
 function put(k,d){try{localStorage.setItem(local(k),JSON.stringify(d));return true}catch{alert('Не хватает места для сохранения стенда.');return false}}
 const tabs=[['','Обзор'],['os','KERNVIK OS'],['net','Сети'],['career','Кампания'],['projects','Проекты'],['en','English'],['menu','Меню']];
 const areas=[['Учёба','study','IT-фундамент','sysadmin','Сисадминство','ib','ИБ','campus/en','Английский'],['Практика','campus/os','Компьютер','campus/net','Полигон','homelab','Homelab','study/fix','Диагностика'],['Стажировка','campus/career','Кампания','shift','Смены','company','Компания','cdc','SOC'],['Медиа','watchlist','Видео ИБ','watchlist/sysadmin','Видео IT','ready','Загрузки'],['Повторение','memory','Память','study/cards','Карточки','study/exam','Экзамены'],['Карьера','campus/projects','Дипломы','pro/jobs','Первая работа','shift/career','Резюме'],['Аналитика','pro','Профиль','study/stats','Динамика','calendar','Время'],['Устройство','pro/device','Автокопии','pro/style','Стиль','campus/menu','Навигация','search','Поиск']];
-const navs=[['sysadmin','Сисадмин'],['ib','ИБ'],['english','Английский'],['campus','Академия'],['campus/os','ОС'],['campus/net','Сети'],['campus/en','Англ. практика'],['campus/career','Кампания'],['watchlist','Видео'],['study','Сегодня'],['pro','Профиль'],['knowledge49','Граф знаний'],['infra49','IT-стенд'],['exam49','Экзамен'],['campaign61','Награды'],['repeat50','Повтор'],['path62','Учебный путь']];
+const navs=[['sysadmin','Сисадмин'],['ib','ИБ'],['english','Английский'],['campus','Академия'],['campus/os','ОС'],['campus/net','Сети'],['campus/en','Англ. практика'],['campus/career','Кампания'],['watchlist','Видео'],['study','Сегодня'],['pro','Профиль'],['knowledge49','Граф знаний'],['infra49','IT-стенд'],['exam49','Экзамен'],['campaign61','Награды'],['repeat50','Повтор'],['path62','Учебный путь'],['plan63','План на полгода']];
 let projects=[],verbs=[],patterns=[],labInstructions=[],campaignBriefs=[],analogies=[],verbOverrides={};
 const stages=[['Поддержка',20],['Help Desk',25],['Junior SysAdmin',30],['SysAdmin',30],['Стажёр ИБ',25],['SOC L1',30]];
 function campaign(S){
@@ -210,10 +210,10 @@ function render(ctx,id=''){
  if(id==='career'||id.startsWith('project'))return work(root,id,v,store,S);
  if(id==='menu'){
  const b=box(root,'Нижнее меню планшета');el(b,'p','Главная и меню всегда на месте. Выбери три разных раздела для быстрого доступа.');
- let choices=menuChoices(read('menu',[16,9,15])),controls=[];
- const update=next=>{if(put('menu',next))choices=next;else choices=menuChoices(read('menu',[16,9,15]));controls.forEach((x,i)=>x.selectedIndex=choices[i]);menu()};
+ let choices=menuChoices(read('menu',[16,17,15])),controls=[];
+ const update=next=>{if(put('menu',next))choices=next;else choices=menuChoices(read('menu',[16,17,15]));controls.forEach((x,i)=>x.selectedIndex=choices[i]);menu()};
  for(let i=0;i<3;i++)controls.push(select(b,'Позиция '+(i+1),navs.map(x=>x[1]),choices[i],x=>update(swapMenuChoice(choices,i,x))));
- btn(row(b),'Для занятий на работе: план, ИБ, видео',()=>update([9,1,8]),true);btn(row(b),'По порядку: маршрут, сегодня, повтор',()=>update([16,9,15]));btn(row(b),'Вернуть основные курсы',()=>update([0,1,2]));return}
+ btn(row(b),'Для занятий на работе: план, ИБ, видео',()=>update([9,1,8]),true);btn(row(b),'По порядку: маршрут, план, повтор',()=>update([16,17,15]));btn(row(b),'Вернуть основные курсы',()=>update([0,1,2]));return}
 
  const inbox=box(root,'Задачи на сегодня'),g=grid(inbox);
  tile(g,'К повторению',Object.values(S.meta?.shift37?.reviews||{}).filter(x=>x.due<=Math.floor(Date.now()/86400000)).length+' карточек стажировки','shift/repeat');
@@ -229,7 +229,7 @@ function swapMenuChoice(value,i,n){
  const a=menuChoices(value);if(!Number.isInteger(i)||i<0||i>2||!Number.isInteger(n)||!navs[n])return a;
  const used=a.indexOf(n);if(used!==-1&&used!==i)a[used]=a[i];a[i]=n;return a
 }
-function menu(){window.KVIntegrated?.configureMobile(menuChoices(read('menu',[16,9,15])).map(i=>navs[i]))}
+function menu(){window.KVIntegrated?.configureMobile(menuChoices(read('menu',[16,17,15])).map(i=>navs[i]))}
 function decorate(ctx,route){menu();if(route==='home'){const r=ctx.A.querySelector('.kv35-actions');if(r)link(r,'Академия 4.5','campus',true)}
  if(route==='english')ctx.A.prepend(link(ctx.A,'Английский · A0 → B1','campus/en',true));tutor(ctx,route);KV45.show(ctx,media,unit,techRef)}
 function index(add){projects.forEach(([t,k,q],i)=>add('Дипломный проект',t,'campus/project-'+i,[k,q]));for(let i=0;i<englishTotal;i++){const u=unit(i);if(u)add('English',u[0],'campus/en-'+i,u.slice(1))}}
