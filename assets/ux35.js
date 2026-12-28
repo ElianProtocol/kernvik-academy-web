@@ -138,7 +138,7 @@ function refineHome(A,ctx){
   })
  }
  root.querySelectorAll('.kv35-metric,.kv35-shortcut,.pin39,.academy-quick a,.widget37 a').forEach(a=>window.KVIntegrated?.decorateRouteIcon(a,a.hash));
- const today=window.KVToday54?.render?.(ctx,root);if(today&&dashboard)dashboard.after(today)
+ const today=window.KVToday54?.render?.(ctx,root);if(today&&dashboard)dashboard.after(today);window.KVCampaign61?.organizeHome(ctx,root)
 }
 async function diagnostics(host){
  const result=host.querySelector('[data-kv35-status]');result.textContent='Проверяем…';
@@ -269,6 +269,7 @@ function afterRender(ctx,route){
  try{KV36.theme(ctx.S);KV37.decorate(ctx.A,ctx.S,route);toolbar();recordRoute(location.hash.slice(1));if(route==='home')home(ctx);if(route==='ready')storage(ctx);KV38.decorate(ctx,route);KV44.decorate(ctx,route);KV38.attachReader?.(ctx,route);KV39.decorate(ctx,route);if(route==='settings')settings53(ctx);if(route==='home')refineHome(ctx.A,ctx);window.KVIntegrated?.updateBreadcrumb()}catch(e){console.warn('Academy 3.5 UI:',e)}
  try{window.KVMastery54?.decorate?.(ctx,route)}catch(e){console.warn('Academy mastery UI:',e)}
  try{window.KVToday54?.decorate?.(ctx,route)}catch(e){console.warn('Academy daily session UI:',e)}
+ try{window.KVCampaign61?.decorate(ctx,route)}catch(e){console.warn('Academy campaign UI:',e)}
 }
 window.KVUX35={afterRender,allowedRoute,actionableRoute};
 })();
