@@ -697,7 +697,7 @@ function english(A,S,save){
     if(errors.length)btn(root,'Разобрать ошибки · '+errors.length,()=>quiz(errors,back,after,caption),true);
     if(after)btn(root,caption,after);
     else btn(root,'К списку слов',back);
-    btn(root,'Все уроки',home);return;
+    btn(root,'Все уроки',goIT);return;
    }
    const q=items[index];
    el(root,'p','Задание '+(index+1)+' из '+items.length);

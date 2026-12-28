@@ -44,7 +44,7 @@ test('UI hides answer key before explicit submission, pauses hidden time, and pr
  const document={hidden:false,createElement:t=>new Node(t),addEventListener:add,removeEventListener:remove};
  const w={document,crypto:crypto.webcrypto,performance:{now:()=>now},location:{hash:''},confirm:()=>true,setInterval:()=>1,clearInterval(){},addEventListener:add,removeEventListener:remove,KVProgress:{writable:()=>true}};w.window=w;
  vm.runInNewContext(fs.readFileSync(require.resolve('../assets/exam49.js'),'utf8'),w);
- const A=new Node(),S={meta:{legacyPass:{soc:true}},profile:{name:'Fixture'}},ctx={A,S,save:()=>{saves++}};
+ const A=new Node(),S={meta:{legacyPass:{soc:true}},profile:{name:'Fixture'}},ctx={A,S,save:()=>{saves++;return true}};
  const find=(node,fn)=>fn(node)?node:node.children.map(n=>find(n,fn)).find(Boolean);
  const button=label=>find(A,n=>n.tagName==='button'&&n.textContent===label);
  w.KVExam49.init({exam49:b});w.KVExam49.render(ctx,'soc');button('Начать новую попытку').onclick();const a=Object.values(S.meta.exam49.attempts)[0];assert(a);

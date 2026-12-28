@@ -70,7 +70,19 @@ const div=(p,c)=>el(p,'div',null,c),row=p=>div(p,'exam49-actions'),panel=(p,titl
 function btn(p,t,f,primary=false){const a=el(p,'button',t,primary?'primary':'');a.type='button';a.onclick=f;return a}
 function link(p,t,to,primary=false){const a=el(p,'a',t,'btn'+(primary?' primary':''));a.href='#'+to;return a}
 function status(p,t=''){const a=el(p,'p',t,'exam49-status');a.setAttribute('role','status');return a}
-function persist(ctx,msg){try{ctx.save();if(root.KVProgress?.writable?.()===false)throw Error();if(msg){msg.textContent='Сохранено на устройстве.';msg.classList.remove('warn49')}return true}catch{if(msg){msg.textContent='Не удалось сохранить. Не закрывай страницу: ответы пока доступны только здесь. Скачай резервную копию прогресса.';msg.classList.add('warn49')}return false}}
+function persist(ctx,msg){try{if(ctx.save()!==true||root.KVProgress?.writable?.()!==true)throw Error();if(msg){msg.textContent='Сохранено на устройстве.';msg.classList.remove('warn49')}return true}catch{if(msg){msg.textContent='Не удалось сохранить. Не закрывай страницу: ответы пока доступны только здесь. Скачай резервную копию прогресса.';msg.classList.add('warn49')}return false}}
+// A computed grade is not a completed attempt until the owner-bound
+// storage adapter confirms the write. Keep the existing answers and active
+// attempt on failure; no provisional grade may escape into campaign evidence.
+function submitResult632(ctx,a,grade,msg){
+ const st=state(ctx);if(!st||getAttempt(st,a.id)!==a||result(st,a.id)||!validResult(grade,a))return false;
+ const had=own(st.active,a.role),former=st.active[a.role];
+ st.results[a.id]=grade;if(former===a.id)delete st.active[a.role];
+ if(persist(ctx,msg))return true;
+ if(st.results[a.id]===grade)delete st.results[a.id];
+ if(had)st.active[a.role]=former;else delete st.active[a.role];
+ return false
+}
 function time(ms){const n=Math.max(0,Math.floor((Number(ms)||0)/1000)),h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60;return (h?h+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')}
 function shown(){return typeof document!=='undefined'&&!document.hidden}
 function startClock(ctx,a,label,msg){
@@ -158,9 +170,13 @@ function exam(ctx,host,a){
    if(!validNow())return;
    const left=remaining(),question=left?'Осталось '+left+' неполных вопросов. Их пропуски/неполные ответы могут снизить балл. Сдать?':'Сдать экзамен и открыть разбор? Ответы в этой попытке больше не редактируются.';
    if(!confirm(question))return;
-   stop();if(!validNow())return;const grade=scoreAttempt(a);grade.submittedAt=Date.now();st.results[a.id]=grade;
-   if(st.active[a.role]===a.id)delete st.active[a.role];
-   const ok=persist(ctx,msg);host.replaceChildren();report(ctx,host,a,grade,!ok);
+   if(clock?.a===a)clock.checkpoint(false);stop(false);if(!validNow())return;
+   const grade=scoreAttempt(a);grade.submittedAt=Date.now();
+   if(!submitResult632(ctx,a,grade,msg)){
+    msg.textContent='Результат не записан и не зачтён. Ответы остались в черновике. Не закрывай страницу без резервной копии; восстанови сохранение и отправь снова.';msg.classList.add('warn49');
+    timer.textContent='Отправка не завершена · время '+time(a.elapsedMs);return
+   }
+   host.replaceChildren();report(ctx,host,a,grade);
   },true);
  }
  draw();startClock(ctx,a,timer,msg)
@@ -168,14 +184,13 @@ function exam(ctx,host,a){
 function validResult(r,a){
  return obj(r)&&r.role===a.role&&Number.isFinite(r.percent)&&Number.isFinite(r.earned)&&Number.isFinite(r.max)&&r.max>0&&r.earned>=0&&r.earned<=r.max&&r.percent===pct(r.earned,r.max)&&typeof r.pass==='boolean'&&arr(r.domains,6,d=>obj(d)&&text(d.title)&&Number.isFinite(d.earned)&&Number.isFinite(d.max)&&d.max>0&&d.earned>=0&&d.earned<=d.max)&&Array.isArray(r.missed)&&Array.isArray(r.critical)
 }
-function report(ctx,host,a,r,unsaved=false){
+function report(ctx,host,a,r){
  const b=panel(host,'Результат · '+(bank?.roles?.[a.role]?.title||a.role));if(!validResult(r,a)){el(b,'p','Сохранённый результат повреждён. Ничего не изменено.');link(b,'К экзаменам','exam49');return}
- if(unsaved)el(b,'p','Результат пока не записан на устройство. Не закрывай страницу; попробуй сохранить снова или выгрузи резервную копию.','warn49');
  el(b,'h3',(r.pass?'Учебный зачёт':'Нужна дополнительная практика')+' · '+r.percent+'%');
  el(b,'p',r.earned+' / '+r.max+' баллов · полностью отвечено '+r.answered+' из '+r.total+' · видимое время '+time(a.elapsedMs));
  el(b,'p','Критерии: общий результат ≥80%, каждый блок ≥60%, все критические задания, выбранные для этой попытки, выполнены полностью.');
  el(b,'p','Это самостоятельная проверка учебного материала, а не официальная квалификация или обещание трудоустройства.');
- const actions=row(b);link(actions,'К экзаменам','exam49/'+a.role,true);if(unsaved){const msg=status(b);btn(actions,'Повторить сохранение',()=>persist(ctx,msg),true)}if(ctx.exportProgress)btn(actions,'Резервная копия прогресса',ctx.exportProgress);
+ const actions=row(b);link(actions,'К экзаменам','exam49/'+a.role,true);if(ctx.exportProgress)btn(actions,'Резервная копия прогресса',ctx.exportProgress);
  const domains=panel(host,'Области знаний');for(const d of r.domains){if(!d||!text(d.title)||!Number.isFinite(d.earned)||!Number.isFinite(d.max)||d.max<=0)continue;const line=div(domains,'exam49-record'),n=pct(d.earned,d.max);el(line,'strong',d.title+' · '+d.earned+'/'+d.max+' ('+n+'%)');const p=el(line,'progress');p.max=d.max;p.value=d.earned;p.setAttribute('aria-label',d.title);el(line,'span',d.earned*100<d.max*60?'Пробел: сначала повтори эту тему':d.earned<d.max?'Повтори ошибки для закрепления':'Уверенный результат по этому набору вопросов');if(review(d.review))link(line,'Повторить материал',d.review)}
  if(!validAttempt(a)){el(b,'p','Подробный разбор относится к другой версии банка. Сохранённая сводка доступна.');return}
  const safe=panel(host,'Разбор ответов');el(safe,'p','Ответы доступны только после отправки. Красные отметки относятся к ошибкам в этой учебной попытке.');
@@ -188,6 +203,6 @@ function report(ctx,host,a,r,unsaved=false){
  el(d,'p','Верно: '+q.correct.map(i=>q.options[i]).join(' · '));el(d,'p',q.explanation);el(d,'small','Баллы: '+earned+' / '+q.choose);link(d,'Повторить тему',q.review)
  }
 }
-const api={valid,init,render,stop,makeAttempt,validAttempt,scoreAttempt};
+const api={valid,init,render,stop,makeAttempt,validAttempt,scoreAttempt,submitResult632};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.KVExam49=api;
 })(typeof window==='object'?window:globalThis);

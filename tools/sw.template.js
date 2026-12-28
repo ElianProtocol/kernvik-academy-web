@@ -35,26 +35,30 @@ async function isLegacySimulationSource(name){
 const URLS=FILES.map(path=>new URL(path,ROOT).href);
 const KNOWN=new Map(URLS.map((url,i)=>[url,i]));
 const previousCaches=async()=> (await caches.keys()).filter(k=>k.startsWith(PREFIX)&&k!==CACHE).reverse();
-async function priorAsset(url,i){
- for(const name of await previousCaches()){
-  const prior=await (await caches.open(name)).match(url);
-  if(prior&&await intact(prior.clone(),i))return prior;
- }
+async function verifiedCached(cache,url,i){
+ try{const response=await cache.match(url);return response&&await intact(response.clone(),i)?response:null}catch{return null}
+}
+async function priorAsset(url,i,names){
+ // Cache Storage may fail transiently. A failure reading one cache must not
+ // prevent trying older verified assets or the network.
+ if(!names)try{names=await previousCaches()}catch{names=[]}
+ for(const name of names)try{
+  const prior=await verifiedCached(await caches.open(name),url,i);
+  if(prior)return prior;
+ }catch{}
  return null;
 }
 // Update the public shell atomically. Reuse unchanged, hash-verified assets from the prior shell.
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
- const old=await previousCaches();
  try{
+  let old;try{old=await previousCaches()}catch{old=[]}
   for(let offset=0;offset<URLS.length;offset+=4){
    // Let every parallel write settle before deleting an incomplete staging cache.
    const batch=await Promise.allSettled(URLS.slice(offset,offset+4).map(async(url,j)=>{
     const i=offset+j;
-    for(const name of old){
-     const prior=await (await caches.open(name)).match(url);
-     if(prior&&await intact(prior.clone(),i)){await cache.put(url,prior);return}
-    }
+    const prior=await priorAsset(url,i,old);
+    if(prior){await cache.put(url,prior);return}
     const fresh=await fetch(url,{cache:'no-store',redirect:'error'});
     if(!await intact(fresh.clone(),i))throw Error('Incomplete shell: '+url);
     await cache.put(url,fresh);
@@ -66,7 +70,8 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  }catch(e){await caches.delete(CACHE);throw e}
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- const previous=await previousCaches(),retained=new Set(previous.slice(0,1));
+ let previous;try{previous=await previousCaches()}catch{previous=[]}
+ const retained=new Set(previous.slice(0,1));
  // The immediately prior shell is insufficient after 4.8 if an earlier
  // encrypted course copy has never been refreshed. Retain at most one complete,
  // hash-verified legacy source for KVSimulations.legacy(), even across upgrades.
@@ -78,7 +83,7 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
  // Avoid destroying the only candidate on a transient Cache Storage read error.
  if(uncertain)retained.add(uncertain);
  // Never touch user material/video caches or any other origin's application.
- await Promise.all(previous.filter(k=>!retained.has(k)).map(k=>caches.delete(k)));
+ await Promise.allSettled(previous.filter(k=>!retained.has(k)).map(k=>caches.delete(k)));
  await self.clients.claim()
 })()));
 self.addEventListener('message',event=>{
@@ -116,9 +121,8 @@ self.addEventListener('fetch',event=>{
  const key=req.mode==='navigate'&&url.pathname===ROOT.pathname?new URL('index.html',ROOT).href:url.href;
  const i=KNOWN.get(key);if(i===undefined)return;
  event.respondWith((async()=>{
-  const cache=await caches.open(CACHE);
-  const local=await cache.match(key);
-  if(local&&await intact(local.clone(),i))return local;
+  let cache;
+  try{cache=await caches.open(CACHE);const local=await verifiedCached(cache,key,i);if(local)return local}catch{}
   // Never mix releases if the current entry is missing or damaged. An unchanged
   // asset from the preceding shell is safe only when its byte hash matches.
   let response=await priorAsset(key,i);
@@ -129,25 +133,25 @@ self.addEventListener('fetch',event=>{
    }catch{}
   }
   if(!response)return new Response('Ресурс офлайн-копии повреждён или недоступен. Подключись к интернету и повтори проверку.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});
-  try{await cache.put(key,response.clone())}catch{}
+  try{await cache?.put(key,response.clone())}catch{}
   return response;
  })());
 });
 self.addEventListener('message',event=>{
  if(event.data?.type!=='KV_CHECK'||!event.ports[0])return;
  event.waitUntil((async()=>{
-  const cache=await caches.open(CACHE);
+  let cache;try{cache=await caches.open(CACHE)}catch{event.ports[0].postMessage({fixed:0,total:URLS.length,count:0,version:VERSION});return}
   let fixed=0;
   const hits=[];
   for(let offset=0;offset<URLS.length;offset+=4){
    const batch=await Promise.all(URLS.slice(offset,offset+4).map(async(url,j)=>{
    const i=offset+j;
    try{
-    if(await intact(await cache.match(url),i))return true;
+    if(await verifiedCached(cache,url,i))return true;
     if(event.data.repair!==true)return false;
     const fresh=await fetch(url,{cache:'no-store',redirect:'error'});
     if(!await intact(fresh.clone(),i))return false;
-    await cache.put(url,fresh);fixed++;return true;
+    await cache.put(url,fresh);if(!await verifiedCached(cache,url,i))return false;fixed++;return true;
    }catch{return false}
   }));
    hits.push(...batch);

@@ -905,7 +905,46 @@ function patchSettings53Reset(code){
  if(body.indexOf('S=fresh();')<0||body.indexOf('S=fresh();')!==body.lastIndexOf('S=fresh();'))return code;
  return code.slice(0,at)+body.replace(guard+'{',guard+'{'+finalCheck).replace('S=fresh();','const previous55=S;S=fresh();').replace(needle,"if(save()===false){S=previous55;toast('Сброс не сохранён. Прежний прогресс оставлен.');return}render();toast('Прогресс сброшен')")+code.slice(end);
 }
-function patchAcademy(code){code=patchProgress55(patchSettings53Reset(patchLean53IB(code)),'academy');code=code.replace('window.KVProgress55.academyValue(JSON.parse(await f.text()),validated)','window.KVProgress55.academyValue(await window.KVIntegrated.readProgressImport(f),validated)');code=code.replace('const C=window.COURSE,','window.KVIntegrated.correctCourse(window.COURSE);window.KVIntegrated.applyAudit51(window.COURSE);const C=window.COURSE,');code=expandPractice(code)
+// Commit only the legacy learning namespaces touched by this action. The
+// signed owner/CAS adapter remains the sole persistent writer.
+function commitLegacyLearning632(S,keys,mutate,save){
+ const g=window.KVProgress,allowed=['lessons','exams','labs','memory','activity'];
+ if(!S||!Array.isArray(keys)||!keys.length||new Set(keys).size!==keys.length||keys.some(k=>!allowed.includes(k)||!S[k]||typeof S[k]!=='object'||Array.isArray(S[k]))||typeof mutate!=='function'||typeof save!=='function')return false;
+ let prior;
+ try{
+  if(g?.writable?.()!==true||g?.freshFor?.(S)!==true)return false;
+  prior=Object.fromEntries(keys.map(k=>[k,S[k]]));
+  const detached=Object.fromEntries(keys.map(k=>[k,JSON.parse(JSON.stringify(prior[k]))]));
+  Object.assign(S,detached);mutate();if(save()===true)return true;
+ }catch{}
+ if(prior)Object.assign(S,prior);return false
+}
+function patchLegacyLearning632(code){
+ // The protected HTML is not edited. Patch these complete, unique anchors in
+ // the verified legacy script before execution, never a partial match.
+ if(!code.includes('function quizWidget(qs,kind,id,need)'))return code;
+ const once=(source,from,to)=>{if(source.indexOf(from)<0||source.indexOf(from)!==source.lastIndexOf(from))throw Error('Несовместимый обработчик учебного зачёта');return source.replace(from,()=>to)};
+ const fn=(source,signature,transform)=>{
+  const at=source.indexOf(signature);if(at<0||at!==source.lastIndexOf(signature))throw Error('Несовместимый обработчик учебного зачёта');
+  const end=source.indexOf('\nfunction ',at+signature.length);if(end<0)throw Error('Несовместимый обработчик учебного зачёта');
+  return source.slice(0,at)+transform(source.slice(at,end))+source.slice(end)
+ };
+ code=fn(code,'function recordActivity(kind,id,before){',body=>once(body,"save();if(after.xp>before.xp||newModules.length||newAchievements.length)showReward(after,before,newModules,newAchievements);else toast('Результат сохранён')","return ()=>{if(after.xp>before.xp||newModules.length||newAchievements.length)showReward(after,before,newModules,newAchievements);else toast('Результат сохранён')}"));
+ code=fn(code,'function quizWidget(qs,kind,id,need){',body=>{
+  body=once(body,'let answers={},submitted=false;','let answers={},submitted=false,saveFailed=false;');
+  body=once(body,'<div class="row" style="margin-top:16px"><span class="muted small" id="qcount">','<div role="status" class="warning">'+ '${saveFailed?"Результат не сохранён и не зачтён. Ответы оставлены; восстанови сохранение и попробуй снова.":""}'+'</div><div class="row" style="margin-top:16px"><span class="muted small" id="qcount">');
+  body=once(body,"submitted=true;const score=qs.reduce((n,q,i)=>n+(answers[i]===q.correct),0);const record=kind==='lesson'?S.lessons:S.exams;const old=record[id]||{};const before=gameSnapshot();const passed=old.pass===true||score>=need;memRecordLegacy(qs,answers);record[id]={score:Math.max(old.score||0,score),total:qs.length,pass:passed,attempts:(old.attempts||0)+1,date:old.pass?old.date||new Date().toISOString():new Date().toISOString()};if(!old.pass&&score>=need){recordActivity(kind,id,before);paint()}else{save();paint();toast(score>=need?'Зачёт уже получен':'Результат сохранён')}","const score=qs.reduce((n,q,i)=>n+(answers[i]===q.correct),0);const key=kind==='lesson'?'lessons':'exams';let reward=null;const ok=window.KVIntegrated.commitLegacyLearning632(S,[key,'memory','activity'],()=>{const record=S[key],old=record[id]||{},before=gameSnapshot(),passed=old.pass===true||score>=need;memRecordLegacy(qs,answers);record[id]={score:Math.max(old.score||0,score),total:qs.length,pass:passed,attempts:(old.attempts||0)+1,date:old.pass?old.date||new Date().toISOString():new Date().toISOString()};if(!old.pass&&score>=need)reward=recordActivity(kind,id,before)},save);submitted=ok;saveFailed=!ok;updateSide();paint();if(ok){if(reward)reward();else toast(score>=need?'Зачёт уже получен':'Результат сохранён')}");
+  return body
+ });
+ code=fn(code,'function renderLab(id){',body=>{
+  body=once(body,"S.labs[p.id]={checks,done:S.labs[p.id]?.done===true&&checks.length===p.checks.length};save()","if(!window.KVIntegrated.commitLegacyLearning632(S,['labs'],()=>{S.labs[p.id]={checks,done:S.labs[p.id]?.done===true&&checks.length===p.checks.length}},save)){for(const box of $$('[data-labcheck]'))box.checked=(S.labs[p.id]?.checks||[]).includes(+box.dataset.labcheck);updateSide();toast('Критерий не сохранён. Прежняя отметка оставлена.')}");
+  body=once(body,"const before=gameSnapshot();const first=!S.labs[p.id]?.done;S.labs[p.id]={checks,done:true,date:S.labs[p.id]?.date||new Date().toISOString()};if(first)recordActivity('lab',p.id,before);else{save();toast('Лабораторная уже отмечена')}renderLab(id);bindCommon()","let reward=null;const ok=window.KVIntegrated.commitLegacyLearning632(S,['labs','activity'],()=>{const before=gameSnapshot(),first=!S.labs[p.id]?.done;S.labs[p.id]={checks,done:true,date:S.labs[p.id]?.date||new Date().toISOString()};if(first)reward=recordActivity('lab',p.id,before)},save);if(!ok){updateSide();toast('Лабораторная не зачтена: сохранение не подтверждено. Отчёт оставлен.');return}if(reward)reward();else toast('Лабораторная уже отмечена');renderLab(id);bindCommon()");
+  body=once(body,"S.labs[p.id]={checks:$$('[data-labcheck]:checked').map(i=>+i.dataset.labcheck),done:false};save();renderLab(id);bindCommon()","if(!window.KVIntegrated.commitLegacyLearning632(S,['labs'],()=>{S.labs[p.id]={checks:$$('[data-labcheck]:checked').map(i=>+i.dataset.labcheck),done:false}},save)){updateSide();toast('Снятие отметки не сохранено. Результат оставлен.');return}renderLab(id);bindCommon()");
+  return body
+ });
+ return code
+}
+function patchAcademy(code){code=patchProgress55(patchLegacyLearning632(patchSettings53Reset(patchLean53IB(code))),'academy');code=code.replace('window.KVProgress55.academyValue(JSON.parse(await f.text()),validated)','window.KVProgress55.academyValue(await window.KVIntegrated.readProgressImport(f),validated)');code=code.replace('const C=window.COURSE,','window.KVIntegrated.correctCourse(window.COURSE);window.KVIntegrated.applyAudit51(window.COURSE);const C=window.COURSE,');code=expandPractice(code)
  .replace('window.KVProgress={section:', 'window.KVProgress={writable:()=>storageOK,freshFor:v=>{try{const raw=localStorage.getItem(KEY);return storageOK&&!!raw&&window.KVSyncCore.equal(syncSnapshot(validated(JSON.parse(raw))),syncSnapshot(validated(JSON.parse(JSON.stringify(v)))))}catch{return false}},section:')
  .replace('catch(e){storageOK=false}updateSide();','catch(e){storageOK=false}window.KVIntegrated.storageNotice(storageOK);updateSide();')
 
@@ -961,5 +1000,5 @@ function storageNotice(ok){
  const a=document.createElement('a');a.textContent='Экспорт прогресса';a.href='#settings';n.append(a);
  document.body.prepend(n)
 }
-window.KVIntegrated={commitMeta631,patchProgress55,offlineCatalog54,patchSettings53Reset,lean53IBPlan,lean53IBReading,lean53IBNav,bindLean53IB,patchLean53IB,applyAudit51,decorateProfession50,lessonKey49,creditText49,decorateKnowledge49,readProgressImport,routeCandidates,pickRoute,iconForRoute,decorateRouteIcon,refreshMobile,configureMobile,updateBreadcrumb,syncFocusControl,showMenu,closeMenu,correctCourse,expandMedia,patchVideo31,groupMenu,storageNotice,library25,reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
+window.KVIntegrated={commitLegacyLearning632,patchLegacyLearning632,commitMeta631,patchProgress55,offlineCatalog54,patchSettings53Reset,lean53IBPlan,lean53IBReading,lean53IBNav,bindLean53IB,patchLean53IB,applyAudit51,decorateProfession50,lessonKey49,creditText49,decorateKnowledge49,readProgressImport,routeCandidates,pickRoute,iconForRoute,decorateRouteIcon,refreshMobile,configureMobile,updateBreadcrumb,syncFocusControl,showMenu,closeMenu,correctCourse,expandMedia,patchVideo31,groupMenu,storageNotice,library25,reviewItems,patchAcademy,setup,route,theme,play,embedURL,go:r=>{location.hash=r},guard:root=>window.KVGuardSearch?.(root)};
 })();

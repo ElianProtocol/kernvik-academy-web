@@ -51,12 +51,14 @@ function commitGrade38(ctx,mutate){
  }
 }
 const owner=()=>JSON.parse(localStorage.getItem('kv-cloud-session-v1')||'null')?.user?.id;
-function snapshot(S){
- const key='kv-backup38:'+owner();if(!owner())throw Error();
+function copyAllowed(id){try{return !!id&&owner()===id&&window.KVProgress?.exportAllowed?.()===true}catch{return false}}
+function snapshot(S,id){
+ if(!copyAllowed(id))throw Error('owner');
+ const key='kv-backup38:'+id;
  const data=JSON.parse(localStorage.getItem(key)||'[]');
- data.unshift({time:Date.now(),s:S});localStorage.setItem(key,JSON.stringify(data.slice(0,3)))
+ data.unshift({time:Date.now(),s:S});if(!copyAllowed(id))throw Error('owner');localStorage.setItem(key,JSON.stringify(data.slice(0,3)))
 }
-function file(t,s){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));a.download=t+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+function file(t,s,id){if(!copyAllowed(id))return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));a.download=t+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 function index(add){syllabus.forEach((_,i)=>add('IT-фундамент',name(i),'study/read-'+i,[lesson(i)?.intro]));faults.forEach(([t,q,,, ,k],i)=>add('Диагностика',t,'study/case-'+i,[q,fields[k]]))}
 function decorate(ctx,route){
  cleanup();cleanup=()=>{};const {A,S}=ctx,v=state(S),path=location.hash.slice(1);
@@ -288,8 +290,8 @@ function render(ctx,id=''){
   btn(b,'Проверить курсы',async()=>{if(!pw.value)return;details.textContent='Проверка…';try{const task=KVCheckCopy(pw.value);pw.value='';const d=await task;if(!d)throw Error();details.replaceChildren();for(const [t,k] of [['ИБ','review'],['IT-фундамент и сисадминство','sysadmin30'],['Английский','english'],['Стажировка','company31'],['SOC','cdc34'],['Homelab','homelab33'],['Карьера','career32'],['Видеокаталог','saVideos31'],['ДГТУ','dstu']])el(details,'p',t+' · '+(d[k]?'есть':'требуется обновить'))}catch{details.textContent='Нет доступа к копии. Проверь пароль и наличие копии.'}});
   link(row(b),'Обновить курсы и проверить загрузки','ready');link(row(b),'Файлы Termux','watchlist');
   const copies=box(root,'История копий · на этом устройстве');el(copies,'p','Хранится до трёх последних снимков прогресса без видео. Выгрузи JSON и выбери импорт в настройках. Файл содержит личные записи.');
-  btn(copies,'Создать снимок',()=>{try{snapshot(S);refresh()}catch{el(copies,'p','Не хватает места. Выгрузи текущий прогресс в файл.')}});btn(copies,'Скачать текущий JSON',ctx.exportProgress);
-  try{for(const x of JSON.parse(localStorage.getItem('kv-backup38:'+owner())||'[]'))btn(row(copies),new Date(x.time).toLocaleString('ru-RU'),()=>file('KERNVIK-'+x.time,x.s))}catch{}
+  const copyOwner=owner();btn(copies,'Создать снимок',()=>{try{if(!root.isConnected||!copyAllowed(copyOwner))throw Error('owner');snapshot(S,copyOwner);refresh()}catch{el(copies,'p','Снимок не сохранён. Проверь владельца и свободное место.')}});btn(copies,'Скачать текущий JSON',ctx.exportProgress);
+  try{if(copyAllowed(copyOwner))for(const x of JSON.parse(localStorage.getItem('kv-backup38:'+copyOwner)||'[]'))btn(row(copies),new Date(x.time).toLocaleString('ru-RU'),()=>{if(root.isConnected)file('KERNVIK-'+x.time,x.s,copyOwner)})}catch{}
   link(row(copies),'Импорт','settings');return
  }
  // The unified daily planner is primary; the previous IT-foundation day
