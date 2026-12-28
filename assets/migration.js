@@ -3,12 +3,13 @@
 const FORMAT='KERNVIK-device-migration-v1',SESSION='kv-cloud-session-v1',LIMIT=64*1024*1024;
 const PROGRESS=['kernvik-academy-v1','kernvik-watchlist-v1'];
 const FIXED=new Set([...PROGRESS,'kernvik:local-video:v1','kernvik:playback:v2','kv-offline-links-v1','kv-fold20','kv-tablet-files-v1','kv-video-recent-v1','kv-cloud-v1:owner:academy','kv-cloud-v1:owner:watchlist']);
-const OWNED=['kv-queue22','kv-video38','kv-look39','kv-ux35','kv-deadline20','kv-backup38','kv-soc-v1','kv-shift-v1'];
+const OWNED=['kv-queue22','kv-video38','kv-look39','kv-ux35','kv-deadline20','kv-backup38','kv-soc-v1','kv-shift-v1','kv-offline54','kv-today54'];
 const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const enc=new TextEncoder(),dec=new TextDecoder();
 function allowed(k,owner){
  if(typeof k!=='string'||!ID.test(owner)||k.length>400)return false;
  if(FIXED.has(k)||OWNED.some(p=>k===p+':'+owner))return true;
+ if(k==='kv-today56:'+owner+':soc'||k==='kv-today56:'+owner+':sa')return true;
  if(k==='kv-cloud-v1:'+owner+':academy'||k==='kv-cloud-v1:'+owner+':watchlist'||k==='kv-progress55-restored:'+owner+':academy'||k==='kv-progress55-restored:'+owner+':watchlist')return true;
  const position='kv-position57:'+owner+':';if(k.startsWith(position)&&/^(?:lesson\/(?:[1-9]|[12]\d|3[0-8])|sysadmin\/lesson-(?:\d|[1-9]\d|1[012]\d)|study\/read-(?:\d|[1-6]\d|7[0-4])|english\/(?:day(?:\d|[12]\d)|it[0-5]))$/.test(k.slice(position.length)))return true;
  if(/^(?:kernvik:position:|kv-local-seen:|kv-timestamps:)[\w-]{1,160}$/.test(k)||/^kv-duration:[\w-]{1,160}:\d{1,20}$/.test(k))return true;
@@ -35,7 +36,7 @@ function collect(storage,owner){
  const entries=[];
  for(let i=0;i<storage.length;i++){
   const k=storage.key(i);if(!allowed(k,owner))continue;const v=storage.getItem(k);
-  if(v!==null)entries.push([k,v]);
+  if(v!==null)entries.push([k,portableValue(k,v,owner)]);
  }
  return entries;
 }
@@ -69,6 +70,12 @@ function progress(v){
   ['exams','labs','notes','videos','cases','thesis','activity','meta','daily'].every(k=>v[k]===undefined||object(v[k]));
 }
 const watchlist=v=>object(v)&&Object.entries(v).every(([k,x])=>mediaId(k)&&x===true);
+const offlineApi=()=>root.KVOffline54||(typeof module==='object'&&module.exports?require('./offline54.js'):null);
+const todayApi=()=>root.KVToday54||(typeof module==='object'&&module.exports?require('./today54.js'):null);
+function validOfflineList(value){if(!object(value)||Object.keys(value).length!==4||!['revision','lessons','videos','checked'].every(k=>Object.hasOwn(value,k))||value.revision!==1||!Array.isArray(value.lessons)||!Array.isArray(value.videos)||value.checked!==null&&!object(value.checked))return false;
+ const normalized=offlineApi()?.state(value);return !!normalized&&JSON.stringify(value.lessons)===JSON.stringify(normalized.lessons)&&JSON.stringify(value.videos)===JSON.stringify(normalized.videos)
+}
+function portableValue(k,v,owner){if(k!=='kv-offline54:'+owner)return v;const value=json(v);if(!validOfflineList(value))throw Error('В архиве есть недопустимое значение прогресса.');return JSON.stringify({...value,checked:null})}
 function validEntry(k,v,owner){
  if(k.startsWith('kv-cloud-v1:owner:'))return json(v)===owner;
  if(k==='kv-progress55-restored:'+owner+':academy'||k==='kv-progress55-restored:'+owner+':watchlist')return v==='1';
@@ -77,6 +84,10 @@ function validEntry(k,v,owner){
  if(k.startsWith('kv-position38:'))return v.trim()!==''&&nonnegative(Number(v))&&Number(v)<=1;
  if(k.startsWith('kv-deadline20:'))return !v||dateKey(v);
  const parsed=json(v);
+ if(k==='kv-offline54:'+owner)return validOfflineList(parsed);
+ if(k==='kv-today54:'+owner)return object(parsed)&&Object.keys(parsed).length===2&&['soc','sa'].includes(parsed.role)&&[15,30,45].includes(parsed.minutes);
+ if(k==='kv-today56:'+owner+':soc'||k==='kv-today56:'+owner+':sa')return v.length<=2048&&todayApi()?.validSession(parsed,k.endsWith(':soc')?'soc':'sa')===true;
+
  if(k.startsWith('kv-position57:'+owner+':'))return object(parsed)&&Object.keys(parsed).length===4&&parsed.revision===1&&typeof parsed.anchor==='string'&&/^[a-f0-9]{8}$/.test(parsed.anchor)&&Number.isInteger(parsed.index)&&parsed.index>=0&&parsed.index<10000&&Number.isFinite(parsed.offset)&&parsed.offset>=0&&parsed.offset<=1;
  if(k===PROGRESS[0])return progress(parsed);
  if(k===PROGRESS[1])return watchlist(parsed);
@@ -146,8 +157,8 @@ function planImport(payload,owner,storage,destSnapshots){
  if(currentOwner(storage,true)!==owner)throw Error('Аккаунт изменился.');
  checkOwnerMarkers(storage,owner);
  const writes=[],snapshots=[],conflicts=[];
- for(const [k,v] of payload.entries){
-  const current=storage.getItem(k);
+ for(const [k,raw] of payload.entries){
+  const v=portableValue(k,raw,owner),current=storage.getItem(k);
   if(current===null)writes.push([k,v]);else if(current!==v)conflicts.push(k);
  }
  const byDate=new Map(destSnapshots.map(x=>[x.date,x]));

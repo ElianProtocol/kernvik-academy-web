@@ -71,6 +71,27 @@ function syncSaved631(write=false){
 // names or handles. A restart can leave marks but no accessible manual file.
 const owner54=(()=>{try{return JSON.parse(localStorage.getItem('kv-cloud-session-v1')||'null')?.user?.id}catch{return null}})();
 const ownerStill54=()=>{try{const session=JSON.parse(localStorage.getItem('kv-cloud-session-v1')||'null');return !!owner54&&session?.user?.id===owner54&&!session.migrationPending}catch{return false}};
+// Device-only lists must not replace a newer snapshot from another tab, or
+// normalize an unreadable stored record to an empty list. Keep the rendered
+// value and draft unchanged unless a synchronous storage write succeeds.
+const validBookmarks632=v=>Array.isArray(v)&&v.every(r=>Array.isArray(r)&&r.length===2&&Number.isFinite(r[0])&&r[0]>=0&&typeof r[1]==='string');
+const validPlaylists632=v=>Array.isArray(v)&&v.length>0&&v.every(r=>r&&typeof r.name==='string'&&Array.isArray(r.ids)&&r.ids.every(id=>typeof id==='string'));
+function readDevice632(storage,key,fallback,valid){
+ try{const raw=storage.getItem(key),value=raw===null?fallback:JSON.parse(raw);if(!valid(value))return {value:fallback,reason:'invalid'};return {raw,value}}
+ catch{return {value:fallback,reason:'invalid'}}
+}
+function writeDevice632(storage,key,snapshot,next,valid,active){
+ if(!active())return {ok:false,reason:'owner'};
+ if(snapshot.reason||!valid(next))return {ok:false,reason:'invalid'};
+ try{const raw=JSON.stringify(next);if(!valid(JSON.parse(raw)))return {ok:false,reason:'invalid'};
+  if(storage.getItem(key)!==snapshot.raw)return {ok:false,reason:'stale'};
+  if(!active())return {ok:false,reason:'owner'};
+  storage.setItem(key,raw);return {ok:true,snapshot:{raw,value:next}};
+ }catch{return {ok:false,reason:'storage'}}
+}
+function deviceError632(reason,kind,retry){
+ return reason==='stale'?kind+' изменились в другом окне. '+retry+' и повтори действие.':reason==='invalid'?kind+' не удалось прочитать. Исходная запись не изменена.':reason==='owner'?'Аккаунт изменился. Запись остановлена.':'Не удалось сохранить. Проверь свободное место и повтори действие.';
+}
 window.KVOffline54Library=Object.freeze({async manualPrefix(ids){
  const out=Object.create(null);if(!ownerStill54()||!Array.isArray(ids)||ids.length>12)return out;
  for(const id of ids){
@@ -454,29 +475,30 @@ async function openVideo(id,upcoming=[]){
   catch{message.textContent='Не удалось сохранить отметку.'}
  };
  const markKey='kv-timestamps:'+id;
- let marks=[];
- try{marks=JSON.parse(localStorage.getItem(markKey)||'[]')}catch{}
+ let markSnapshot632=readDevice632(localStorage,markKey,[],validBookmarks632),marks=markSnapshot632.value;
  const notes=el('details',footer),summary=el('summary',notes);
  const field=el('input',notes);field.placeholder='Заметка к моменту';field.maxLength=180;field.autocomplete='off';
  const add=button(notes,'Добавить закладку'),items=el('div',notes);
+ const markStatus632=el('p',notes);markStatus632.setAttribute('role','status');
+ if(markSnapshot632.reason)markStatus632.textContent=deviceError632(markSnapshot632.reason,'Закладки','Открой видео заново');
  function paintMarks(){
   summary.textContent='Закладки · '+marks.length;
   items.replaceChildren();
   marks.forEach(([t,text],i)=>{
    const line=el('p',items);
    button(line,clock(t)+' · '+text).onclick=()=>{v.currentTime=t};
-   button(line,'Удалить').onclick=()=>{marks.splice(i,1);commitMarks()};
+   button(line,'Удалить').onclick=()=>commitMarks(marks.filter((_,index)=>index!==i));
   });
  }
- function commitMarks(){
-  if(!ownerStill54())return;
-  try{localStorage.setItem(markKey,JSON.stringify(marks))}catch{message.textContent='Закладки не сохранены.'}
-  paintMarks();
+ function commitMarks(next){
+  const result=writeDevice632(localStorage,markKey,markSnapshot632,next,validBookmarks632,ownerStill54);
+  if(!result.ok){markStatus632.textContent=deviceError632(result.reason,'Закладки','Открой видео заново');return false}
+  markSnapshot632=result.snapshot;marks=next;markStatus632.textContent='Закладки сохранены.';paintMarks();return true;
  }
  add.onclick=()=>{
   if(!ready)return;
-  marks.push([Math.floor(v.currentTime),field.value.trim()||'Вернуться сюда']);
-  field.value='';marks.sort((a,b)=>a[0]-b[0]);commitMarks();
+  const next=[...marks,[Math.floor(v.currentTime),field.value.trim()||'Вернуться сюда']].sort((a,b)=>a[0]-b[0]);
+  if(commitMarks(next))field.value='';
  };
  paintMarks();
  let advance=false;
@@ -605,25 +627,34 @@ async function removeFile(x){
  finally{busy=false;await scanFolder()}
 }
 const shelf38=el('div',dashboard);shelf38.className='kv-tools';
-const key38='kv-video38:'+JSON.parse(localStorage.getItem('kv-cloud-session-v1')||'null')?.user?.id;
-let lists38=[{name:'★ Избранное',ids:[]}];
-try{const data=JSON.parse(localStorage.getItem(key38));if(Array.isArray(data)&&data.length&&data.every(x=>typeof x.name==='string'&&Array.isArray(x.ids)))lists38=data}catch{}
+const key38='kv-video38:'+owner54;
+let listSnapshot632=readDevice632(localStorage,key38,[{name:'★ Избранное',ids:[]}],validPlaylists632),lists38=listSnapshot632.value;
 const collection38=select(shelf38,'Плейлист',[['-1','Все плейлисты'],...lists38.map((x,i)=>[String(i),x.name])],'-1');
 const size38=select(shelf38,'Продолжительность',[['any','Любая длина'],['short','До 15 минут'],['mid','15–45 минут'],['long','От 45 минут'],['unknown','Длина неизвестна']],'any');
 const level38=select(shelf38,'Сложность',[['any','Любой уровень'],['0','Базовый'],['1','Средний'],['2','Продвинутый']],'any');
-const play38=button(shelf38,'Воспроизвести список'),info38=el('small',shelf38);
+const play38=button(shelf38,'Воспроизвести список'),info38=el('small',shelf38),listStatus632=el('small',shelf38);listStatus632.setAttribute('role','status');
+if(listSnapshot632.reason)listStatus632.textContent=deviceError632(listSnapshot632.reason,'Плейлисты','Обнови страницу');
 const levelOf38=x=>/продвинут|эксперт|углубл|advanced|кластер|kubernetes/i.test(x.title)?2:/основ|введен|начина|нуля|первый|базов|знакомств/i.test(x.title)?0:1;
-function persist38(){if(!ownerStill54())return;try{localStorage.setItem(key38,JSON.stringify(lists38));refreshOffline()}catch{info38.textContent='Не удалось сохранить плейлист. Проверь место.'}}
-button(shelf38,'Новый плейлист').onclick=()=>{const name=prompt('Название плейлиста')?.trim().slice(0,55);if(!name||lists38.some(x=>x.name===name))return;const i=lists38.push({name,ids:[]})-1;collection38.add(new Option(name,i));collection38.value=i;persist38()};
+function persist38(next){
+ const result=writeDevice632(localStorage,key38,listSnapshot632,next,validPlaylists632,ownerStill54);
+ if(!result.ok){listStatus632.textContent=deviceError632(result.reason,'Плейлисты','Обнови страницу');return false}
+ listSnapshot632=result.snapshot;lists38=next;listStatus632.textContent='Плейлисты сохранены.';return true;
+}
+function toggleList632(index,id){
+ const g=lists38[index];if(!g)return false;
+ const ids=g.ids.includes(id)?g.ids.filter(x=>x!==id):[...g.ids,id];
+ if(!persist38(lists38.map((x,i)=>i===index?{...x,ids}:x)))return false;
+ refreshOffline();return true;
+}
+button(shelf38,'Новый плейлист').onclick=()=>{const name=prompt('Название плейлиста')?.trim().slice(0,55);if(!name||lists38.some(x=>x.name===name))return;const i=lists38.length;if(!persist38([...lists38,{name,ids:[]}]))return;collection38.add(new Option(name,i));collection38.value=i;refreshOffline()};
 for(const x of [collection38,size38,level38])x.onchange=()=>refreshOffline();
 function matches38(x){
  const group=lists38[collection38.value],n=x.seconds;
  return (!group||group.ids.includes(x.id))&&(level38.value==='any'||+level38.value===levelOf38(x))&&({any:true,unknown:!n,short:n>0&&n<900,mid:n>=900&&n<2700,long:n>=2700})[size38.value]
 }
 function controls38(actions,id){
- function toggle(group,label){const has=group.ids.includes(id);button(actions,(has?'✓ ':'+ ')+label).onclick=()=>{if(has)group.ids=group.ids.filter(x=>x!==id);else group.ids.push(id);persist38()}}
- toggle(lists38[0],'Избранное');
- if(lists38.length>1){const menu=select(actions,'Добавить или убрать',[['','Плейлисты…'],...lists38.slice(1).map((x,i)=>[String(i+1),(x.ids.includes(id)?'Убрать · ':'Добавить · ')+x.name])],'');menu.onchange=()=>{const g=lists38[menu.value];if(!g)return;if(g.ids.includes(id))g.ids=g.ids.filter(x=>x!==id);else g.ids.push(id);persist38()}}
+ const has=lists38[0].ids.includes(id);button(actions,(has?'✓ ':'+ ')+'Избранное').onclick=()=>toggleList632(0,id);
+ if(lists38.length>1){const menu=select(actions,'Добавить или убрать',[['','Плейлисты…'],...lists38.slice(1).map((x,i)=>[String(i+1),(x.ids.includes(id)?'Убрать · ':'Добавить · ')+x.name])],'');menu.onchange=()=>{if(menu.value==='')return;const i=Number(menu.value);menu.value='';toggleList632(i,id)}}
 }
 function refreshOffline(){
  if(!offline.hidden)normal.forEach(t=>t.setAttribute('aria-selected','false'));

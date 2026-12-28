@@ -9,6 +9,7 @@ function panel(p,title){const a=e(p,'section',null,'panel39');e(a,'h2',title);re
 const day=d=>{const t=new Date(d);return [t.getFullYear(),String(t.getMonth()+1).padStart(2,'0'),String(t.getDate()).padStart(2,'0')].join('-')};
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 const user=()=>read('kv-cloud-session-v1')?.user?.id;
+const copyAllowed=(id=identity)=>!!id&&id===identity&&id===user()&&window.KVProgress?.exportAllowed?.()===true;
 const prefs=()=>read('kv-look39:'+identity)||{};
 function style(v=prefs()){
  document.body.dataset.look=['default','ice','dusk','oled'].includes(v.look)?v.look:'default';
@@ -28,13 +29,13 @@ function db(){
 }
 async function archive(record){
  const conn=await db(),id=identity;
- if(!id||id!==user())throw Error();
+ if(!copyAllowed(id)||record&&record.owner!==id)throw Error();
  return new Promise((ok,no)=>{
   const tx=conn.transaction('daily',record?'readwrite':'readonly'),store=tx.objectStore('daily');
   if(record)store.put(record);
   const r=store.getAllKeys(IDBKeyRange.bound([id,''],[id,'9999-99-99']));
-  r.onsuccess=()=>{if(record)for(const k of r.result.slice(0,-7))store.delete(k)};
-  tx.oncomplete=()=>ok(r.result.slice(-7).reverse());tx.onabort=()=>no(tx.error)
+  r.onsuccess=()=>{if(!copyAllowed(id)){tx.abort();return}if(record)for(const k of r.result.slice(0,-7))store.delete(k)};
+  tx.oncomplete=()=>copyAllowed(id)?ok(r.result.slice(-7).reverse()):no(Error('owner'));tx.onabort=()=>no(tx.error)
  })
 }
 function measure(s){
@@ -44,7 +45,7 @@ function measure(s){
 async function backup(){
  clearTimeout(queued);queued=null;
  const owner=read('kv-cloud-v1:owner:academy'),api=window.KVProgress;
- if(!identity||user()!==identity||owner&&owner!==identity||api?.section!=='academy'||api.writable?.()===false){failed='Снимок пропущен. Проверь аккаунт и доступность записи.';return}
+ if(!copyAllowed()||owner!==identity||api?.section!=='academy'||api.writable?.()!==true){failed='Снимок пропущен. Проверь аккаунт и доступность записи.';return}
  try{
   const raw=localStorage.getItem(api.key);if(!raw)return;
   const s=JSON.parse(raw);if(!s.meta||!s.version||!s.lessons)return;
@@ -53,11 +54,11 @@ async function backup(){
 }
 function changed(){if(!queued)queued=setTimeout(backup,3000)}
 async function snapshot(key){
- const conn=await db();if(key[0]!==identity||identity!==user())throw Error();
- return new Promise((ok,no)=>{const r=conn.transaction('daily').objectStore('daily').get(key);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})
+ const id=identity;if(key[0]!==id||!copyAllowed(id))throw Error();const conn=await db();if(!copyAllowed(id))throw Error();
+ return new Promise((ok,no)=>{const r=conn.transaction('daily').objectStore('daily').get(key);r.onsuccess=()=>copyAllowed(id)&&r.result?.owner===id?ok(r.result):no(Error('owner'));r.onerror=()=>no(r.error)})
 }
 function download(name,data,type='text/plain'){
- const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(new Blob([data],{type}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000)
+ if(!copyAllowed())return;const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(new Blob([data],{type}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000)
 }
 function svg(p,tag,attrs={}){
  const x=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))x.setAttribute(k,v);p.append(x);return x
@@ -276,7 +277,7 @@ function device(root,exportProgress){
    await backup();items.replaceChildren();if(failed)e(items,'p',failed);
    const keys=await archive();
    if(!keys.length)e(items,'p','Копии появятся после сохранения прогресса.');
-   for(const k of keys){const a=button(items,'Скачать · '+k[1],async()=>{try{const x=await snapshot(k);download('KERNVIK-'+k[1]+'.json',x.raw,'application/json')}catch{a.textContent='Копия недоступна'}});a.classList.add('copy39')}
+   for(const k of keys){const a=button(items,'Скачать · '+k[1],async()=>{try{const x=await snapshot(k);if(!items.isConnected||!copyAllowed(k[0]))throw Error('owner');download('KERNVIK-'+k[1]+'.json',x.raw,'application/json')}catch{a.textContent='Копия недоступна'}});a.classList.add('copy39')}
   }catch{items.textContent='Хранилище браузера недоступно. Скачай текущий JSON.'}
  }list()
 }

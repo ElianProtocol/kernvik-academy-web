@@ -58,10 +58,31 @@
  function render(ctx,key=''){const A=ctx?.A;if(!A?.replaceChildren||root.KVProtected!==true)return;A.replaceChildren();const p=el(A,'div',null,'path62'),m=model(ctx);intro(p,m,false);if(!m){link(row(p),'Прежняя кампания','campaign61');return}if(origin&&key===origin.id)origin=null;mission(p,m,false);legend(p);map(p,m,key);const old=auxiliary(p,ctx);xp(p,old);const a=row(p);link(a,'Готовность к профессии','readiness50');link(a,'Граф знаний','knowledge49');link(a,'Главная','home')}
  function organizeHome(ctx,host){if(root.KVProtected!==true||!host||host.querySelector('.path62-home'))return;const m=model(ctx),p=el(null,'div',null,'path62 path62-home');intro(p,m,true);if(m){mission(p,m,true);mini(p,m);const a=row(p);link(a,'План на сегодня','study',true);link(a,'Повторение','repeat50/5');link(a,'Офлайн-копия','ready')}
   const old=auxiliary(p,ctx);xp(p,old);const directory=el(null,'details',null,'p62-directory');el(directory,'summary','Все разделы, прежняя панель и инструменты');for(const node of [...host.children])directory.append(node);host.append(p,directory)}
- // Keep return context while the learner moves within an opened practical module.
- // A different module still ends the visit; no persisted navigation state.
- function sameVisit(target,path){if(path===target||path.startsWith(target+'/'))return true;const head=target.split('/')[0];return /^(?:homelab|career|cdc|company|infra49|soc|socskills51|workshift50|interview50|portfolio50|train60|real60|campus|studio|tools)$/.test(head)&&path.split('/')[0]===head}
- function decorate(ctx,routeName){const A=ctx?.A;if(!A||!allowed())return;const path=route();if(path==='study'&&!A.querySelector('.p62-study')){const m=model(ctx),s=currentStage(m);if(s&&m.current){const note=el(null,'aside',null,'p62-study');el(note,'span','Единый путь · '+s.stage.title+' · '+m.current.title);link(note,'Начать текущий шаг единого пути',m.current.available?m.current.route:'ready',true,s.stage);A.prepend(note)}}if(!origin)return;if(path==='path62/'+origin.id)return;if(!sameVisit(origin.target,path)){origin=null;return}if(A.querySelector('.p62-return'))return;origin.visited=true;for(const old of A.querySelectorAll('.g61-return'))old.remove();const nav=el(null,'nav',null,'p62-return');nav.setAttribute('aria-label','Возврат к станции учебного пути');el(nav,'span','Ты здесь из станции: '+origin.title);link(nav,'← К этой станции','path62/'+origin.id,true);A.prepend(nav)}
+ // Return to the exact launching station/day while following links within its
+ // lesson or practical module. Never store this transient navigation context.
+ function sameVisit(target,path,ctx,m){
+  if(path===target||path.startsWith(target+'/'))return true;
+  // The expanded SA lesson header links to its own module and laboratory.
+  // A different lesson or another module is not part of this visit.
+  const sa=/^sysadmin\/lesson-(0|[1-9]\d*)$/.exec(target);
+  if(sa){const modules=m?.sysadmin30?.modules;const index=Array.isArray(modules)?modules.findIndex(x=>Array.isArray(x?.[2])&&x[2].includes(Number(sa[1]))):-1;return index>=0&&(path==='sysadmin/lab-'+index||path==='sysadmin/track-'+index)}
+  // DSTU theory, reader pages, cards and practice use distinct hash prefixes
+  // but share a topic ID. A topic test has no ID in its URL; verify its saved
+  // question IDs (cards 0–749, extra topic questions 1000–1374) instead.
+  const topicRoute=/^dstu\/(?:lesson|read|cards)\/(0|[1-9]\d*)(?:\/(?:practice|all|\d+))?$/;
+  const dstu=topicRoute.exec(target);
+  if(dstu){
+   const n=Number(dstu[1]),next=topicRoute.exec(path),lab=/^dstu\/labs\/\d+\/(0|[1-9]\d*)$/.exec(path);
+   if(next||lab)return Number((next||lab)[1])===n;
+   const d=ctx?.S?.meta?.dstu27,run=path==='dstu/run';
+   if(!run&&path!=='dstu/result')return false;
+   const kind=run?d?.run?.kind:d?.history?.[0]?.kind,items=run?d?.run?.q:d?.review;
+   const questionTopic=id=>Number.isSafeInteger(id)&&id>=0&&id<750?Math.floor(id/10):Number.isSafeInteger(id)&&id>=1000&&id<1375?Math.floor((id-1000)/5):-1;
+   return kind==='topic'&&Array.isArray(items)&&items.length>0&&items.every(row=>questionTopic(row?.[0])===n)
+  }
+  const head=target.split('/')[0];return /^(?:homelab|career|cdc|company|infra49|soc|socskills51|workshift50|interview50|portfolio50|train60|real60|campus|studio|tools)$/.test(head)&&path.split('/')[0]===head
+ }
+ function decorate(ctx,routeName){const A=ctx?.A;if(!A||!allowed())return;const path=route();if(path==='study'&&!A.querySelector('.p62-study')){const m=model(ctx),s=currentStage(m);if(s&&m.current){const note=el(null,'aside',null,'p62-study');el(note,'span','Единый путь · '+s.stage.title+' · '+m.current.title);link(note,'Начать текущий шаг единого пути',m.current.available?m.current.route:'ready',true,s.stage);A.prepend(note)}}if(!origin)return;if(path==='path62/'+origin.id)return;if(!sameVisit(origin.target,path,ctx,media)){origin=null;return}if(A.querySelector('.p62-return'))return;origin.visited=true;for(const old of A.querySelectorAll('.g61-return'))old.remove();const nav=el(null,'nav',null,'p62-return');nav.setAttribute('aria-label','Возврат к станции учебного пути');el(nav,'span','Ты здесь из станции: '+origin.title);link(nav,'← К этой станции','path62/'+origin.id,true);A.prepend(nav)}
  function init(m){media=m||null;origin=null}
- root.KVPath62={init,render,organizeHome,decorate};
+ root.KVPath62={init,render,organizeHome,decorate,sameVisit};
 })(typeof window==='undefined'?globalThis:window);
