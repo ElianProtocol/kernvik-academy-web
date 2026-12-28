@@ -185,6 +185,7 @@ function render(ctx,key=''){
  const A=ctx?.A;if(!A?.replaceChildren||root.KVProtected!==true)return;A.replaceChildren();
  const m=model(ctx),p=el(A,'div',null,'campaign61');levelPanel(p,m);
  if(root.KVProgress?.writable?.()===false)el(p,'p','Локальная запись заблокирована. Это предварительный просмотр, не подтверждение сохранения; проверь настройки.');
+ const toPath=section(p,null);el(toPath,'p','Учебный путь 6.2: одна последовательная карта общей базы, сисадминистрирования и SOC. Здесь остаются рейтинг, награды и прежние операции.');link(toPath,'К единому учебному пути →','path62',true);
  const nav=row(p);for(const [id,t] of [['','Обзор'],['sa','Сисадмин'],['soc','ИБ'],['en','Английский'],['dstu','ДГТУ'],['awards','Награды']]){const a=link(nav,t,'campaign61'+(id?'/'+id:''),id===key);if(id===key)a.setAttribute('aria-current','page')}
  if(key==='sa'||key==='soc'){stagePage(p,m,key);return}
  if(key==='en'||key==='dstu'){
