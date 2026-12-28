@@ -1,0 +1,449 @@
+/* KERNVIK 6.4 — a quiet study desk.
+   Only lesson, reader and exercise views. The signed templates, reader
+   preferences, disclosures and underlying grading controls stay unchanged. */
+.kv-academy-shell #app :is(.reading,.sa-page:has(.sa-reading),.kv-english,#dstu,.repeat50,.exam49,.learn38,.mastery54-lesson,.socskills51,.infra49,.learn60,.train60),
+.kv-academy-shell #app:has(#finishLab) {
+  --r64-measure: 74ch;
+  --r64-border: var(--study64-line,var(--border,#4b687b));
+  --r64-ink: var(--study64-text,var(--text,#e6eff5));
+  --r64-muted: var(--study64-muted,var(--muted,#a9bdcc));
+  --r64-accent: var(--study64-accent,var(--accent,#66d7bf));
+  --r64-paper: var(--study64-surface,var(--panel,#162533));
+  --r64-inset: var(--study64-raised,var(--panel2,#1c303e));
+  --r64-base: var(--study64-bg,var(--bg,#0e1925));
+  --r64-radius: var(--study64-radius,16px);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+/* Book mode has its own existing warm-paper setting, independent of theme. */
+.reading39 #app :is(.book39,.book39 .guide45) {
+  --r64-border: #bfb49c;
+  --r64-ink: #302921;
+  --r64-muted: #615742;
+  --r64-accent: #1b6858;
+  --r64-paper: #f7f0dc;
+  --r64-inset: #eee6d0;
+  --r64-base: #f7f0dc;
+}
+
+/* A consistent, moderate desktop measure; at small widths the prose can
+   use the available column. Font size/leading of reader-managed paragraphs
+   remain defaults only; user's inline reader controls take precedence. */
+.kv-academy-shell #app :is(.reading,.sa-reading,.kv-english #en-body,#dstu .dreading,#dstu .dshort,#dstu #booktext,.reader38) :is(p,li,blockquote,dd),
+.kv-academy-shell #app :is(.repeat50-card,.repeat50-model,.exam49-panel,.mastery54-diagnostic,.socskills51,.infra49,.learn60 .l60-panel,.train60 .t60-panel) :is(p,li),
+.kv-academy-shell #app:has(#finishLab) :is(.card.flat p,.card.flat ol,.card.flat li) {
+  line-height: 1.72;
+  overflow-wrap: anywhere;
+}
+.kv-academy-shell #app :is(.reading,.sa-reading,.kv-english #en-body,#dstu .dreading,#dstu .dshort,#dstu #booktext,.reader38) > :is(p,ol,ul,blockquote),
+.kv-academy-shell #app .reading :is(.study-chapter,.review-block,.callout) > :is(p,ol,ul,blockquote),
+.kv-academy-shell #app .sa-reading :is(.guide45,.body45,.sa-source,.recall47-model) > :is(p,ol,ul,blockquote),
+.kv-academy-shell #app .kv-english :is(.en-case,.en-example) > p,
+.kv-academy-shell #app #dstu :is(.bookpart,.dreading,.dshort,.dguide,.dex) > :is(p,ol,ul),
+.kv-academy-shell #app :is(.repeat50-card,.repeat50-model,.exam49-panel,.mastery54-diagnostic,.socskills51 .ss51-panel,.infra49 .infra49-box,.learn60 .l60-panel,.train60 .t60-panel) > :is(p,ul,ol),
+.kv-academy-shell #app:has(#finishLab) .card.flat > :is(p,ol,ul) {
+  max-inline-size: var(--r64-measure,74ch);
+}
+.kv-academy-shell #app :is(.reading .study-chapter,.reading .review-block,.sa-reading .body45,.sa-reading .sa-source,.kv-english #en-body,#dstu .dreading,.reader38) > p:not(:last-child),
+.kv-academy-shell #app .sa-reading .guide45 p:not(:last-child) {
+  margin-block-end: 1em;
+}
+.kv-academy-shell #app :is(.reading .study-chapter,.reading .review-block,.sa-reading,.kv-english #en-body,#dstu .dreading,.reader38) p {
+  font-size: 1.0625rem;
+}
+/* #booktext keeps its existing --booksize slider and 1em text. */
+.kv-academy-shell #app #dstu #booktext p {
+  max-inline-size: 74ch;
+  font-size: 1em;
+  line-height: 1.74;
+  overflow-wrap: anywhere;
+}
+
+/* Headers: a clear lesson title, section title, and readable subheading
+   scale. No long heading is forced onto a single line. */
+.kv-academy-shell.reading20 #app > .row:has(h1) {
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: baseline;
+}
+.kv-academy-shell.reading20 #app > .row h1,
+.kv-academy-shell #app :is(.sa-page:has(.sa-reading) .sa-header,.kv-english,#dstu,.repeat50,.exam49,.learn38,.socskills51,.learn60,.train60) h1 {
+  font-size: clamp(1.65rem,2.7vw,2.4rem);
+  line-height: 1.22;
+  letter-spacing: -.025em;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  max-inline-size: 35ch;
+}
+.kv-academy-shell #app :is(.reading section,.reading .lesson-figure,.sa-page:has(.sa-reading) .sa-section,.kv-english #en-body,#dstu .dreading,#dstu .dshort,.repeat50,.exam49,.learn38,.mastery54-lesson,.socskills51,.infra49,.learn60,.train60) h2 {
+  font-size: clamp(1.2rem,2.15vw,1.56rem);
+  line-height: 1.35;
+  letter-spacing: -.016em;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  margin-block: 0 .65em;
+}
+.kv-academy-shell #app :is(.reading,.sa-reading,.kv-english #en-body,#dstu .dreading,.reader38,.repeat50,.exam49,.mastery54-lesson,.socskills51) h3 {
+  font-size: clamp(1.05rem,1.6vw,1.2rem);
+  line-height: 1.42;
+  letter-spacing: -.009em;
+  overflow-wrap: anywhere;
+  margin-block: 1.25em .6em;
+}
+.kv-academy-shell #app :is(.reading .study-chapter,.sa-reading .guide45,.kv-english #en-body,.reader38) .eyebrow,
+.kv-academy-shell #app .repeat50-eyebrow {
+  line-height: 1.45;
+  letter-spacing: .075em;
+  color: var(--r64-accent,var(--accent));
+}
+.kv-academy-shell #app :is(.reading,.sa-page:has(.sa-reading),.kv-english,#dstu,.repeat50,.exam49) :is(p.muted,small.muted,figcaption) {
+  line-height: 1.55;
+  color: var(--r64-muted,var(--muted));
+}
+.kv-academy-shell #app .exam49-panel > p:not(.muted):not(.warn49):not(.exam49-status),
+.kv-academy-shell #app .repeat50-card > p:not(.muted),
+.kv-academy-shell #app .repeat50-model > p {
+  color: var(--r64-ink,var(--text));
+}
+
+/* Calm solid surfaces. Retain the native semantic states of answers,
+   badges, diagrams, terminal output and the existing warm-book palette. */
+.kv-academy-shell:not(.reading39) #app :is(.reading .study-chapter,.reading .review-block,.reading .lesson-figure,.sa-page:has(.sa-reading) .sa-header,.sa-page:has(.sa-reading) .sa-section,.kv-english,.repeat50>.card,.exam49-panel,.reader38,.mastery54-lesson,.ss51-panel) {
+  background: var(--r64-paper,var(--panel));
+  border-color: var(--r64-border,var(--border));
+  box-shadow: none;
+  border-radius: var(--r64-radius,16px);
+  min-inline-size: 0;
+}
+.kv-academy-shell #app .reading .study-chapter {
+  padding: clamp(16px,2.7vw,30px);
+}
+.kv-academy-shell #app :is(.reading .review-block,.reading .lesson-figure) {
+  padding: clamp(14px,2.5vw,25px);
+}
+.kv-academy-shell #app :is(.reading .lesson-figure,.sa-reading .guide45 figure,#dstu .dsheet,.learn60 .l60-screenshot) {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+.kv-academy-shell #app :is(.reading .lesson-figure,.sa-reading .guide45 figure,.learn60 .l60-screenshot) img {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+.kv-academy-shell #app .reading .lesson-figure figcaption {
+  max-inline-size: var(--r64-measure,74ch);
+  font-size: .9rem;
+  margin-block-start: 16px;
+}
+.kv-academy-shell #app :is(.reading .callout,.sa-reading .example45,.kv-english .en-example,#dstu .dcall,.repeat50-model) {
+  background: var(--r64-inset,var(--panel2));
+  border-inline-start: 3px solid var(--r64-accent,var(--accent));
+  border-radius: 0 12px 12px 0;
+  padding: clamp(12px,2.2vw,18px);
+}
+.kv-academy-shell #app :is(.sa-reading .sa-source,.sa-reading .sa-guide,.kv-english .en-case,.exam49-review) {
+  border-color: var(--r64-border,var(--border));
+  border-radius: 12px;
+}
+.kv-academy-shell #app .readbar38 {
+  background: var(--r64-inset,var(--panel2));
+  border-color: var(--r64-border,var(--border));
+  border-radius: 12px;
+  box-shadow: none;
+  padding: 14px;
+}
+.kv-academy-shell #app .readbar38 > summary {
+  color: var(--r64-accent,var(--accent));
+  line-height: 1.5;
+  padding-block: 8px;
+  min-block-size: 44px;
+}
+.kv-academy-shell #app .readbar38 .actions {
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+.kv-academy-shell #app .readbar38 .actions label {
+  display: grid;
+  min-inline-size: 0;
+  align-content: start;
+  gap: 4px;
+}
+
+/* Code and logs get the full available column, never the prose width.
+   Preserve preformatted table/log alignment and limit scrolling locally. */
+.kv-academy-shell #app :is(.reading,.sa-reading,.kv-english,#dstu,.reader38,.exam49,.socskills51,.infra49,.learn60,.train60,.mastery54-lesson) pre,
+.kv-academy-shell #app:has(#finishLab) pre {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  box-sizing: border-box;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  border-radius: 10px;
+  line-height: 1.62;
+  tab-size: 4;
+}
+.kv-academy-shell #app :is(.reading,.sa-reading,.kv-english,.reader38) :is(p,li,dd) > code {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.kv-academy-shell #app :is(.reading,.sa-reading,.kv-english,#dstu,.reader38,.exam49,.socskills51,.infra49,.learn60,.train60) textarea {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+}
+.kv-academy-shell #app :is(.sa-page:has(.sa-reading),.kv-english,#dstu,.exam49,.repeat50,.mastery54-lesson,.socskills51,.infra49,.learn60,.train60) :is(input:not([type=checkbox]):not([type=radio]),select) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.kv-academy-shell #app :is(.reading,.sa-page:has(.sa-reading),.kv-english,#dstu,.reader38,.repeat50,.exam49,.learn38,.mastery54-lesson,.socskills51,.infra49,.learn60,.train60) :is(button,a.btn,select),
+.kv-academy-shell #app:has(#finishLab) :is(button,a.btn,select) {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.kv-academy-shell #app :is(.reading,.sa-page:has(.sa-reading),.kv-english,#dstu,.reader38,.repeat50,.exam49,.learn38,.mastery54-lesson,.socskills51,.infra49,.learn60,.train60) :is(button,a,input,select,textarea,summary):focus-visible,
+.kv-academy-shell #app:has(#finishLab) :is(button,a,input,select,textarea,summary):focus-visible {
+  outline: 2px solid var(--r64-accent,var(--accent));
+  outline-offset: 3px;
+}
+.kv-academy-shell #app .reading #quizbox .question {
+  margin-block: 0;
+  padding-block: 18px;
+}
+.kv-academy-shell #app .reading #quizbox .question h3 {
+  margin: 0 0 14px;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  max-inline-size: 74ch;
+}
+.kv-academy-shell #app .reading #quizbox .option,
+.kv-academy-shell #app:has(#finishLab) .checkline {
+  min-block-size: 48px;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 11px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.kv-academy-shell #app .reading #quizbox .option input,
+.kv-academy-shell #app:has(#finishLab) .checkline input {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+  margin-block: 2px 0;
+  accent-color: var(--r64-accent,var(--accent));
+}
+.kv-academy-shell #app .reading #quizbox .option:has(input:focus-visible),
+.kv-academy-shell #app:has(#finishLab) .checkline:has(input:focus-visible) {
+  outline: 2px solid var(--r64-accent,var(--accent));
+  outline-offset: 2px;
+}
+.kv-academy-shell #app .reading #quizbox .feedback,
+.kv-academy-shell #app :is(.exam49-status,.ss51-status,.t60-feedback) {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.kv-academy-shell #app :is(.sa-answers,.exam49-options,.mastery54-options,.kv-english .en-options) button {
+  min-block-size: 48px;
+  padding: 12px 14px;
+  border-radius: 11px;
+  line-height: 1.48;
+  text-align: start;
+}
+.kv-academy-shell #app :is(.exam49-options .picked49,.mastery54-options button[aria-pressed=true],.sa-answers button[aria-pressed=true]) {
+  border-color: var(--r64-accent,var(--accent));
+}
+.kv-academy-shell #app .exam49-map {
+  gap: 8px;
+}
+.kv-academy-shell #app .exam49-map button {
+  min-block-size: 44px;
+}
+.kv-academy-shell #app .exam49-map .current49 {
+  outline-color: var(--r64-accent,var(--accent));
+}
+.kv-academy-shell #app :is(.repeat50-model,.exam49-review,.sa-reading .sa-source,.reading .review-block) > summary {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  min-block-size: 44px;
+  padding-block: 9px;
+}
+
+/* More breathing room on touch screens, without reducing the prose size.
+   Existing grids, quiz status and keyboard navigation remain functional. */
+@media(max-width:600px){
+  .kv-academy-shell #app :is(.reading .study-chapter,.reading .review-block,.reading .lesson-figure,.exam49-panel,.repeat50>.card) {
+    padding: 15px;
+  }
+  .kv-academy-shell #app :is(.reading .study-chapter,.reading .review-block,.sa-reading,.kv-english #en-body,#dstu .dreading,.reader38) p {
+    font-size: 1rem;
+  }
+  .kv-academy-shell #app .readbar38 {
+    padding: 11px;
+  }
+  .kv-academy-shell #app .readbar38 .actions > :is(button,label,a.btn) {
+    flex: 1 1 120px;
+    min-inline-size: 0;
+  }
+  .kv-academy-shell #app .readbar38 select {
+    inline-size: 100%;
+  }
+  .kv-academy-shell #app :is(.exam49-actions,.repeat50-actions,.sa-reading .guide45 .recall47-actions) > :is(button,a.btn) {
+    flex: 1 1 120px;
+    min-inline-size: 0;
+  }
+  .kv-academy-shell #app .reading #quizbox .option,
+  .kv-academy-shell #app:has(#finishLab) .checkline {
+    padding: 12px 10px;
+    gap: 10px;
+  }
+}
+/* Existing motion-off preference is respected, and these study components
+   never initiate new animations or transitions. */
+@media(prefers-reduced-motion:reduce){
+  .kv-academy-shell #app :is(.reading,.sa-page:has(.sa-reading),.kv-english,#dstu,.repeat50,.exam49,.reader38,.mastery54-lesson,.learn60,.train60) {
+    scroll-behavior: auto;
+  }
+}
+
+/* Lesson utility strip: keep all of the existing actions visible, but do
+   not spend half the first phone viewport on the bookmark helper. */
+.kv-academy-shell #app:has(.reading,.sa-reading,.kv-english,#dstu,#finishLab) .tools25 {
+  padding: 10px 12px;
+  margin-block-end: 12px;
+  border-radius: 12px;
+}
+.kv-academy-shell #app:has(.reading,.sa-reading,.kv-english,#dstu,#finishLab) .tools25 small {
+  font-size: .82rem;
+  line-height: 1.4;
+}
+.kv-academy-shell #app:has(.reading,.sa-reading) .tutor44:not([open]) {
+  padding: 6px 12px;
+  margin-block-end: 10px;
+}
+.kv-academy-shell #app:has(.reading,.sa-reading) .tutor44 > summary {
+  min-block-size: 44px;
+  padding-block: 10px;
+  line-height: 1.4;
+}
+@media(max-width:600px){
+  .kv-academy-shell #app:has(.reading,.sa-reading,.kv-english,#dstu,#finishLab) .tools25 {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 7px;
+  }
+  .kv-academy-shell #app:has(.reading,.sa-reading,.kv-english,#dstu,#finishLab) .tools25 small {
+    grid-column: 1/-1;
+  }
+  .kv-academy-shell #app:has(.reading,.sa-reading,.kv-english,#dstu,#finishLab) .tools25 > :is(button,a.btn) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    margin: 0;
+    text-align: center;
+    font-size: .9rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .kv-academy-shell #app:has(.reading,.sa-reading) .g61-return {
+    gap: 8px;
+    padding: 6px 10px;
+  }
+  .kv-academy-shell #app:has(.reading,.sa-reading) .g61-return > span {
+    flex: 1 1 120px;
+    font-size: .8rem;
+    line-height: 1.4;
+  }
+  .kv-academy-shell #app:has(.reading,.sa-reading) .g61-return > a {
+    flex: 0 1 auto;
+    font-size: .8rem;
+    padding-inline: 8px;
+  }
+}
+
+/* The first viewport belongs to the lesson, not its optional utilities. This
+   native disclosure retains every original interactive node and focus order. */
+.kv-academy-shell #app .study64-tools {
+  display:block;
+  min-width:0;
+  max-width:100%;
+  margin:12px 0;
+  border:1px solid var(--study64-line,var(--border));
+  border-radius:12px;
+  background:var(--study64-surface,var(--panel));
+  box-shadow:none;
+}
+.kv-academy-shell #app .study64-tools>summary {
+  cursor:pointer;
+  min-height:44px;
+  padding:12px 14px;
+  font-size:14px;
+  line-height:1.45;
+  font-weight:650;
+  color:var(--study64-accent,var(--accent));
+}
+.kv-academy-shell #app .study64-tools[open]>summary {
+  border-bottom:1px solid var(--study64-line,var(--border));
+}
+.kv-academy-shell #app .study64-tools-body {
+  display:grid;
+  min-width:0;
+  gap:10px;
+  padding:12px;
+}
+.kv-academy-shell #app .study64-tools-body>:is(.g61-return,.tutor44,.tools25,.kv49-lesson-status,.mastery54-lesson) {
+  margin:0;
+  max-width:100%;
+  min-width:0;
+}
+.kv-academy-shell #app .sa-page:has(.sa-reading) {gap:12px}
+.kv-academy-shell #app .sa-page>.study64-tools {margin:0}
+@media(max-width:620px) {
+  .kv-academy-shell #app .sa-page:has(.sa-reading) .sa-header h1 {
+    font-size:clamp(1.4rem,5.6vw,1.7rem);margin-block:7px;
+  }
+  .kv-academy-shell #app .sa-page:has(.sa-reading) .sa-header p {margin-block:5px}
+  .kv-academy-shell #app .sa-page:has(.sa-reading) .sa-header>.actions {
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:6px;margin-block-start:8px;
+  }
+  .kv-academy-shell #app .sa-page:has(.sa-reading) .sa-header>.actions>.btn {
+    white-space:normal;overflow-wrap:anywhere;text-align:center;padding:7px 6px;font-size:13px;
+  }
+}
+/* Avoid cascading card-in-card padding on system administration lessons. */
+.kv-academy-shell #app .study64-tools {padding:0}
+.kv-academy-shell #app .sa-page:has(.sa-reading) .sa-header {padding:clamp(14px,1.8vw,20px)}
+.kv-academy-shell #app .sa-page .sa-reading {padding:clamp(13px,1.9vw,22px)}
+.kv-academy-shell #app .sa-reading > .readbar38 {
+  padding:0 12px;
+  margin:0 0 12px;
+}
+.kv-academy-shell #app .sa-reading > .readbar38 > summary {
+  min-height:44px;
+  padding:9px 0;
+  display:list-item;
+}
+.kv-academy-shell #app .sa-reading > .guide45 {
+  padding:0;
+  border:0;
+  background:transparent;
+  box-shadow:none;
+  margin:0;
+}
+.kv-academy-shell #app .sa-reading > .guide45 .guide45-heading {
+  font-size:clamp(1.13rem,1.6vw,1.35rem);
+  margin:0 0 10px;
+}
+.kv-academy-shell #app .sa-reading > .guide45 > .foundation45 {
+  padding:12px;
+  margin:0 0 12px;
+}
+.kv-academy-shell #app .sa-reading > .guide45 > .foundation45 > h3:first-child {
+  margin-block-start:0;
+}

@@ -1,0 +1,45 @@
+/* Video study catalogue — separate document, same quiet palette. */
+html {
+  --lv-bg:#101820;--lv-panel:#18242d;--lv-raised:#202e39;
+  --lv-line:#394b56;--lv-text:#edf3f4;--lv-muted:#b3c2ca;
+  --lv-accent:#7cddc6;--lv-ink:#102a24;
+  background:var(--lv-bg);color:var(--lv-text);color-scheme:dark;
+}
+html[data-theme=light] {
+  --lv-bg:#f2f5f2;--lv-panel:#fff;--lv-raised:#e8efeb;
+  --lv-line:#d0dcd7;--lv-text:#203330;--lv-muted:#516761;
+  --lv-accent:#176f5e;--lv-ink:#fff;
+  background:var(--lv-bg);color:var(--lv-text);color-scheme:light;
+}
+body {background:var(--lv-bg);color:var(--lv-text)}
+main {max-width:1180px;margin:0 auto}
+header {margin-bottom:18px}
+header h1 {font-size:clamp(28px,3.8vw,40px);line-height:1.16;letter-spacing:-.03em}
+header p,.entry p,.stats small,.source small,.kv-local-bar small {color:var(--lv-muted);line-height:1.55}
+:is(.entry,.source,.stats div) {background:var(--lv-panel);border-color:var(--lv-line);border-radius:16px;box-shadow:none}
+.entry h3 {line-height:1.38;letter-spacing:-.01em}
+.entry :is(.actions, .kv-local-bar) {gap:8px}
+.actions .kv-play {background:var(--lv-accent);color:var(--lv-ink);border-color:var(--lv-accent);box-shadow:none}
+.actions .kv-original,.kv-lesson-link {color:var(--lv-accent)}
+html[data-theme=light] :is(.actions .kv-original,.kv-lesson-link) {color:var(--lv-accent)}
+html[data-theme=light] .actions .kv-play {background:var(--lv-accent);color:var(--lv-ink)}
+:where(.tab,button,.actions a,select) {min-height:44px}
+:where(a,button,summary,input,select,textarea):focus-visible {outline:2px solid var(--lv-accent);outline-offset:3px}
+@media(min-width:651px) {
+  main {padding-inline:clamp(20px,3vw,40px)}
+}
+@media(prefers-reduced-motion:reduce) {
+  .entry,.tab,button {animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+.kv-track31 button {
+  min-width:0;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  hyphens:auto;
+  font-size:clamp(13px,3.55vw,16px);
+  line-height:1.35;
+  border-color:var(--lv-line);
+}
+.kv-track31 button[aria-pressed=true] {
+  background:var(--lv-accent);color:var(--lv-ink);border-color:var(--lv-accent);
+}

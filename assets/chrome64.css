@@ -1,0 +1,260 @@
+/* Academy 6.4 — authenticated navigation chrome.
+   Content, routes, menu mode and focus/reading behavior belong to the existing shell. */
+body.kv-academy-shell{
+ --chrome64-surface:var(--study64-surface,var(--panel,#15222c));
+ --chrome64-raised:var(--study64-raised,var(--panel2,#1c2b36));
+ --chrome64-text:var(--study64-text,var(--text,#e7eef0));
+ --chrome64-muted:var(--study64-muted,var(--muted,#a4b7c1));
+ --chrome64-line:var(--study64-line,var(--border,#344653));
+ --chrome64-accent:var(--study64-accent,var(--accent,#79d3b9));
+ --chrome64-ink:var(--study64-accent-ink,#102a24);
+ --chrome64-radius:var(--study64-radius,16px);
+ --chrome64-bar:68px;
+ --chrome64-bottom:74px;
+}
+body.kv-academy-shell:is([data-look=ice],[data-look=dusk],[data-look=oled]){
+ --chrome64-surface:var(--panel);
+ --chrome64-raised:var(--panel2);
+ --chrome64-text:var(--text);
+ --chrome64-muted:var(--muted);
+ --chrome64-line:var(--border);
+ --chrome64-accent:var(--accent);
+}
+body.kv-academy-shell[data-look=ice]{--chrome64-ink:white}
+body.kv-academy-shell[data-look=dusk],body.kv-academy-shell[data-look=oled]{--chrome64-ink:#110f1b}
+html:has(body.kv-academy-shell){scroll-padding-block:82px 24px}
+body.kv-academy-shell :is(.sidebar,.topbar,.kv-mobile-nav){background:var(--chrome64-surface);color:var(--chrome64-text);border-color:var(--chrome64-line)}
+/* A clear, quiet stage for reading; collapsed sidebar and focus mode retain their own grid rules. */
+@media(min-width:821px){
+ body.kv-academy-shell:not(.fold20):not(.kv35-focus) .shell{grid-template-columns:clamp(236px,20vw,272px) minmax(0,1fr)}
+}
+body.kv-academy-shell .sidebar{
+ padding:22px 14px 14px;
+ box-shadow:none;
+ gap:0;
+}
+body.kv-academy-shell .sidebar>.brand{gap:10px;padding:3px 6px 21px}
+body.kv-academy-shell .sidebar>.brand strong{font-size:15px;line-height:1.28;letter-spacing:.065em}
+body.kv-academy-shell .sidebar>.brand small{font-size:11px;line-height:1.35;letter-spacing:.065em;color:var(--chrome64-muted)}
+body.kv-academy-shell #nav{overflow-x:hidden;padding:0 3px 10px;scroll-padding-block:8px;scrollbar-color:var(--chrome64-line) transparent}
+body.kv-academy-shell #nav .academy-nav-primary{margin-block:0 18px}
+body.kv-academy-shell #nav .kv-nav-items{gap:5px}
+body.kv-academy-shell #nav .navlink,
+body.kv-academy-shell #nav .academy-nav-primary .navlink{
+ grid-template-columns:32px minmax(0,1fr) auto;
+ gap:10px;
+ padding:8px 9px;
+ margin:0;
+ min-height:50px;
+ border:1px solid transparent;
+ border-radius:12px;
+ font-size:14px;
+ font-weight:550;
+ line-height:1.35;
+ color:var(--chrome64-muted);
+ background:transparent;
+}
+body.kv-academy-shell #nav .navlink:hover{background:var(--chrome64-raised);color:var(--chrome64-text)}
+body.kv-academy-shell #nav .navlink:is(.active,[aria-current=page]){
+ color:var(--chrome64-text);
+ font-weight:700;
+ border-color:color-mix(in srgb,var(--chrome64-accent) 36%,var(--chrome64-line));
+ background:color-mix(in srgb,var(--chrome64-accent) 13%,var(--chrome64-surface));
+ box-shadow:inset 3px 0 var(--chrome64-accent);
+}
+.kv-academy-shell .kv-route-icon{
+ width:32px;height:32px;
+ border-radius:9px;
+ color:var(--chrome64-muted);
+ background:transparent;
+}
+body.kv-academy-shell #nav .navlink:is(.active,[aria-current=page]) .kv-route-icon{
+ color:var(--chrome64-accent);
+ background:color-mix(in srgb,var(--chrome64-accent) 11%,transparent);
+}
+body.kv-academy-shell #nav :is(.kv-nav-heading,.academy-nav-group summary){
+ min-height:46px;
+ padding:12px 9px;
+ font-size:12px;
+ letter-spacing:.045em;
+ line-height:1.4;
+ color:var(--chrome64-muted);
+}
+body.kv-academy-shell #nav .academy-nav-directory{
+ background:var(--chrome64-raised);
+ border-color:var(--chrome64-line);
+ border-radius:var(--chrome64-radius);
+ margin-block:0 12px;
+}
+body.kv-academy-shell #nav .kv-directory-heading{
+ min-height:50px;
+ padding:13px 10px;
+ color:var(--chrome64-text);
+ font-size:14px;
+ line-height:1.4;
+}
+body.kv-academy-shell #nav .kv-directory-items{padding:0 5px 8px}
+body.kv-academy-shell #nav .academy-nav-group{border-top-color:var(--chrome64-line)}
+body.kv-academy-shell .sidebar>.sidebottom{
+ padding:14px 6px 2px;
+ margin-top:10px;
+ border-top-color:var(--chrome64-line);
+ color:var(--chrome64-muted);
+ font-size:12px;
+ line-height:1.45;
+}
+body.kv-academy-shell .sidebar>.sidebottom .row{gap:8px;flex-wrap:wrap}
+body.kv-academy-shell .sidebar>.sidebottom #storageStatus{line-height:1.45;overflow-wrap:anywhere}
+body.kv-academy-shell .sidebar>.sidebottom :is(button,a.btn){min-height:44px}
+body.kv-academy-shell .topbar{
+ min-height:var(--chrome64-bar);
+ height:auto;
+ padding:10px clamp(14px,2.4vw,32px);
+ gap:14px;
+ box-shadow:none;
+}
+body.kv-academy-shell .topbar>.split{gap:12px}
+body.kv-academy-shell .topbar #crumb{line-height:1.35;gap:4px}
+body.kv-academy-shell .kv-crumb-context{
+ font:650 11px/1.3 system-ui,sans-serif;
+ letter-spacing:.045em;
+ color:var(--chrome64-muted);
+}
+body.kv-academy-shell .kv-crumb-title{
+ font:700 16px/1.35 system-ui,sans-serif;
+ color:var(--chrome64-text);
+}
+body.kv-academy-shell .topbar .top-actions{gap:8px}
+body.kv-academy-shell :is(.topbar,.sidebar) :is(.ghost,.kv-drawer-close,.kv-drawer-tools button,.kv-account-button){
+ border:1px solid var(--chrome64-line);
+ border-radius:12px;
+ background:var(--chrome64-raised);
+ color:var(--chrome64-text);
+}
+body.kv-academy-shell .topbar :is(.top-actions>button,#menuBtn,#fold20),body.kv-academy-shell :is(.kv-drawer-close,.kv-drawer-tools button){
+ min-width:44px;
+ min-height:44px;
+}
+body.kv-academy-shell .topbar .top-actions>button{padding:9px 12px;font-size:13px;gap:8px}
+body.kv-academy-shell .topbar :is(.top-actions svg,#menuBtn svg,#fold20 svg){width:20px;height:20px}
+body.kv-academy-shell .topbar .kv-account-button{
+ height:44px;width:44px;min-width:44px;
+ color:var(--chrome64-accent)!important;
+ background:var(--chrome64-raised)!important;
+ border-color:var(--chrome64-line)!important;
+ border-radius:12px!important;
+}
+body.kv-academy-shell .topbar .kv-account-button[data-attention]::after{box-shadow:0 0 0 2px var(--chrome64-raised)}
+body.kv-academy-shell :is(.topbar,.sidebar) :is(.ghost,.kv-drawer-close,.kv-drawer-tools button):hover:not(:disabled){
+ border-color:var(--chrome64-accent);
+ color:var(--chrome64-text);
+}
+body.kv-academy-shell :is(#kv35-focus,.kv-drawer-tools button)[aria-pressed=true]{
+ color:var(--chrome64-accent);
+ border-color:var(--chrome64-accent);
+ background:color-mix(in srgb,var(--chrome64-accent) 10%,var(--chrome64-surface));
+}
+body.kv-academy-shell :is(.sidebar,.topbar,.kv-mobile-nav,.kv-sync-dialog) :is(a,button,summary,input,textarea,select):focus-visible{
+ outline:2px solid var(--chrome64-accent);
+ outline-offset:2px;
+}
+body.kv-academy-shell #nav :is(a,summary):focus-visible{outline-offset:-2px}
+body.kv-academy-shell .kv-sync-dialog{
+ background:var(--chrome64-surface);color:var(--chrome64-text);
+ border-color:var(--chrome64-line);border-radius:var(--chrome64-radius);
+ max-width:min(520px,calc(100vw - 28px));max-height:calc(100dvh - 40px);
+ padding:clamp(16px,4vw,24px);
+}
+body.kv-academy-shell .kv-sync-dialog h2{color:var(--chrome64-text);line-height:1.3;overflow-wrap:anywhere}
+body.kv-academy-shell .kv-sync-dialog :is(p,label){color:var(--chrome64-muted);font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+body.kv-academy-shell .kv-sync-dialog input{
+ min-height:46px;min-width:0;font-size:16px;
+ color:var(--chrome64-text);background:var(--chrome64-raised);border-color:var(--chrome64-line);
+}
+body.kv-academy-shell .kv-sync-dialog button{
+ min-height:44px;white-space:normal;overflow-wrap:anywhere;max-width:100%;
+ background:var(--chrome64-raised);border-color:var(--chrome64-line);color:var(--chrome64-text);
+}
+body.kv-academy-shell .kv-sync-dialog button.kv-primary{background:var(--chrome64-accent);color:var(--chrome64-ink);border-color:transparent}
+body.kv-academy-shell .kv-sync-dialog .kv-sync-close{min-width:44px}
+body.kv-academy-shell .kv-sync-dialog .kv-sync-alert{
+ background:color-mix(in srgb,var(--warn,#e5af69) 10%,var(--chrome64-surface));
+ border-color:color-mix(in srgb,var(--warn,#e5af69) 65%,var(--chrome64-line));
+}
+body.kv-academy-shell .kv-sync-dialog .kv-sync-error{color:var(--danger,#f2a0a9)}
+@media(max-width:820px){
+ body.kv-academy-shell{
+  --chrome64-bar:64px;
+  --chrome64-bottom:74px;
+ }
+ html:has(body.kv-academy-shell){scroll-padding-block:calc(78px + env(safe-area-inset-top)) calc(90px + env(safe-area-inset-bottom))}
+ html:has(body.kv-academy-shell:is(.kv35-focus,.kv-keyboard-open)){scroll-padding-bottom:24px}
+ body.kv-academy-shell .topbar{
+  min-height:calc(var(--chrome64-bar) + env(safe-area-inset-top));
+  padding:calc(8px + env(safe-area-inset-top)) 12px 8px;
+  gap:10px;
+ }
+ body.kv-academy-shell .topbar>.split{gap:8px}
+ body.kv-academy-shell .topbar .top-actions{gap:6px}
+ body.kv-academy-shell .topbar .top-actions>button{width:44px;padding:8px;flex:none}
+ body.kv-academy-shell .kv-crumb-context{font-size:10px;line-height:1.35}
+ body.kv-academy-shell .kv-crumb-title{font-size:15px;line-height:1.4}
+ body.kv-academy-shell .sidebar{
+  width:min(354px,92vw);
+  padding:calc(15px + env(safe-area-inset-top)) 12px calc(13px + env(safe-area-inset-bottom));
+ }
+ body.kv-academy-shell .sidebar>.brand{padding-bottom:17px}
+ body.kv-academy-shell .kv-drawer-tools{gap:9px;padding-top:12px;margin-top:8px}
+ body.kv-academy-shell .kv-drawer-tools button{min-height:46px;padding:8px;font-size:14px}
+ body.kv-academy-shell .kv-mobile-nav{
+  height:calc(var(--chrome64-bottom) + env(safe-area-inset-bottom));
+  padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+  gap:3px;
+  box-shadow:0 -4px 24px #0002;
+ }
+ body.kv-academy-shell .kv-mobile-nav>:is(a,button){
+  min-height:44px;
+  border-radius:11px;
+  gap:5px;
+  padding:4px 2px;
+  font:650 12px/1.2 system-ui,sans-serif;
+  color:var(--chrome64-muted);
+ }
+ body.kv-academy-shell .kv-mobile-nav span{font-size:inherit;line-height:1.2;overflow-wrap:anywhere}
+ body.kv-academy-shell .kv-mobile-nav svg{width:23px;height:23px;flex:none}
+ body.kv-academy-shell .kv-mobile-nav>a.active{
+  color:var(--chrome64-accent);
+  background:color-mix(in srgb,var(--chrome64-accent) 13%,var(--chrome64-surface));
+ }
+ body.kv-academy-shell:not(.kv35-focus):not(.kv-keyboard-open) .content{padding-bottom:calc(var(--chrome64-bottom) + 22px + env(safe-area-inset-bottom))}
+ body.kv-academy-shell.kv-library-active .main{height:calc(100dvh - var(--chrome64-bottom) - env(safe-area-inset-bottom))}
+ body.kv-academy-shell.kv-library-active:is(.kv35-focus,.kv-keyboard-open) .main{height:100dvh}
+ body.kv-academy-shell:not(.kv35-focus):not(.kv-keyboard-open) :is(.kv-status,.toast){bottom:calc(var(--chrome64-bottom) + 10px + env(safe-area-inset-bottom))}
+ body.kv-academy-shell:is(.kv35-focus,.kv-keyboard-open) :is(.kv-status,.toast){bottom:calc(10px + env(safe-area-inset-bottom))}
+}
+@media(max-width:460px){
+ body.kv-academy-shell .topbar{padding-inline:9px;gap:7px}
+ body.kv-academy-shell .topbar>.split{gap:7px}
+ body.kv-academy-shell .kv-mobile-nav{padding-inline:5px;gap:2px}
+ body.kv-academy-shell .kv-mobile-nav>:is(a,button){font-size:11px}
+}
+@media(max-width:350px){
+ body.kv-academy-shell .kv-mobile-nav>:is(a,button){font-size:10px;padding-inline:1px}
+ body.kv-academy-shell .kv-mobile-nav svg{width:21px;height:21px}
+ body.kv-academy-shell .kv-crumb-title{font-size:14px}
+}
+@media(max-width:820px) and (max-height:430px){
+ body.kv-academy-shell #sidebar{overflow-y:auto}
+ body.kv-academy-shell #sidebar #nav{overflow:visible}
+}
+@media(prefers-reduced-motion:reduce){
+ body.kv-academy-shell :is(.sidebar,.topbar,.kv-mobile-nav) :is(a,button,summary){transition:none!important;animation:none!important}
+}
+@media print{
+ body.kv-academy-shell .kv-mobile-nav{display:none!important}
+ body.kv-academy-shell .content{padding:0!important}
+}
+/* Keep the transient PWA status behind the open modal drawer; it returns as
+   soon as navigation closes, including its actionable update affordance. */
+body.kv-academy-shell.kv-drawer-open .kv-status{visibility:hidden}
+body.kv-academy-shell .kv-status button{min-height:44px}

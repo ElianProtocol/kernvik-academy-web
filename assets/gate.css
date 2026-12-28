@@ -72,3 +72,152 @@ body.gate-page{margin:0;min-height:100vh;min-height:100dvh;background:radial-gra
 .gate-card #gate-form>details input[type=password]{display:block;margin-top:7px}
 .gate-card .gate-note{flex-wrap:wrap;row-gap:5px}
 @media(max-width:370px){.gate-card #gate-form>details{padding-inline:9px}.gate-card #gate-form>details input[type=file]{font-size:12px}}
+
+/* 6.4 — quiet entrance to the study workspace. Keep every authentication,
+   recovery, transfer and offline decision in its original form. */
+:root{
+ --gate-bg:#101a23;
+ --gate-surface:#18262f;
+ --gate-raised:#20313b;
+ --gate-field:#101c25;
+ --gate-line:#455963;
+ --gate-accent:#7ad5bc;
+ --gate-muted:#b1c2cc;
+ --gate-text:#eff5f5;
+ --gate-ink:#112923;
+ background:var(--gate-bg);color:var(--gate-text);
+}
+body.gate-page{
+ background:radial-gradient(ellipse at 18% 22%,#213e45 0,transparent 58%),var(--gate-bg);
+}
+.gate-grid{background-image:linear-gradient(#b1c2cc08 1px,transparent 1px),linear-gradient(90deg,#b1c2cc08 1px,transparent 1px);background-size:64px 64px;opacity:.65}
+.gate-grid::after{animation:none;background:none}
+.gate{
+ width:min(100%,1080px);grid-template-columns:minmax(0,1fr) minmax(0,440px);
+ gap:clamp(34px,6vw,80px);
+ padding:clamp(30px,5vw,62px) max(24px,env(safe-area-inset-left),env(safe-area-inset-right));
+}
+.gate .brand{gap:12px;letter-spacing:.09em}
+.gate .brand img{border-color:var(--gate-line);box-shadow:none}
+.gate .brand small{font-size:11px;letter-spacing:.1em}
+.gate-hero{margin:38px 0 28px}
+.gate h1{font-size:clamp(36px,4.7vw,58px);letter-spacing:-.04em;line-height:1.15;text-wrap:balance}
+.gate-hero p{font-size:17px;line-height:1.65;color:var(--gate-muted)}
+.gate-features{gap:14px;color:var(--gate-text);font-size:15px}
+.feature-dot,.note-dot{background:var(--gate-accent);box-shadow:none}
+.gate-card{
+ max-width:440px;padding:32px;
+ background:var(--gate-surface);border:1px solid var(--gate-line);
+ border-radius:24px;box-shadow:0 12px 42px #0003;
+}
+.gate-card-heading{margin-bottom:22px}
+.gate-lock{background:var(--gate-raised);border-color:var(--gate-line);margin-bottom:15px}
+.gate-card h2{color:var(--gate-text);font-size:25px;line-height:1.3}
+.gate-card p{color:var(--gate-muted);font-size:15px;line-height:1.6}
+.gate-card label{color:var(--gate-text);margin-top:19px;font-size:14px;line-height:1.4}
+.gate-card input:not([type=checkbox]){
+ min-height:52px;background:var(--gate-field);border-color:var(--gate-line);
+ border-radius:12px;color:var(--gate-text);font-size:16px;
+}
+.gate-card input::placeholder{color:#92a4b2}
+.gate-card input:-webkit-autofill{-webkit-text-fill-color:var(--gate-text);-webkit-box-shadow:0 0 0 1000px var(--gate-field) inset}
+.gate-card .gate-password-wrap input{min-height:56px;padding-right:98px!important}
+.gate-card .gate-password-toggle{min-width:80px;min-height:44px;top:6px;right:6px;color:var(--gate-muted)}
+.gate-card .gate-password-toggle:hover:not(:disabled){background:var(--gate-raised);color:var(--gate-text)}
+.gate-card button{
+ min-height:48px;border-radius:12px;color:var(--gate-ink);
+ font:700 15px/1.4 system-ui,sans-serif;margin-top:18px;
+}
+.gate-card button:hover:not(:disabled){background:#9be2cf;box-shadow:none}
+.gate-card .gate-secondary{
+ background:var(--gate-raised);border-color:var(--gate-line);color:var(--gate-accent);
+}
+.gate-card .gate-secondary:hover:not(:disabled){background:var(--gate-field);border-color:var(--gate-accent)}
+.gate-card .gate-check{
+ align-items:flex-start;gap:12px;
+ background:var(--gate-field);border-color:var(--gate-line);border-radius:12px;
+ padding:14px 12px;color:var(--gate-text);margin-top:18px;
+}
+.gate-card .gate-check input{width:21px;height:21px;accent-color:var(--gate-accent);margin:2px 0 0}
+.gate-check strong{font-size:14px;line-height:1.4}
+.gate-check small{font-size:13px;color:var(--gate-muted);line-height:1.5;margin-top:5px}
+.gate-card :is(input,button,summary):focus-visible{outline:2px solid var(--gate-accent);outline-offset:3px}
+.gate-card details.gate-secondary,
+.gate-card #gate-form>details{
+ margin-top:12px;padding:0 12px;min-width:0;
+ border:1px solid var(--gate-line);border-radius:12px;background:var(--gate-field);
+}
+.gate-card details.gate-secondary[open],
+.gate-card #gate-form>details[open]{padding-bottom:14px}
+.gate-card details.gate-secondary>summary,
+.gate-card #gate-form>details>summary{
+ min-height:44px;padding:12px 0;color:var(--gate-text);
+ font-size:14px;line-height:1.4;font-weight:650;cursor:pointer;overflow-wrap:anywhere;
+}
+.gate-card details.gate-secondary>p,
+.gate-card #gate-form>details>p{font-size:14px;line-height:1.6;margin:4px 0 10px}
+.gate-card details input[type=file]{
+ height:auto;min-height:48px;padding:7px;font-size:14px;line-height:1.35;max-width:100%;text-overflow:ellipsis;overflow:hidden;
+}
+.gate-card details input[type=file]::file-selector-button{
+ min-height:34px;border:0;border-radius:8px;
+ background:var(--gate-raised);color:var(--gate-text);padding:7px 8px;margin-inline-end:7px;
+ font:600 12px/1.3 system-ui,sans-serif;cursor:pointer;
+}
+.gate-card .gate-note{color:var(--gate-muted);border-color:var(--gate-line);font-size:13px;line-height:1.4}
+.gate-release{font-size:12px;color:var(--gate-muted);line-height:1.5}
+.gate-card #gate-status{
+ font-size:14px;line-height:1.55;color:var(--gate-text);
+ background:var(--gate-field);border:1px solid var(--gate-line);border-radius:12px;
+ padding:12px;margin-top:14px;
+}
+.gate-card #gate-status.error{color:#ffc7c6;border-color:#985e65;background:#3a272d}
+.gate-card [hidden]{display:none!important}
+@media(max-width:850px){
+ .gate{grid-template-columns:minmax(0,1fr);max-width:560px;align-content:center;gap:27px;padding:32px max(22px,env(safe-area-inset-left),env(safe-area-inset-right)) 36px}
+ .gate-card{max-width:none;padding:26px;border-radius:20px}
+ .gate-hero{margin:25px 0 0}
+ .gate h1{font-size:clamp(33px,6.8vw,47px);margin-bottom:12px}
+ .gate-hero p{font-size:16px;line-height:1.6}
+}
+@media(max-width:460px){
+ body.gate-page{background:var(--gate-bg)}
+ .gate-grid{display:none}
+ .gate{padding:22px max(16px,env(safe-area-inset-left),env(safe-area-inset-right)) 28px;gap:20px;align-content:start}
+ .gate .brand{font-size:16px;gap:10px}
+ .gate .brand img{width:40px;height:40px}
+ .gate-hero{margin-top:20px}
+ .gate h1{font-size:clamp(30px,7vw,36px);line-height:1.18}
+ .gate-hero p{font-size:15px;line-height:1.55}
+ .gate-card{padding:20px}
+ .gate-card h2{font-size:23px}
+ .gate-card-heading{margin-bottom:18px}
+}
+@media(max-width:350px){
+ .gate{padding-inline:max(12px,env(safe-area-inset-left),env(safe-area-inset-right))}
+ .gate-card{padding:17px;border-radius:18px}
+ .gate-card details.gate-secondary,.gate-card #gate-form>details{padding-inline:9px}
+}
+@media(prefers-reduced-motion:reduce){
+ .gate-grid::after,.gate-card :is(input,button,summary){animation:none!important;transition:none!important}
+}
+/* The PWA notice follows the sign-in form rather than masking its submit button
+   on short viewports. Its update action remains reachable when present. */
+body.gate-page:has(.kv-status:not([hidden])) .gate{min-height:calc(100dvh - 60px)}
+body.gate-page .kv-status:not([hidden]){
+ position:relative;inset:auto;
+ width:max-content;max-width:calc(100% - 32px);margin:0 auto 16px;
+ flex-wrap:wrap;justify-content:center;text-align:center;
+}
+body.gate-page .kv-status button{min-height:44px}
+.gate-check small{font-weight:400}
+.gate-card #gate-submit span{
+ position:relative;display:inline-block;width:14px;height:14px;flex:none;font-size:0;
+}
+.gate-card #gate-submit span::before{
+ content:"";position:absolute;top:3px;right:2px;width:7px;height:7px;
+ border-top:2px solid currentColor;border-right:2px solid currentColor;transform:rotate(45deg);
+}
+.gate-card #gate-submit span::after{
+ content:"";position:absolute;width:11px;height:2px;background:currentColor;top:7px;left:1px;
+}
