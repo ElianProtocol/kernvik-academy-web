@@ -144,7 +144,9 @@
   const content=html(section,'div',null,'v59-gallery'),version=generation;let painted=false;
   // Only instantiate SVG on explicit expansion, reducing work on a small tablet.
   section.ontoggle=()=>{if(!section.open||painted)return;if(!allowed()||generation!==version){section.remove();return}painted=true;data.lessons[key].forEach(c=>card(content,c))};
-  const heading=host.querySelector('.guide45-heading');if(heading?.after)heading.after(section);else host.prepend(section);return section
+  const heading=host.querySelector('.guide45-heading'),opening=host.querySelector('.foundation45')||Array.from(host.children||[]).find(node=>node.tagName==='P');
+  // Illustrations support the opening explanation rather than delaying it.
+  if(opening?.after)opening.after(section);else if(heading?.after)heading.after(section);else host.prepend(section);return section
  }
  root.KVVisual59={init,mount,valid,complete};
 })(typeof window==='undefined'?globalThis:window);

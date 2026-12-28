@@ -1,0 +1,58 @@
+/* 6.4 — a quiet study workspace. Defaults only; legacy appearance presets and
+   user-selected tints remain in control of their variables on body. */
+:root {
+  --bg:#101820; --panel:#18242d; --panel2:#202e39; --border:#394b56;
+  --text:#edf3f4; --muted:#b3c2ca; --accent:#7cddc6; --accent2:#a5baf5;
+  --warn:#f0c07b; --danger:#ffadb4; --shadow:0 6px 24px #00000020;
+}
+html[data-theme=light] {
+  --bg:#f2f5f2; --panel:#fff; --panel2:#e8efeb; --border:#d0dcd7;
+  --text:#203330; --muted:#516761; --accent:#176f5e; --accent2:#355eae;
+  --warn:#855619; --danger:#a9384b; --shadow:0 6px 24px #24372f0a;
+}
+body.kv-academy-shell {
+  --study64-bg:var(--bg); --study64-surface:var(--panel);
+  --study64-raised:var(--panel2); --study64-text:var(--text);
+  --study64-muted:var(--muted); --study64-line:var(--border);
+  --study64-accent:var(--accent); --study64-accent-ink:#102a24;
+  --study64-radius:16px;
+  background:var(--study64-bg);
+  background-image:none;
+  color:var(--study64-text);
+  accent-color:var(--study64-accent);
+}
+html[data-theme=light] body.kv-academy-shell,
+body.kv-academy-shell[data-look=ice] { --study64-accent-ink:#fff; }
+body.kv-academy-shell:is([data-look=dusk],[data-look=oled]) { --study64-accent-ink:#181c25; }
+.kv-academy-shell #bgfx { display:none; }
+.kv-academy-shell :is(.btn.primary,button.primary) {
+  background:var(--study64-accent);
+  color:var(--study64-accent-ink);
+  border-color:var(--study64-accent);
+  box-shadow:none;
+}
+.kv-academy-shell :is(.btn.primary,button.primary):disabled { opacity:.58; }
+.kv-academy-shell :is(a,button,summary,input,select,textarea):focus-visible {
+  outline:2px solid var(--study64-accent);
+  outline-offset:3px;
+}
+.kv-academy-shell :is(progress,input[type=range],input[type=checkbox],input[type=radio]) {
+  accent-color:var(--study64-accent);
+}
+.kv-academy-shell :is(.card,.panel39,.header39,.pad37) {
+  border-radius:var(--study64-radius);
+  box-shadow:none;
+}
+.kv-academy-shell :is(h1,h2,h3) { text-wrap:pretty; }
+.kv-academy-shell :is(.muted,.small,.eyebrow) { overflow-wrap:anywhere; }
+@media(prefers-reduced-motion:reduce) {
+  .kv-academy-shell :is(.card,.btn,button,.nav-link,progress,details) {
+    animation-duration:.01ms!important;
+    transition-duration:.01ms!important;
+  }
+}
+/* The old overview explicitly colored every CTA dark; only use dark text
+   on a light accent. Keep the special Ice preset's own intentional palette. */
+.kv-academy-shell:not([data-look=ice]) .kv35-dashboard .kv35-hero .kv35-actions a.btn.primary {
+  color:var(--study64-accent-ink)!important;
+}

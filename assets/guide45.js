@@ -304,6 +304,9 @@ function draw(host,data){
  const extraQuestions=[],used=new Set([...topicTasks,...topicChecks].map(x=>x[0]));
  for(const item of [...tasks,...checks])if(!used.has(item[0])){used.add(item[0]);extraQuestions.push(item)};
  if(extraQuestions.length)tab('Доп. задания · '+extraQuestions.length,recall(extraQuestions),true);
+ // The learner sees the initial explanation before optional practice.
+ const opening=root.querySelector('.foundation45')||Array.from(root.children).find(node=>node.tagName==='P');
+ if(opening?.after)opening.after(start);
  start.hidden=practice<0;start.onclick=()=>{if(practice>=0)activate(practice,true)};
  activate(0)
 }
