@@ -204,6 +204,10 @@ function element(host,tag,label){const node=document.createElement(tag);if(label
 function passwordField(host,label){
  const l=element(host,'label',label),f=element(l,'input');f.type='password';f.minLength=12;f.autocomplete='new-password';f.setAttribute('data-lpignore','true');f.setAttribute('data-1p-ignore','true');return f;
 }
+async function sealForOwner(storage,owner,payload,password,canExport,sealArchive=seal){
+ const guard=()=>{if(currentOwner(storage)!==owner||canExport()!==true)throw Error('Аккаунт изменился.');checkOwnerMarkers(storage,owner)};
+ guard();const text=await sealArchive(payload,password);guard();return text;
+}
 function renderExport(container){
  const button=element(container,'button','Архив переноса адреса');button.type='button';
  button.onclick=()=>{
@@ -213,10 +217,11 @@ function renderExport(container){
   form.onsubmit=async e=>{e.preventDefault();if(pw.value!==repeat.value){status.textContent='Пароли не совпадают.';return;}submit.disabled=cancel.disabled=true;
    try{
     if(root.KVProgress?.key!==PROGRESS[0])throw Error('Формат прогресса изменился. Обнови Академию.');
+    if(root.KVProgress?.exportAllowed?.()!==true)throw Error('Аккаунт изменился или владелец не подтверждён.');
     const video=document.querySelector('#kv-integrated-library iframe')?.contentWindow?.KVProgress;
     if(video&&video.key!==PROGRESS[1])throw Error('Формат видеотеки изменился. Обнови Академию.');
     const owner=currentOwner(localStorage),entries=collect(localStorage,owner),snapshots=await adapter.list(owner);if(currentOwner(localStorage)!==owner)throw Error('Аккаунт изменился.');
-    const text=await seal({format:FORMAT,owner,created:Date.now(),sourceOrigin:location.origin,entries,snapshots},pw.value);
+    const text=await sealForOwner(localStorage,owner,{format:FORMAT,owner,created:Date.now(),sourceOrigin:location.origin,entries,snapshots},pw.value,()=>root.KVProgress?.exportAllowed?.()===true);if(!modal.open||!modal.isConnected)throw Error('Экспорт отменён.');
     const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=element(modal,'a');a.href=url;a.download='KERNVIK-migration-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),20000);
     modal.close();
    }catch(e){status.textContent=e.message||'Архив не создан.';}finally{pw.value=repeat.value='';submit.disabled=cancel.disabled=false;}
@@ -239,6 +244,6 @@ async function applySelected(owner){
   const result=await apply(payload,owner,localStorage,adapter);importFile.value='';return result;
  }finally{importPassword.value='';}
 }
-root.KVMigration={FORMAT,allowed,collect,seal,unseal,planImport,apply,renderExport,renderImport,applySelected,hasSelected:()=>!!importFile?.files?.length};
+root.KVMigration={FORMAT,allowed,collect,seal,sealForOwner,unseal,planImport,apply,renderExport,renderImport,applySelected,hasSelected:()=>!!importFile?.files?.length};
 if(typeof module!=='undefined')module.exports=root.KVMigration;
 })(typeof window!=='undefined'?window:globalThis);

@@ -36,6 +36,8 @@ function init(data,pack){
  const style=document.createElement('link');style.rel='stylesheet';style.href='assets/notes.css';document.head.append(style);
  ready=()=>unpack(data,false,pack);
 }
+// A checklist is one persisted boolean, not an unsaved optimistic mark.
+function commitCheck(S,save,k,value){const api=window.KVProgress;if(!/^vault-check:[1-9]\d{0,2}:\d+$/.test(k)||typeof value!=='boolean'||!S?.meta||api?.freshFor?.(S)!==true||api?.writable?.()!==true)return false;const prior=S.meta;try{S.meta={...prior,[k]:value};if(save()!==true)throw Error('save');return true}catch{S.meta=prior;return false}}
 const key=n=>n.lesson?'lesson:'+n.lesson:n.group.startsWith('03')?'lab:'+n.module:'vault:'+n.id;
 const resolve=name=>byPath.get(name)||byName.get(name.toLowerCase());
 const url=n=>'#notes/n'+n.id;
@@ -102,7 +104,7 @@ async function render(ctx){
   const cards=C.modules.map(m=>{const done=tasks(m).filter(Boolean).length,total=tasks(m).length;return '<a class="kn-branch '+branch(m)+'" href="#notes/b'+m.id+'"><i></i><div class="kn-line"><small>Модуль '+m.id+'</small><small>'+done+' / '+total+'</small></div><strong>'+e(m.title)+'</strong><div class="kn-track">'+tasks(m).map(x=>'<b class="'+(x?'done':'')+'"></b>').join('')+'</div><small>'+badge(branch(m))+' ↗</small></a>'});
   paint('<div class="kn-line kn-legend"><span>Уроки · практика · экзамен</span><span class="active">● В процессе</span><span class="done">✓ Пройдено</span></div><div class="kn-board"><a class="kn-root" href="'+url(records.find(n=>n.name==='Старт'))+'">Моя академия · '+C.modules.filter(moduleDone).length+' / '+C.modules.length+'</a><div class="kn-tree">'+[0,3,6].map(i=>'<div class="kn-limb">'+cards.slice(i,i+3).join('')+'</div>').join('')+'</div></div><div class="kn-line"><h2>Быстрый доступ</h2><a href="#notes/all">Все '+records.length+' →</a></div>'+chips(records.filter(n=>['Журнал ошибок','Очередь повторения','Календарь на 26 недель','ВКР — журнал регистрации 1С','Вопросы собеседования'].includes(n.name))));
  }else if(/^b[1-9]$/.test(page)){
-  returnTo=location.hash;
+  returnTo='#notes/'+page;
   const m=C.modules[+page.slice(1)-1],part=records.filter(n=>n.module===m.id),mod=part.find(isMod);
   paint('<a href="#notes/map">← Все ветки</a><h2>'+e(m.title)+'</h2><div class="kn-line">'+link(mod,'Обзор модуля')+'<span class="'+branch(m)+'">'+badge(branch(m))+'</span></div><div class="kn-path">'+part.filter(n=>n.lesson).map(n=>'<div class="kn-step">'+node(n)+chips([...n.out].filter(isConcept))+'</div>').join('')+node(part.find(isLab))+'<a class="kn-node '+(examDone(m)?'done':'idle')+'" href="#exam/'+m.id+'"><i></i>Экзамен модуля <small>'+(examDone(m)?'✓ Сдан':'Перейти →')+'</small></a></div>');
  }else if(page==='all'){
@@ -119,10 +121,10 @@ async function render(ctx){
   const area=host.querySelector('textarea'),preview=host.querySelector('.kn-preview');
   function showLinks(){preview.innerHTML=inline(area.value).replaceAll('\n','<br>')}
   area.addEventListener('input',showLinks);showLinks();
-  host.querySelector('.kn-export').onclick=()=>download(n.name+'.md',n.body+'\n\n## Мои записи\n'+area.value,'text/markdown');
-  host.querySelectorAll('[data-vcheck]').forEach(x=>x.onchange=()=>{S.meta[x.dataset.vcheck]=x.checked;save()});
+  host.querySelector('.kn-export').onclick=()=>{if(!host.isConnected||token!==renderId||window.KVProgress?.exportAllowed?.()!==true)return;download(n.name+'.md',n.body+'\n\n## Мои записи\n'+area.value,'text/markdown')};
+  host.querySelectorAll('[data-vcheck]').forEach(x=>{let previous=x.checked;x.onchange=()=>{if(!host.isConnected||token!==renderId||!commitCheck(S,save,x.dataset.vcheck,x.checked)){x.checked=previous;const msg=document.createElement('p');msg.setAttribute('role','alert');msg.textContent='Сохранение отметки не подтверждено. Проверь локальный прогресс.';x.closest('label')?.after(msg);return}previous=x.checked}});
   host.querySelectorAll('[data-file]').forEach(x=>x.onclick=()=>download(x.dataset.file,C.datasets[x.dataset.file]))
  }
 }
-window.KVNotes={catalog25:async()=>{try{await (loading??=ready());return records||[]}catch{return []}},check:(data,pack)=>unpack(data,true,pack).catch(()=>0),validAudit52,applyAudit52,init,render,title:id=>records?.[id-1]?.title};
+window.KVNotes={catalog25:async()=>{try{await (loading??=ready());return records||[]}catch{return []}},check:(data,pack)=>unpack(data,true,pack).catch(()=>0),validAudit52,applyAudit52,commitCheck,init,render,title:id=>records?.[id-1]?.title};
 })();

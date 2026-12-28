@@ -18,3 +18,20 @@
  :is(.career32,.cdc34,.homelab33,.infra49){--p54-gap:8px;--p54-radius:14px}
  :is(.career32,.cdc34,.homelab33,.infra49) :is(.career-actions,.cdc-actions,.hl-actions,.infra49-nav) :is(a,button){flex:1 1 144px;justify-content:center;text-align:center}
 }
+
+/* Signed IB diagrams also appear in a narrow desktop side column. Intrinsic
+   grid/flex widths must not push the page or video controls outside it. */
+.osi-compare{grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;max-width:100%}
+.osi-compare :is(.osi-head,.osi-cell){min-width:0;overflow-wrap:anywhere;white-space:normal}
+.encap-stack,.encap-stack>div,.encap-stack>div>div{min-width:0;max-width:100%}
+.encap-stack>div{grid-template-columns:minmax(0,1fr);gap:4px}
+.encap-stack>div>div{flex-wrap:wrap}
+.encap-stack b{min-width:0;flex:1 1 32px;overflow-wrap:anywhere;white-space:normal}
+.encap-stack .enc-data{flex:3 1 44px}
+.lv-card .lv-bottom,.lv-card .lv-check{min-width:0;max-width:100%}
+.lv-card .lv-check{white-space:normal!important;overflow-wrap:anywhere}
+.lv-card .lv-check input{flex:none}
+/* The lesson video shelf lives inside the desktop reading column (220px).
+   Its old two-column layout makes each card too narrow even for a word. */
+.lesson-layout .reading .lv-grid{grid-template-columns:minmax(0,1fr);min-width:0}
+.lv-card .lv-focus,.lv-card .lv-external{overflow-wrap:anywhere;white-space:normal!important;min-width:0;max-width:100%}

@@ -88,7 +88,7 @@ async function checkVideos({ids,catalog,storage,owner,manual,fetcher,active}){
   let status='unknown';
   if(!catalog.has(id))status='catalog';
   else if(manualRows[id]==='manual')status='manual';
-  else if(map?.found.has(id)&&storage.getItem('kv-tablet-key-v1')===token)status=await prefix(fetcher,map.found.get(id))?'termux':'unreadable';
+  else if(map?.found.has(id)&&storage.getItem('kv-tablet-key-v1')===token){const readable=await prefix(fetcher,map.found.get(id));if(storage.getItem('kv-tablet-key-v1')!==token){map=null;bridgeError=true;status='unknown'}else status=readable?'termux':'unreadable'}
   else if(manualRows[id]==='unreadable')status='unreadable';
   else if(map?.candidates.has(id))status='unlinked';
   else if(flags.queue.has(id))status='queued';
@@ -96,6 +96,7 @@ async function checkVideos({ids,catalog,storage,owner,manual,fetcher,active}){
   else if(map)status='missing';
   if(!active())return null;results.push({id,status})
  }
+ if(storage.getItem('kv-tablet-key-v1')!==token){for(const item of results)if(item.status==='termux')item.status='unknown';map=null;bridgeError=true}
  return {results,unlinked:map?.unlinked??null,bridgeError}
 }
 const texts={

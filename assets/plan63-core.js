@@ -21,7 +21,14 @@ function model(ctx,media,now=Date.now()){
  const campaign=safe(()=>root.KVCampaign61.model(ctx,m,now));
  const enDone=new Set(campaign?.en||[]),extraDone=new Set(campaign?.englishExtra||[]),dstuDone=new Set(campaign?.dstu||[]);
  const campusTitles=new Map();safe(()=>root.KV44.index((category,title,route)=>{if(/^campus\/en-\d+$/.test(route)&&typeof title==='string')campusTitles.set(route,title)}));
- const enBlock=i=>{const basic=i<30,route=basic?'english/day'+i:'campus/en-'+i,title=basic?m.beginner?.lessons?.[i]?.title:campusTitles.get(route);const available=basic?enValid:campusTitles.has(route);return block('english',title||('Английский · занятие '+(i+1)),available?route:'ready',20,available?(basic?enDone.has(i):extraDone.has(i))?'direct':'remaining':'unknown',basic?'5 мин слова + 10 мин фразы + 5 мин произнести вслух.':'Прочитай выражения, составь две фразы и вспомни слова без подсказок.',available)};
+ // Once the first 30 A0 lessons are scheduled, reserve 2 of every 5
+ // weekday slots for IT vocabulary. Existing lesson IDs and dates stay stable.
+ const enBlock=i=>{
+  const basic=i<30,slot=Math.max(0,i-30),week=Math.floor(slot/5),offset=slot%5,tech=!basic&&[1,3].includes(offset);
+  const index=basic?i:tech?270+week*2+(offset===3?1:0):30+week*3+[0,0,1,1,2][offset];
+  const route=basic?'english/day'+index:'campus/en-'+index,title=basic?m.beginner?.lessons?.[index]?.title:campusTitles.get(route),available=basic?enValid:campusTitles.has(route);
+  return block('english',title||('Английский · занятие '+(i+1)),available?route:'ready',20,available?(basic?enDone.has(index):extraDone.has(index))?'direct':'remaining':'unknown',basic?'5 мин слова + 10 мин фразы + 5 мин произнести вслух.':tech?'5 мин изучи технические термины; 10 мин собери и переведи пример; 5 мин объясни простыми словами без подсказки.':'Прочитай выражения, составь две фразы и вспомни слова без подсказок.',available)
+ };
  const dstuBlock=i=>({...block('dstu',m.dstu27?.lessons?.[i]?.[0]||('ДГТУ · тема '+(i+1)),dstuValid?'dstu/lesson/'+i:'ready',35,dstuValid?dstuDone.has(i)?'direct':'remaining':'unknown','20 мин теория, 10 мин карточки, 5 мин самопроверка. Оставь сложное на повторение; это не гарантия сдачи экзамена.',dstuValid),topicIndex:i});
  const seqPractice=(s,rotation=0)=>{const candidates=s?.practice||[],curated=candidates.filter(a=>a.manual&&a.available&&/^(campus|homelab|career|infra49|socskills51|cdc|workshift50|tools)(\/|$)/.test(a.route));const list=curated.length?curated:candidates.filter(a=>a.available);return list.length?list[rotation%list.length]:null};
  const saturdayHistory=new Map();const weeklyPractice=(s,weekItems)=>{const choices=[...new Map([...weekItems].reverse().map(l=>[l.stage.id,l.stage])).values()];const target=choices[0]||s;if(!target)return null;const turn=saturdayHistory.get(target.id)||0;saturdayHistory.set(target.id,turn+1);return seqPractice(target,turn)};

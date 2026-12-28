@@ -10,7 +10,7 @@ function commitSection(S,save,key,mutate){
   if(had&&(old==null||typeof old!=='object'||Array.isArray(old)))return false;
   draft=JSON.parse(JSON.stringify(old??{}));mutate(draft);
  }catch{return false}
- try{S.meta={...(prior||{}),[key]:draft};if(save()!==false&&window.KVProgress?.writable?.()!==false)return true}catch{}
+ try{S.meta={...(prior||{}),[key]:draft};if(save()===true&&window.KVProgress?.writable?.()!==false)return true}catch{}
  if(hadMeta)S.meta=prior;else delete S.meta;return false
 }
 function shell(repair=false){
@@ -262,29 +262,60 @@ function el(root,tag,text,click){
  if(click){e.type='button';e.onclick=click}
  root.append(e);return e;
 }
+// Old device-only drafts: validate before opening and compare the exact
+// persisted bytes before any write. Unreadable records are never reset.
+function legacyDraft(storage,account,kind){
+ const key='kv-'+kind+'-v1:'+account,obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+ const fresh=()=>kind==='soc'?{}:{ratings:{},jobs:[],minutes:60,days:{}};
+ const valid=v=>{
+  if(!obj(v))return false;
+  const stack=[v];let n=0;while(stack.length){const q=stack.pop();if(++n>100000)return false;if(!q||typeof q!=='object')continue;for(const k of Object.keys(q)){if(['__proto__','constructor','prototype'].includes(k))return false;if(q[k]&&typeof q[k]==='object')stack.push(q[k])}}if(n>100000)return false;
+  if(kind==='soc')return Object.entries(v).every(([k,r])=>/^\d+$/.test(k)&&obj(r)&&Array.isArray(r.selected)&&r.selected.every(x=>Number.isSafeInteger(x)&&x>=0)&&new Set(r.selected).size===r.selected.length&&['','0','1','2'].includes(String(r.action))&&typeof r.note==='string'&&['sent','passed'].every(x=>!Object.hasOwn(r,x)||typeof r[x]==='boolean'));
+  return obj(v.ratings)&&Object.values(v.ratings).every(x=>x===0||x===1)&&Array.isArray(v.jobs)&&v.jobs.every(r=>obj(r)&&typeof r.name==='string'&&typeof r.note==='string'&&Number.isInteger(r.stage)&&r.stage>=0&&r.stage<=4)&&[15,30,60,90,120,180,240,300].includes(v.minutes)&&obj(v.days)&&Object.entries(v.days).every(([k,x])=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&Number.isSafeInteger(x)&&x>=0);
+ };
+ const owns=()=>{try{const u=JSON.parse(storage.getItem('kv-cloud-session-v1')||'null');return typeof account==='string'&&!!account&&u?.user?.id===account&&!u.migrationPending}catch{return false}};
+ let raw=null,value=null,reason='';try{if(!owns())reason='owner';else{raw=storage.getItem(key);value=raw===null?fresh():JSON.parse(raw);if(!valid(value)){value=null;reason='corrupt'}}}catch{value=null;reason='corrupt'}
+ function commit(mutate){
+  if(reason||!value)return false;
+  try{
+   if(!owns()){reason='owner';return false}
+   if(storage.getItem(key)!==raw){reason='stale';return false}
+   const draft=JSON.parse(JSON.stringify(value));mutate(draft);if(!valid(draft)){reason='invalid';return false}
+   const text=JSON.stringify(draft);
+   if(!owns()||storage.getItem(key)!==raw){reason='stale';return false}
+   storage.setItem(key,text);
+   if(!owns()||storage.getItem(key)!==text){reason='stale';return false}
+   value=draft;raw=text;return true;
+  }catch{reason='storage';return false}
+ }
+ return {value:()=>value,reason:()=>reason,owns,commit};
+}
+const legacyError='Изменения не сохранены. Возможно, запись изменена в другой вкладке, аккаунт переключён или хранилище недоступно. Скопируй введённый текст и перезагрузи страницу; исходные данные не сбрасываются.';
 function soc(A){
- const key='kv-soc-v1:'+owner, actions=['Закрыть как штатную активность','Запросить дополнительные данные','Срочно передать на L2'];
- const saved=JSON.parse(localStorage.getItem(key)||'{}');
+ const store=legacyDraft(localStorage,owner,'soc'), actions=['Закрыть как штатную активность','Запросить дополнительные данные','Срочно передать на L2'];
+ let saved=store.value();
  A.innerHTML='<section class="card kv-shift"><div class="eyebrow">Учебная смена · SOC L1</div><h1>Виртуальный SOC</h1><p class="muted">События вымышлены. Решения и черновики хранятся на этом устройстве. Не вводи рабочие данные.</p><div id="kv-desk"></div></section>';
  const desk=A.querySelector('#kv-desk');
+ if(!saved){desk.textContent=legacyError;return}
+ const active=()=>desk.isConnected&&store.owns();
  if(!cases.length){desk.textContent='Подключись к интернету, перезапусти академию и обнови офлайн-копию через облако.';return}
  function queue(){
-  desk.replaceChildren();
+  if(!active())return;desk.replaceChildren();
   const count=cases.filter((_,i)=>saved[i]?.passed).length;
   el(desk,'h2','Разобрано '+count+' из '+cases.length);
   const bar=el(desk,'progress');bar.max=cases.length;bar.value=count;
   cases.forEach(([title],i)=>{
    if(i%2===0)el(desk,'h3',['Основы','Контекст','Расследование'][i/2]);
    const line=el(desk,'p'),state=saved[i];
-   el(line,'button','#00'+(i+1)+' · '+title,()=>open(i));
+   el(line,'button','#00'+(i+1)+' · '+title,()=>{location.hash='soc/'+i});
    el(line,'small',state?.passed?' ✓ Зачёт':state?.sent?' Повторить':state?' Черновик':' Новый');
   });
  }
  function open(i){
   const [title,task,logs,proof,answer,why]=cases[i];
-  const d=saved[i]??={selected:[],action:'',note:''};
+  if(!active())return;const d=saved[i]||{selected:[],action:'',note:''};
   desk.replaceChildren();
-  el(desk,'button','← Очередь',queue);
+  el(desk,'button','← Очередь',()=>{location.hash='soc'});
   el(desk,'h2',title);el(desk,'p',task);
   el(desk,'h3','1. Отметь события, на которых основан вывод');
   const box=el(desk,'div');
@@ -298,15 +329,22 @@ function soc(A){
   el(box,'h3','3. Запиши вывод для следующей смены');
   const note=el(box,'textarea');note.rows=4;note.placeholder='Время, объект, что произошло и что проверить дальше';note.value=d.note;
   const warn=el(desk,'p');warn.role='status';
-  function store(){
-   d.selected=checks.flatMap((c,j)=>c.checked?[j]:[]);d.action=select.value;d.note=note.value;
-   try{localStorage.setItem(key,JSON.stringify(saved));warn.textContent='Сохранено на устройстве'}catch{warn.textContent='Нет места для сохранения. Скопируй отчёт вручную.'}
+  function persist(submit=false,retry=false){
+   if(!active()||!box.isConnected){warn.textContent=legacyError;return false}
+   const ok=store.commit(draft=>{
+    const row={...(draft[i]||d),selected:checks.flatMap((c,j)=>c.checked?[j]:[]),action:select.value,note:note.value};
+    if(submit){row.sent=true;row.passed=+row.action===answer&&row.selected.join()===proof.join()}
+    if(retry)row.sent=false;
+    draft[i]=row;
+   });
+   if(ok)saved=store.value();
+   warn.textContent=ok?'Сохранено на устройстве':legacyError;return ok;
   }
-  box.oninput=store;
+  box.oninput=()=>persist();
   if(!d.sent){
    el(desk,'button','Проверить решение',()=>{
     if(!checks.some(c=>c.checked)||!select.value||!note.value.trim()){warn.textContent='Выбери события, действие и запиши вывод.';return}
-    store();d.sent=true;d.passed=+d.action===answer&&d.selected.join()===proof.join();store();open(i);
+    if(persist(true))open(i);
    }).className='primary';
   }else{
    [...checks,select,note].forEach(c=>c.disabled=true);
@@ -314,25 +352,28 @@ function soc(A){
    el(desk,'p',actions[answer]+' · строки '+proof.map(j=>j+1).join(', '));
    el(desk,'p',why);el(desk,'small','Оценены события и действие. Сравни свой отчёт с разбором самостоятельно.');
    const foot=el(desk,'p');
-   if(!d.passed)el(foot,'button','Повторить',()=>{d.sent=false;store();open(i)});
-   el(foot,'button',i+1<cases.length?'Следующий тикет':'К очереди',()=>i+1<cases.length?open(i+1):queue());
+   if(!d.passed)el(foot,'button','Повторить',()=>{if(persist(false,true))open(i)});
+   el(foot,'button',i+1<cases.length?'Следующий тикет':'К очереди',()=>{location.hash=i+1<cases.length?'soc/'+(i+1):'soc'});
    result.scrollIntoView({block:'center'});
   }
   if(!d.sent)desk.scrollIntoView({block:'start'});
  }
- const id25=Number(location.hash.split('/')[1]);
- if(Number.isInteger(id25)&&cases[id25])open(id25);else queue();
+ const match=location.hash.match(/^#soc\/(0|[1-9]\d*)$/),id25=match?Number(match[1]):-1;
+ if(Number.isSafeInteger(id25)&&cases[id25])open(id25);else queue();
 }
 let cleanup=()=>{};
 function stop(){cleanup();cleanup=()=>{}}
 window.addEventListener('pagehide',stop);
 function work({A,C,S,MEM_BANK:bank,memStats,memEnroll,labOf,nextLesson,lessonDone,labDone,examDone}){
- const key='kv-shift-v1:'+owner;
- const data=JSON.parse(localStorage.getItem(key)||'null')||{ratings:{},jobs:[],minutes:60,days:{}};
+ const store=legacyDraft(localStorage,owner,'shift');
+ let data=store.value();
  A.innerHTML='<section class="card kv-shift"><div class="eyebrow">Практика · SOC L1</div><h1>На работе</h1><nav></nav><p role="status">Записи о собеседованиях и откликах хранятся локально без шифрования. Не указывай конфиденциальные данные.</p><div id="shift-body"></div></section>';
  const nav=A.querySelector('nav'),root=A.querySelector('#shift-body');
- function save(){
-  try{localStorage.setItem(key,JSON.stringify(data))}catch{A.querySelector('[role=status]').textContent='Ошибка сохранения. Проверь свободное место.'}
+ const status=A.querySelector('[role=status]'),viewActive=()=>root.isConnected&&store.owns();
+ if(!data)status.textContent=legacyError;
+ function save(mutate){
+  if(!viewActive()||!store.commit(mutate)){status.textContent=legacyError;return false}
+  data=store.value();status.textContent='Сохранено на устройстве. Не указывай конфиденциальные данные.';return true;
  }
  function link(parent,label,hash){el(parent,'a',label).href='#'+hash}
  function options(parent,label,values,selected){
@@ -382,10 +423,9 @@ function work({A,C,S,MEM_BANK:bank,memStats,memEnroll,labOf,nextLesson,lessonDon
     clearInterval(tick);finish();reveal.remove();timer.remove();
     el(box,'h3',q.options[q.correct]);el(box,'p',q.why);
     link(el(box,'p'),q.lesson,'lesson/'+q.lid);
-    ['Повторить позже','Знаю'].forEach((label,i)=>el(box,'button',label,()=>{
-     data.ratings[q.key]=i;
+    ['Повторить позже','Знаю'].forEach((label,i)=>el(box,'button',label,e=>{if(!e.target.isConnected)return;
      const day=new Date().toLocaleDateString('sv-SE');
-     data.days[day]=(data.days[day]||0)+1;save();next();
+     if(save(d=>{d.ratings[q.key]=i;d.days[day]=(d.days[day]||0)+1}))next();
     }));
    });
   }
@@ -428,7 +468,7 @@ function work({A,C,S,MEM_BANK:bank,memStats,memEnroll,labOf,nextLesson,lessonDon
   const pick=options(root,'Свободное время',[15,30,60,90,120,180,240,300].map(t=>[t,t+' мин']),data.minutes);
   const items=el(root,'div');
   function draw(){
-   items.replaceChildren();data.minutes=+pick.value;save();
+   items.replaceChildren();
    const list=[['Карточки','cards',10],[lesson.title,'lesson/'+lesson.id,25],['Лабораторная','lab/'+labOf(lesson.module).id,20],['Перерыв',null,5],['Тикет SOC','soc',20],['Скачанные видео','watchlist',15],['Устное повторение','work/interview',5]];
    const chosen=list.filter((_,i)=>data.minutes>=60||[0,1,6].includes(i));
    let left=data.minutes,weight=chosen.reduce((s,x)=>s+x[2],0);
@@ -438,13 +478,14 @@ function work({A,C,S,MEM_BANK:bank,memStats,memEnroll,labOf,nextLesson,lessonDon
    }
    link(items,'Проверить готовность','ready');
   }
-  pick.onchange=draw;draw();
+  pick.onchange=()=>{if(!save(d=>{d.minutes=+pick.value}))pick.value=data.minutes;draw()};draw();
  }
  function skills(){
   const now=new Date(),date=n=>new Date(now.getFullYear(),now.getMonth(),now.getDate()-n).toLocaleDateString('sv-SE');
   const week=Array.from({length:7},(_,i)=>data.days[date(i)]||0).reduce((a,b)=>a+b,0);
-  const passed=Object.values(JSON.parse(localStorage.getItem('kv-soc-v1:'+owner)||'{}')).filter(x=>x.passed).length;
-  el(root,'h2',['Стажёр','Наблюдатель','Исследователь','Аналитик'][Math.min(3,Math.floor(passed/2))]+' · SOC '+passed+'/'+cases.length);
+  const socData=legacyDraft(localStorage,owner,'soc').value(),passed=socData?Object.values(socData).filter(x=>x.passed).length:0;
+  if(!socData)el(root,'p','Статистика старых SOC-тикетов недоступна. Исходные данные не изменены.');
+  if(socData)el(root,'h2',['Стажёр','Наблюдатель','Исследователь','Аналитик'][Math.min(3,Math.floor(passed/2))]+' · SOC '+passed+'/'+cases.length);
   el(root,'p','Собеседование · сегодня '+(data.days[date(0)]||0)+'/5 ответов · за 7 дней '+week+'/25');
   const awards=[passed>=1&&'Первый разбор',passed>=6&&'Смена закрыта',data.days[date(0)]>=5&&'Пять ответов за день',week>=25&&'25 ответов за неделю'].filter(Boolean);
   if(awards.length)el(root,'p','Получены награды · '+awards.join(' · '));
@@ -460,13 +501,13 @@ function work({A,C,S,MEM_BANK:bank,memStats,memEnroll,labOf,nextLesson,lessonDon
  }
  function jobs(){
   const title=el(root,'input');title.placeholder='Компания и вакансия';title.maxLength=120;
-  el(root,'button','Добавить',()=>{if(title.value.trim()){data.jobs.unshift({name:title.value.trim(),stage:0,note:''});save();root.replaceChildren();jobs()}});
+  el(root,'button','Добавить',()=>{if(title.isConnected&&title.value.trim()&&save(d=>d.jobs.unshift({name:title.value.trim(),stage:0,note:''}))){root.replaceChildren();jobs()}});
   data.jobs.forEach((job,i)=>{
    el(root,'h3',job.name);
    const stage=options(root,'Этап',['В планах','Отклик','Собеседование','Оффер','Отказ'].map((s,j)=>[j,s]),job.stage);
    const note=el(root,'textarea');note.placeholder='Вопросы интервью и что подтянуть';note.value=job.note;
-   stage.onchange=note.oninput=()=>{job.stage=+stage.value;job.note=note.value;save()};
-   el(root,'button','Удалить',()=>{if(confirm('Удалить запись?')){data.jobs.splice(i,1);save();root.replaceChildren();jobs()}});
+   stage.onchange=note.oninput=()=>{if(!stage.isConnected||!note.isConnected)return;save(d=>{d.jobs[i].stage=+stage.value;d.jobs[i].note=note.value})};
+   el(root,'button','Удалить',()=>{if(note.isConnected&&confirm('Удалить запись?')&&note.isConnected&&save(d=>d.jobs.splice(i,1))){root.replaceChildren();jobs()}});
   });
  }
  const pages={plan,interview,dictionary,skills,jobs};
@@ -475,7 +516,7 @@ function work({A,C,S,MEM_BANK:bank,memStats,memEnroll,labOf,nextLesson,lessonDon
   const b=el(nav,'button',['План','Собеседование','Справочник','Навыки','Отклики'][i],()=>location.hash='work/'+key);
   if(active===key)b.className='primary';
  });
- (Object.hasOwn(pages,active)?pages[active]:plan)();
+ if(data||active==='dictionary')(Object.hasOwn(pages,active)?pages[active]:plan)();
 }
 function english(A,S,save){
  A.innerHTML='<section class="card kv-shift kv-english"><div class="eyebrow">English · A0 → A1 → SOC</div><h1>Английский</h1><div id="en-body"></div></section>';
@@ -1232,5 +1273,5 @@ function companyRender(A,S,save,id){
  const urgent=section('Открытые критичные заявки');const open=c.tickets.filter(t=>t.priority===1&&!stats.done(t));if(open.length)tickets(urgent,open);else el(urgent,'p','Все критичные заявки закрыты.');link(urgent,'Вся инфраструктура','company/hosts');link(urgent,'Без интернета','ready');
 }
 
-window.KVWork={commitSection,saAnswerMatches,company:companyRender,companyStats,validCompany31,validVideos31,videoGroups31,sysadmin:sysadmin30,sysStats:sysStats30,sysValid,sysValid30,studio,valid23,basicOK,ready,readinessLabel,offlineNotesComplete,init,soc,work,stop,english};
+window.KVWork={legacyDraft,commitSection,saAnswerMatches,company:companyRender,companyStats,validCompany31,validVideos31,videoGroups31,sysadmin:sysadmin30,sysStats:sysStats30,sysValid,sysValid30,studio,valid23,basicOK,ready,readinessLabel,offlineNotesComplete,init,soc,work,stop,english};
 })();

@@ -69,6 +69,8 @@ function create({storage,key,section,decode,encode=JSON.stringify,owner=()=>null
  function marked(){const k=marker();return k===null?null:JSON.parse(k)}
  function permitted(){const k=marked();return current()&&(k===null||k===boundOwner)}
  function owns(){return current()&&marked()===boundOwner}
+ // A stale local draft is exportable only by the owner bound at boot.
+ function canExport(){try{return started&&owns()}catch{return false}}
  function claim(){
   if(!permitted())return false;
   if(marker()===null)storage.setItem(ownerKey(section),JSON.stringify(boundOwner));
@@ -125,7 +127,7 @@ function create({storage,key,section,decode,encode=JSON.stringify,owner=()=>null
  function disk(){try{if(!owns()||reason==='corrupt'||reason==='unowned')return null;const v=read();return v===null?null:parse(v)?.value||null}catch{return null}}
  function rawValue(){try{return owns()?read():null}catch{return null}}
  function exportRaw(){try{return reason==='corrupt'&&owns()&&read()===raw?raw:null}catch{return null}}
- return {boot,save,apply,reload,disk,check,dirty,restoreFromFile,adopt,exportRaw,needsChoice,clearChoice,reason:()=>reason,missing:()=>recoverable(),raw:rawValue}
+ return {boot,save,apply,reload,disk,check,dirty,restoreFromFile,adopt,exportRaw,canExport,needsChoice,clearChoice,reason:()=>reason,missing:()=>recoverable(),raw:rawValue}
 }
 function notice(doc,reason,exportDraft,reload,exportRaw,adopt){
  let bar=doc.getElementById('kv-progress55-notice');if(!reason){bar?.remove();return}if(!bar){bar=doc.createElement('section');bar.id='kv-progress55-notice';bar.setAttribute('role','alert');bar.style.cssText='position:relative;margin:10px;padding:12px;border:2px solid #e6a14a;border-radius:10px;background:#282016;color:#fff;z-index:20';doc.body.prepend(bar)}

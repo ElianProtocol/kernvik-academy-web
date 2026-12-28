@@ -33,7 +33,23 @@ function planMonths53(now=new Date()){
 }
 const shuffle=x=>{const a=x.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const state=S=>S.meta?.learn38||{};
-function save38(ctx,v){ctx.S.meta??={};ctx.S.meta.learn38=v;ctx.save()}
+function commitGrade38(ctx,mutate){
+ const S=ctx?.S,old=S?.meta,had=!!S&&Object.hasOwn(S,'meta');
+ let next;
+ try{
+  if(!S||typeof ctx.save!=='function'||window.KVProgress?.freshFor?.(S)!==true||window.KVProgress?.writable?.()!==true) return false;
+  if(old!=null&&(typeof old!=='object'||Array.isArray(old))||old?.learn38!==undefined&&(old.learn38===null||typeof old.learn38!=='object'||Array.isArray(old.learn38)))return false;
+  const draft=JSON.parse(JSON.stringify(old?.learn38||{}));mutate(draft);
+  next={...(old||{}),learn38:draft};
+  if(new TextEncoder().encode(JSON.stringify({...S,meta:next})).byteLength>=950000)return false;
+  S.meta=next;
+  if(ctx.save()!==true||window.KVProgress?.writable?.()!==true||window.KVProgress?.freshFor?.(S)!==true)throw Error('save');
+  return true;
+ }catch{
+  if(next&&S?.meta===next){if(had)S.meta=old;else delete S.meta}
+  return false;
+ }
+}
 const owner=()=>JSON.parse(localStorage.getItem('kv-cloud-session-v1')||'null')?.user?.id;
 function snapshot(S){
  const key='kv-backup38:'+owner();if(!owner())throw Error();
@@ -81,12 +97,12 @@ function reader(ctx,host,key,v){
  const bar=el(host,'details',null,'readbar38 card');host.prepend(bar);
  const summary=el(bar,'summary','Читалка'),tools=row(bar),out=el(bar,'p');out.setAttribute('role','status');
  const texts=()=>readerTexts57(host),visible=()=>texts().filter(p=>p.getClientRects().length>0);
- const canWrite=()=>{try{return window.KVProgress?.writable?.()!==false&&window.KVProgress?.freshFor?.(ctx.S)!==false}catch{return false}};
- const write=()=>{try{save38(ctx,v);return window.KVProgress?.writable?.()!==false}catch{return false}};
+ const canWrite=()=>{try{return window.KVProgress?.writable?.()===true&&window.KVProgress?.freshFor?.(ctx.S)===true}catch{return false}};
+ const write=fn=>{const ok=commitGrade38(ctx,fn);if(ok)v=state(ctx.S);return ok};
  const report=ok=>out.textContent=ok?'Сохранено.':'Сохранение не подтверждено. Проверь прогресс или сохрани копию.';
  function style(){texts().forEach(p=>{p.style.fontSize=[16,19,22,25][v.size??1]+'px';p.style.lineHeight=[1.45,1.75,2][v.spacing??1]})}
- const size=select(tools,'Текст',['16','19','22','25'],v.size??1,i=>{if(!canWrite()){size.value=v.size??1;report(false);return}v.size=i;style();report(write())});
- const spacing=select(tools,'Интервал',['1,45','1,75','2'],v.spacing??1,i=>{if(!canWrite()){spacing.value=v.spacing??1;report(false);return}v.spacing=i;style();report(write())});
+ const size=select(tools,'Текст',['16','19','22','25'],v.size??1,i=>{const ok=write(d=>{d.size=i});if(!ok)size.value=v.size??1;else style();report(ok)});
+ const spacing=select(tools,'Интервал',['1,45','1,75','2'],v.spacing??1,i=>{const ok=write(d=>{d.spacing=i});if(!ok)spacing.value=v.spacing??1;else style();report(ok)});
  let selection='',node;
  const dict=media.glossary||[],l=key.startsWith('study/')?lesson(+key.split('-')[1]):key.startsWith('sysadmin/')?media.sysadmin30?.lessons?.[+key.split('-')[1]]:null,terms=[...(l?.terms||[]),...dict];
  function explain(ev){const word=String(getSelection()).trim();if(!word||!texts().some(p=>p.contains(ev.target)))return;const found=terms.find(x=>x[0].toLowerCase()===word.toLowerCase());if(!found)return;const popup=el(host,'div',found.join(' — '),'popup38 card');btn(popup,'Закрыть',()=>popup.remove());setTimeout(()=>popup.remove(),12000)}
@@ -95,12 +111,12 @@ function reader(ctx,host,key,v){
  document.addEventListener('selectionchange',pick);
  function mark(p,t,color){
   if(!p||!t||!Number.isInteger(color)||color<0||color>2)return false;const walk=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;
-  while(n=walk.nextNode()){const k=n.data.indexOf(t);if(k<0||n.parentElement.closest('mark'))continue;const r=new Range();r.setStart(n,k);r.setEnd(n,k+t.length);const m=document.createElement('mark');m.style.background=['#f9d675','#80e4c2','#c6abff'][color];m.style.color='#132131';r.surroundContents(m);return true}return false
+  while(n=walk.nextNode()){const k=n.data.indexOf(t);if(k<0||n.parentElement.closest('mark'))continue;const r=new Range();r.setStart(n,k);r.setEnd(n,k+t.length);const m=document.createElement('mark');m.style.background=['#f9d675','#80e4c2','#c6abff'][color];m.style.color='#132131';r.surroundContents(m);return m}return false
  }
  const list=()=>Array.isArray(v.highlights?.[key])?v.highlights[key]:[];
  function highlights(){const pool=texts();for(const item of list())if(Array.isArray(item)){const [i,t,c]=item;const target=highlightTarget53(pool,i,t);if(target&&!Array.from(target.querySelectorAll('mark')).some(m=>m.textContent===t))mark(target,t,c)}}
- for(const [i,t] of ['Жёлтый','Мятный','Сиреневый'].entries())btn(tools,t,()=>{if(!canWrite()){report(false);return}const pool=texts();if(!pool.includes(node)||!mark(node,selection,i)){out.textContent='Выдели фразу внутри одного абзаца.';return}v.highlights??={};(v.highlights[key]??=[]).push([pool.indexOf(node),selection,i]);report(write())});
- btn(tools,'В карточки',()=>{if(!selection||!texts().includes(node)){out.textContent='Сначала выдели фразу в уроке.';return}if(!canWrite()){report(false);return}const q=prompt('Вопрос для карточки',selection.slice(0,45));if(q?.trim()&&canWrite()){v.cards??=[];v.cards.push({q:q.slice(0,200),a:selection,key});report(write())}});link(tools,'Мои карточки','study/cards');
+ for(const [i,t] of ['Жёлтый','Мятный','Сиреневый'].entries())btn(tools,t,()=>{if(!canWrite()){report(false);return}const pool=texts(),target=pool.includes(node)?mark(node,selection,i):null;if(!target){out.textContent='Выдели фразу внутри одного абзаца.';return}const ok=write(d=>{d.highlights??={};(d.highlights[key]??=[]).push([pool.indexOf(node),selection,i])});if(!ok&&target.parentNode){const parent=target.parentNode;parent.replaceChild(document.createTextNode(target.textContent),target);parent.normalize?.()}report(ok)});
+ btn(tools,'В карточки',()=>{if(!selection||!texts().includes(node)){out.textContent='Сначала выдели фразу в уроке.';return}if(!canWrite()){report(false);return}const q=prompt('Вопрос для карточки',selection.slice(0,45));if(q?.trim()){const ok=write(d=>{d.cards??=[];d.cards.push({q:q.slice(0,200),a:selection,key})});report(ok)}});link(tools,'Мои карточки','study/cards');
  const query=el(bar,'input');query.placeholder='Термин из текста';query.setAttribute('aria-label','Найти определение');
  btn(bar,'Что значит?',()=>{const t=(query.value.trim()||selection).toLowerCase();const found=t&&(terms.find(x=>x[0].toLowerCase()===t)||terms.find(x=>x[0].toLowerCase().includes(t)));out.textContent=found?found[0]+' — '+found[1]:'Выдели термин или введи его вручную. Больше определений в справочнике.'});
  link(bar,'Справочник','shift/book');
@@ -148,13 +164,13 @@ function attachReader(ctx,route){
 const pages=[['','Сегодня'],['base','IT-фундамент'],['fix','Диагностика'],['map','Карьера'],['exam','Экзамены'],['stats','Аналитика'],['cards','Карточки'],['offline','Офлайн']];
 const tracks=['Help Desk','Junior SysAdmin','SOC L1','Сети','Linux','Windows Server','Итоговая аттестация'];
 function render(ctx,id=''){
- const {A,S}=ctx;A.replaceChildren();const root=div(A,'dash20 hub36 pro37 learn38'),head=div(root,'card pad37'),v=state(S),write=()=>save38(ctx,v);
+ const {A,S}=ctx;A.replaceChildren();const root=div(A,'dash20 hub36 pro37 learn38'),head=div(root,'card pad37');let v=state(S);const grade=fn=>{const ok=commitGrade38(ctx,fn);if(ok)v=state(S);return ok};
  const idx=+id.split('-')[1],go=t=>location.hash='study'+(t?'/'+t:''),refresh=()=>render(ctx,id);
  el(head,'div','KERNVIK   /   '+(window.KVRelease?.version||''),'eyebrow');el(head,'h1','Учебный центр');const nav=row(head);
  for(const [k,t] of pages)link(nav,t,'study'+(k?'/'+k:''),id===k||k===''&&/^today-(?:soc|sa)$/.test(id));
  const done=i=>!!v.done?.[i],solved=i=>v.cases?.[i]?.pass,nDone=syllabus.filter((_,i)=>done(i)).length;
  if(faults.length!==100&&(id==='fix'||id.startsWith('case-'))){const b=box(root,'Нужна защищённая копия диагностики');el(b,'p','Ранее выполненные решения и прогресс сохранены. С интернетом обнови офлайн-копию, чтобы открыть полный набор задач.');link(b,'Без интернета','ready',true);return;}
- function set(k,x){v[k]=x;write()}
+ function set(k,x){const ok=grade(d=>{d[k]=x});if(!ok)el(head,'p','Изменение не сохранено; прежние настройки сохранены.','muted');return ok}
  if(id==='base'){
   const b=box(root,'IT-фундамент · '+nDone+' / 75');el(b,'p','Маршрут по материалам академии. Для зачёта пройди практику в конце каждой темы. Отметки основного курса сохраняются отдельно.');
   const g=grid(b);let offset=0;
@@ -177,7 +193,7 @@ function render(ctx,id=''){
   el(b,'h3','Частая ошибка');el(b,'p',l.error.join(' · '));
   const exercise=el(b,'details');exercise.setAttribute('data-reader57','skip');el(exercise,'summary',l.independent[0]);el(exercise,'p',l.independent[1]);
   const practice=box(root,'Практическая проверка');el(practice,'p',l.practice[0]);const a=el(practice,'input');a.placeholder='Введи ответ';const msg=el(practice,'p',v.done?.[idx]?'✓ Практика ранее зачтена':'');msg.setAttribute('role','status');
-  btn(practice,'Проверить',()=>{if(!a.value.trim())return;if(typeof window.KVWork?.saAnswerMatches!=='function'){msg.textContent='Проверка синтаксиса недоступна. Обнови копию; прежние отметки сохранены.';return}const ok=window.KVWork.saAnswerMatches(a.value,l.practice[1]);v.first??={};v.first[idx]??={ok,date:today()};if(ok){v.done??={};v.done[idx]=today();msg.textContent='✓ Зачтено. '+l.practice[2]}else msg.textContent='Проверь формулировку. Образец ответа — '+l.practice[1][0];write()},true);
+  btn(practice,'Проверить',()=>{if(!a.value.trim())return;if(typeof window.KVWork?.saAnswerMatches!=='function'){msg.textContent='Проверка синтаксиса недоступна. Обнови копию; прежние отметки сохранены.';return}const ok=window.KVWork.saAnswerMatches(a.value,l.practice[1]);const saved=grade(d=>{d.first??={};d.first[idx]??={ok,date:today()};if(ok){d.done??={};d.done[idx]=today()}});msg.textContent=(ok?'Верно. '+l.practice[2]:'Проверь формулировку. Образец ответа — '+l.practice[1][0])+(saved?'':' · Запись не подтверждена; прежний прогресс сохранён.')},true);
   const r=row(practice);link(r,'Полный урок','sysadmin/lesson-'+i);link(r,'Карта','study/base');if(idx<74)link(r,'Дальше','study/read-'+(idx+1),true);return
  }
  if(id==='fix'){
@@ -192,8 +208,8 @@ function render(ctx,id=''){
   for(const x of pool)btn(b,x[1],function(){this.disabled=true;el(log,'p',x[1]+' → '+(x[1]===q?result:'На этом узле отклонений не обнаружено.'));if(x[1]===q)evidence=true});
   b.append(answers);el(answers,'h3','Что произошло?');const msg=el(answers,'p');
   for(const x of shuffle(pool))btn(answers,x[3],()=>{if(!evidence){msg.textContent='Сначала найди подтверждение в результатах проверок.';return}
-   const ok=x[3]===reason;v.cases??={};const c=v.cases[idx]??={first:ok,date:today(),attempts:0};c.attempts++;if(ok)c.pass=true;write();
-   msg.textContent=ok?'✓ '+result+' → '+reason+'. '+fix+'. После изменения проверь исходный симптом.':'Эта причина не объясняет результат «'+result+'». Повтори проверку.'}).className='answer36';
+   const ok=x[3]===reason,saved=grade(d=>{d.cases??={};const c=d.cases[idx]??={first:ok,date:today(),attempts:0};c.attempts++;if(ok)c.pass=true});
+   msg.textContent=(ok?'Верно: '+result+' → '+reason+'. '+fix+'. После изменения проверь исходный симптом.':'Эта причина не объясняет результат «'+result+'». Повтори проверку.')+(saved?'':' · Запись не подтверждена; прежний прогресс сохранён.')}).className='answer36';
   const r=row(b);link(r,'Урок по теме','sysadmin/lesson-'+source[k]);link(r,'К списку','study/fix');link(r,'Следующая задача','study/case-'+((idx+1)%100),true);return
  }
  if(id==='cards'){
@@ -213,10 +229,10 @@ function render(ctx,id=''){
     run.replaceChildren();
     if(pos===qs.length){
      const result={score,total:pos,when:today(),missed:missed.map(x=>x[0])},passed=score/pos>=.8;
-     if(entry)set('entry',{...result,weak:missed.map(x=>qs.indexOf(x))});else{v.exams??={};v.exams[k]=result;if(passed){v.passed??={};v.passed[k]=result}write()}
-     el(run,'h3',score+' / '+pos+' · '+(entry?'Маршрут обновлён':passed?'Зачёт':'Нужно 80%'));
+     const saved=grade(d=>{if(entry)d.entry={...result,weak:missed.map(x=>qs.indexOf(x))};else{d.exams??={};d.exams[k]=result;if(passed){d.passed??={};d.passed[k]=result}}});
+     el(run,'h3',score+' / '+pos+' · '+(!saved?'Запись не подтверждена':entry?'Маршрут обновлён':passed?'Зачёт':'Нужно 80%'));
      for(const q of missed){const a=el(run,'details');el(a,'summary',q[2]);el(a,'p','Твой ответ — '+given[missed.indexOf(q)]);el(a,'p',q[3]+' · '+q[4]);link(a,'Повторить',q[5])}
-     if(!entry&&passed)certificate(run,k,result);
+     if(!entry&&passed&&saved)certificate(run,k,result);
      link(row(run),'Мой день','study');btn(run,'Ещё раз',()=>quiz(k));return
     }
     const q=qs[pos];el(run,'p',(pos+1)+' / '+qs.length+' · '+q[1]);el(run,'h3',q[2]);
@@ -282,8 +298,8 @@ function render(ctx,id=''){
  const legacy=todayPlan?el(root,'details',null,'legacy-today54 card'):root;
  if(todayPlan)el(legacy,'summary','Прежний план IT-фундамента и настройки дня');
  const b=box(legacy,(todayPlan?'План IT-фундамента':'Сегодня')+' · '+new Date().toLocaleDateString('ru-RU')),r=row(b);
- link(r,v.entry?'Повторить входной тест':'Входной тест · 8 вопросов','study/entry');btn(r,v.light?'Обычный день':'Я сегодня устал',()=>{set('light',!v.light);refresh()});
- btn(r,v.eco?'Отключить экономию':'Экономия батареи',()=>{set('eco',!v.eco);document.body.classList.toggle('eco38',!!v.eco);refresh()});
+ link(r,v.entry?'Повторить входной тест':'Входной тест · 8 вопросов','study/entry');btn(r,v.light?'Обычный день':'Я сегодня устал',()=>{if(set('light',!v.light))refresh()});
+ btn(r,v.eco?'Отключить экономию':'Экономия батареи',()=>{if(set('eco',!v.eco)){document.body.classList.toggle('eco38',!!v.eco);refresh()}});
  const picks=[...accuracy.filter(x=>x[2]&&x[1]<x[2]).map(x=>x[3]),...v.entry?.weak||[]],weak=picks[0]??2;
  const order=syllabus.map((_,i)=>i).filter(i=>!done(i)),chosen=(picks.length?order.find(i=>syllabus[i]===source[weak]):null)??order[0]??0,job=faults.findIndex((x,i)=>x[5]===weak&&!solved(i));
  el(b,'p',(v.light?'Короткий день · 10 минут. ':'План · 45 минут. ')+(picks.length?'Повтори направление «'+fields[weak]+'» по ошибкам.':'Начни с основ и пройди входной тест для точной настройки.'));
@@ -292,7 +308,7 @@ function render(ctx,id=''){
  tile(g,'Повторение','Ошибки и карточки','shift/repeat');
  const plan=box(root,'Следующие шесть месяцев');el(plan,'p','Оставшиеся уроки распределяются заново при каждом открытии. Пройденные темы исключаются, пропущенные остаются в плане.');
  const pending=[chosen,...order.filter(x=>x!==chosen)].filter(x=>!done(x));const months=planMonths53();for(let i=0;i<months.length;i++){const a=pending.slice(Math.ceil(i*pending.length/6),Math.ceil((i+1)*pending.length/6)),d=el(plan,'details');el(d,'summary',months[i].toLocaleDateString('ru-RU',{month:'long',year:'numeric'})+' · '+a.length+' тем');a.forEach(k=>tile(d,name(k),done(k)?'Зачтено':'Открыть','study/read-'+k))}
- const l=box(root,'Настройка главной');select(l,'Быстрый доступ',['Все разделы','Только курсы','Курсы и статистика'],v.layout||0,x=>set('layout',x));link(row(l),'Цвет и порядок курсов','hub/style')
+ const l=box(root,'Настройка главной');const layout=select(l,'Быстрый доступ',['Все разделы','Только курсы','Курсы и статистика'],v.layout||0,x=>{if(!set('layout',x))layout.value=v.layout||0});link(row(l),'Цвет и порядок курсов','hub/style')
 }
 return {highlightTarget53,readerTexts57,anchor57,validPosition57,positionTarget57,attachReader,planMonths53,get faults(){return faults},lesson,render,index,decorate,init:m=>{media=m||{};faults=window.KVSimulations?.valid(media.simulations47)?media.simulations47.study.faults:[]}}
 })();
