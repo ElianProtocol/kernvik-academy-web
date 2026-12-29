@@ -5,8 +5,9 @@ class Node{
  constructor(tag){this.tagName=tag;this.children=[];this.attrs={};this.events={};this.dataset={};this.className='';this._text='';this.open=false;this.isConnected=true}
  set textContent(v){this._text=String(v);this.children=[]}get textContent(){return this._text+this.children.map(n=>n.textContent).join(' ')}
  append(...nodes){for(const n of nodes){n.parent=this;this.children.push(n)}}
- replaceChildren(){this.children=[];this._text=''}
- setAttribute(k,v){this.attrs[k]=String(v)}addEventListener(k,f){this.events[k]=f}scrollIntoView(){this.scrolled=true}focus(){this.focused=true}
+ replaceChildren(){for(const n of this.children)n.disconnect();this.children=[];this._text=''}
+ disconnect(){this.isConnected=false;for(const n of this.children)n.disconnect()}
+ setAttribute(k,v){this.attrs[k]=String(v)}addEventListener(k,f){this.events[k]=f}scrollIntoView(options){this.scrolled=options||true}focus(options){this.focused=options||true}
  querySelectorAll(q){return this.children.flatMap(n=>[(q[0]==='.'?n.className.split(' ').includes(q.slice(1)):n.tagName===q)?n:null,...n.querySelectorAll(q)].filter(Boolean))}querySelector(q){return this.querySelectorAll(q)[0]||null}
 }
 const date=i=>new Date(Date.UTC(2027,0,1+i)).toISOString().slice(0,10);
@@ -16,8 +17,8 @@ function fixture(){
  const months=Array.from({length:6},(_,i)=>{const id='2027-0'+(i+1);return {id,days:days.filter(d=>d.month===id).length,lessonCount:12,total:1200,focus:'Fixture focus',objective:'Fixture goal',coveredLessons:2,dstuTopics:4,englishDays:12,thesisDays:4,practiceDays:4}});
  const A=new Node('main'),S={meta:{fixture:true}},ctx={A,S,save(){throw Error('read-only plan attempted to save')}};
  const model={available:true,days,months,currentDate:date(45),todayInRange:true,totals:{lessons:95,coveredLessons:2,minutes:20000}};
- const window={KVProtected:true,location:{hash:'#plan63'},document:{createElement:t=>new Node(t)},KVPlan63Core:{model:()=>model},KVProgress:{writable:()=>true}};
- vm.runInNewContext(source,{window,Date,Intl});window.KVPlan63.init({});return {window,model,A,S,ctx};
+ const frames=[],window={KVProtected:true,requestAnimationFrame:fn=>frames.push(fn),location:{hash:'#plan63'},document:{createElement:t=>new Node(t)},KVPlan63Core:{model:()=>model},KVProgress:{writable:()=>true}};
+ vm.runInNewContext(source,{window,Date,Intl});window.KVPlan63.init({});return {window,model,A,S,ctx,frames,flush(){while(frames.length)frames.shift()()}};
 }
 test('default route presents current day and its action before full calendar and long overview; navigation opens calendar rail',()=>{
  const {window,model,A,ctx}=fixture();window.KVPlan63.render(ctx);const p=A.querySelector('.plan63'),layout=p.querySelector('.p63-layout'),main=layout.querySelector('.p63-main'),rail=layout.querySelector('.p63-rail'),day=main.querySelector('.p63-day');
@@ -43,4 +44,28 @@ test('locked progress, invalid date and unavailable plan preserve explicit warni
 });
 test('layout adapts to actual content width and keeps clear native focus/touch rules',()=>{
  assert.match(css,/container-type:inline-size/);assert.match(css,/@container\(min-width:860px\)[\s\S]*?\.p63-layout/);assert.match(css,/@container\(max-width:470px\)/);assert.match(css,/\.p63-date-nav \.btn[^}]*min-height:44px/);assert.match(css,/focus-visible/);assert.match(css,/prefers-reduced-motion/);
+});
+
+// Date navigation uses real anchor hash changes: the shell replaces the DOM and
+// scrolls to the top synchronously, then the day view restores relevant focus.
+function select(h,a,e={button:0}){const target=a.href.slice(1);a.events.click?.(e);h.window.location.hash='#'+target;h.window.KVPlan63.render(h.ctx,target.split('/')[1]);h.flush();return h.A.querySelector('.p63-day')}
+test('week/day/month selections focus the chosen day after the shell render; initial/deep links are left alone',()=>{
+ const h=fixture(),{window,A,ctx,S}=h,before=JSON.stringify(S);window.KVPlan63.render(ctx);assert.equal(h.frames.length,0);
+ const a=A.querySelectorAll('.p63-daylink').find(a=>a.dataset.date!==h.model.currentDate),d=select(h,a);assert.equal(d.dataset.date,a.dataset.date);assert(d.scrolled);assert(d.querySelector('h2').focused);assert.equal(d.querySelector('h2').attrs.tabindex,'-1');
+ const month=A.querySelectorAll('.p63-month').at(-1);const june=select(h,month);assert.equal(june.dataset.date,'2027-06-01');assert(june.scrolled);assert(june.querySelector('h2').focused);
+ const week=A.querySelector('.p63-next-week'),afterWeek=select(h,week);assert(afterWeek.scrolled);assert(afterWeek.querySelector('h2').focused);
+ window.KVPlan63.render(ctx,afterWeek.dataset.date);assert.equal(h.frames.length,0);assert(!A.querySelector('.p63-day').querySelector('h2').focused);
+ window.location.hash='#plan63/2027-02-01';window.KVPlan63.render(ctx,'2027-02-01');assert.equal(h.frames.length,0);assert.equal(JSON.stringify(S),before);
+});
+test('previous/next retain their new navigation control focus for repeated keyboard activation, with heading fallback at the ends',()=>{
+ const h=fixture(),{window,A,ctx}=h;window.location.hash='#plan63/2027-06-28';window.KVPlan63.render(ctx,'2027-06-28');
+ let day=select(h,A.querySelector('.p63-next'));assert.equal(day.dataset.date,'2027-06-29');assert(A.querySelector('.p63-date-nav').scrolled);assert(A.querySelector('.p63-next').focused);assert(!day.querySelector('h2').focused);
+ day=select(h,A.querySelector('.p63-next'));assert.equal(day.dataset.date,'2027-06-30');assert.equal(A.querySelector('.p63-next'),null);assert(day.querySelector('h2').focused);
+ day=select(h,A.querySelector('.p63-prev'));assert.equal(day.dataset.date,'2027-06-29');assert(A.querySelector('.p63-prev').focused);
+});
+test('modified clicks, stale date intents and stale animation frames never steal focus or mutate progress',()=>{
+ const h=fixture(),{window,A,ctx,S}=h,before=JSON.stringify(S);window.KVPlan63.render(ctx);
+ const a=A.querySelector('.p63-next'),target=a.href.slice('#plan63/'.length);a.events.click?.({button:0,ctrlKey:true});window.location.hash=a.href;window.KVPlan63.render(ctx,target);assert.equal(h.frames.length,0);
+ const next=A.querySelector('.p63-next');next.events.click?.({button:0});window.location.hash='#settings';window.KVPlan63.decorate(ctx,'settings');window.location.hash=next.href;window.KVPlan63.render(ctx,next.dataset.date);assert.equal(h.frames.length,0);
+ const pending=A.querySelector('.p63-next');pending.events.click?.({button:0});window.location.hash=pending.href;window.KVPlan63.render(ctx,pending.dataset.date);const detached=A.querySelector('.p63-day');assert.equal(h.frames.length,1);window.KVPlan63.render(ctx,pending.dataset.date);h.flush();assert(!detached.scrolled&&!detached.querySelector('h2').focused);assert(!A.querySelector('.p63-day').querySelector('h2').focused);assert.equal(JSON.stringify(S),before);
 });
