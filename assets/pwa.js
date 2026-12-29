@@ -83,7 +83,7 @@ function check(force=false){
 }
 button.addEventListener('click',()=>{
  if(reg?.waiting&&!changed){
-  if(activating)return;
+  if(activating||!confirm('Обновление перезагрузит академию. Сохрани текущий ответ и черновики. Продолжить?'))return;
   activating=true;requestedActivation=true;button.disabled=true;
   const done=()=>{activating=false;button.disabled=false};
   const channel=new MessageChannel(),timeout=setTimeout(()=>{
@@ -97,7 +97,7 @@ button.addEventListener('click',()=>{
   reg.waiting.postMessage({type:'ACTIVATE'},[channel.port2]);
   return;
  }
- if(changed)location.reload();
+ if(changed&&confirm('Обновление перезагрузит академию. Сохрани текущий ответ и черновики. Продолжить?'))location.reload();
 });
 // Keep the current lesson and any unsaved input open until the user reloads.
 let previous=initial;

@@ -1,0 +1,7 @@
+{
+  "name": "kernvik-academy-browser-tests",
+  "private": true,
+  "description": "Isolated browser smoke checks for the Academy public shell",
+  "scripts": {"test:browser": "node --test tests/browser-pwa-smoke.cjs"},
+  "devDependencies": {"playwright": "1.62.1"}
+}
