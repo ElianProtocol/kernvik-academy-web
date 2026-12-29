@@ -13,7 +13,7 @@ LOCAL_DIRS = {'.git', 'node_modules', '__pycache__', '.pytest_cache', '.venv'}
 PRIVATE_NAME = re.compile(r'(academy-content\.json|academy-data\.js|\.env|\.sql$|\.kvbackup$)', re.I)
 PRIVATE_BANK = re.compile(
     r'(?:interview50|portfolio50|workshift50|coreaudit51|foundation51|socskills51|'
-    r'vaultaudit52|visual59|real60|train60|simulations47|exam49|academy-content|academy-data)'
+    r'vaultaudit52|visual59|visual65|glossary65|real60|train60|simulations47|exam49|academy-content|academy-data)'
     r'[^/]*\.json$', re.I)
 SECRET = re.compile(rb'sb_secret_[A-Za-z0-9_-]{20,}')
 JWT = re.compile(rb'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+')

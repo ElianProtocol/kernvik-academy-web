@@ -1,0 +1,33 @@
+.g65-term {
+  cursor: help;
+  text-decoration: underline dotted;
+  text-decoration-thickness: .075em;
+  text-underline-offset: .21em;
+  text-decoration-color: var(--r64-accent,var(--study64-accent,var(--accent,#66bba9)));
+  text-decoration-skip-ink: auto;
+  border-radius: .16em;
+}
+.g65-term:hover,.g65-term:focus-visible {
+  outline: 2px solid var(--r64-accent,var(--study64-accent,var(--accent,#66bba9)));
+  outline-offset: 3px;
+  background: color-mix(in srgb,var(--r64-accent,var(--study64-accent,#66bba9)) 14%,transparent);
+}
+.g65-dialog {
+  box-sizing: border-box;
+  width: min(440px,calc(100vw - 32px));
+  max-width: 100%;
+  max-height: 85dvh;
+  overflow: auto;
+  border: 1px solid var(--study64-line,var(--border,#46616c));
+  border-radius: 18px;
+  color: var(--study64-text,var(--text,#e6eff5));
+  background: var(--study64-surface,var(--panel,#18242d));
+  box-shadow: 0 16px 70px #0005;
+  padding: clamp(18px,4vw,27px);
+  text-align: left;
+}
+.g65-dialog::backdrop {background:#0b1528a6}
+.g65-dialog small {font-size:.76rem;letter-spacing:.07em;color:var(--study64-muted,var(--muted,#a9bdcc));text-transform:uppercase}
+.g65-dialog h2 {margin:.3em 0 .65em;line-height:1.2;font-size:1.4rem;overflow-wrap:anywhere}
+.g65-dialog p {font-size:1.05rem;line-height:1.65;margin:0 0 1.15em;overflow-wrap:anywhere}
+.g65-dialog button {min-height:44px;width:100%;margin:0;font:inherit}
