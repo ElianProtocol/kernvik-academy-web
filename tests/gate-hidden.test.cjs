@@ -15,7 +15,7 @@ function boot({initial=session(),online=true,selected=false,failImport=false,net
  const CACHE={clear:async()=>stats.clear++,exists:async()=>true,load:async()=>{stats.loads++;return cacheLoad?cacheLoad(stats.loads):cacheRaw},save:async(owner,pw,raw)=>stats.saves.push({owner,pw,raw})};
  const v=()=>true;
  const context={window:null,document:{querySelector:get,querySelectorAll:()=>[],createElement:()=>elt()},localStorage,navigator:{onLine:online,locks:{request:async(n,f)=>f()},serviceWorker:{controller:{postMessage:m=>stats.marks.push(m.type)}}},location:{reload:()=>stats.reloads++,pathname:'/academy/'},confirm:()=>true,AbortController,TextEncoder,crypto:{subtle:{digest:async()=>Uint8Array.from(Buffer.from(digest,'hex')).buffer}},setTimeout,clearTimeout,console,
-  KVPrivateCache:CACHE,KVLearn60:{valid:x=>x?.tools?.length===20},KVTrain60:{valid:x=>x?.complete===true,complete:x=>x?.complete===true},KVVisual59:{valid:x=>x?.complete===true,complete:x=>x?.complete===true},KVCoreAudit51:{valid:x=>x?.valid===true},KVFoundation51:{valid:x=>x?.valid===true},KVSocSkills51:{valid:x=>x?.valid===true},KVInterview50:{valid:x=>x?.valid===true},KVPortfolio50:{valid:x=>x?.valid===true},KVWorkshift50:{valid:x=>x?.valid===true},KVSimulations:{valid:x=>x?.valid===true,prepare:prepare|| (async x=>x)},KV45:{valid:v,valid46:v,validSys46:v},KVCDC:{valid:v},KVHomelab:{valid:v},KVCareer:{valid:v},KVWork:{validCompany31:v,validVideos31:v,sysValid30:v,sysValid:v,valid23:v,basicOK:v},KVDstu:{valid:v,readable:v},KVNotes:{check:async()=>186,validAudit52:x=>x?.valid===true},
+  KVPrivateCache:CACHE,KVLearn60:{valid:x=>x?.tools?.length===20},KVTrain60:{valid:x=>x?.complete===true,complete:x=>x?.complete===true},KVVisual59:{valid:x=>x?.complete===true,complete:x=>x?.complete===true},KVVisual65:{valid:x=>x?.valid===true},KVGlossary65:{valid:x=>x?.valid===true},KVCoreAudit51:{valid:x=>x?.valid===true},KVFoundation51:{valid:x=>x?.valid===true},KVSocSkills51:{valid:x=>x?.valid===true},KVInterview50:{valid:x=>x?.valid===true},KVPortfolio50:{valid:x=>x?.valid===true},KVWorkshift50:{valid:x=>x?.valid===true},KVSimulations:{valid:x=>x?.valid===true,prepare:prepare|| (async x=>x)},KV45:{valid:v,valid46:v,validSys46:v},KVCDC:{valid:v},KVHomelab:{valid:v},KVCareer:{valid:v},KVWork:{validCompany31:v,validVideos31:v,sysValid30:v,sysValid:v,valid23:v,basicOK:v},KVDstu:{valid:v,readable:v},KVNotes:{check:async()=>186,validAudit52:x=>x?.valid===true},
   KVMigration:{hasSelected:()=>selectedFile,renderImport(){},applySelected:async()=>{stats.apply++;if(failImport)throw Error('wrong archive');selectedFile=false;return {keys:1,snapshots:0}}},
   addEventListener:(name,f)=>listeners.set(name,[...(listeners.get(name)||[]),f]),
   fetch:async(url)=>{stats.fetches.push(url);if(network==='down')throw new TypeError('no network');let data;
@@ -89,3 +89,21 @@ test('missing or partial visual bank never replaces complete encrypted study mat
 });
 
 test('missing or partial 6.0 banks retain old ciphertext and old course',async()=>{for(const fresh of [{...freshMedia,real60:undefined},{...freshMedia,real60:{tools:[{}]}},{...freshMedia,train60:undefined}]){const t=boot({media:fresh});await t.get('#gate-unlock').onsubmit(submit());assert.equal(t.stats.opened.length,1);assert.equal(t.stats.opened[0].payload.media.label,'old');assert.equal(t.stats.saves.length,0);assert.equal(t.stats.clear,0)}});
+
+test('optional visual65 chapters: old copy remains usable, valid new media mounts, invalid bank never replaces encrypted material',async()=>{
+ for(const bank of [undefined,{valid:true},{valid:false}]){
+  const media={...freshMedia};if(bank!==undefined)media.visual65=bank;
+  const t=boot({media});await t.get('#gate-unlock').onsubmit(submit());assert.equal(t.stats.opened.length,1);
+  assert.equal(t.stats.opened[0].payload.media.label,bank?.valid===false?'old':'fresh');
+  assert.equal(t.stats.saves.length,0);assert.equal(t.stats.clear,0);
+ }
+});
+
+test('new private glossary is additive and present malformed bank cannot replace an encrypted copy',async()=>{
+ for(const glossary65 of [undefined,{valid:true},{valid:false}]){
+  const media={...freshMedia,visual65:{valid:true}};if(glossary65!==undefined)media.glossary65=glossary65;
+  const t=boot({media});await t.get('#gate-unlock').onsubmit(submit());assert.equal(t.stats.opened.length,1);
+  assert.equal(t.stats.opened[0].payload.media.label,glossary65?.valid===false?'old':'fresh');
+  assert.equal(t.stats.saves.length,0);assert.equal(t.stats.clear,0);
+ }
+});

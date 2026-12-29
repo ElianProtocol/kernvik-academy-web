@@ -32,7 +32,7 @@ function walk(dir,base=''){const out=[];for(const e of fs.readdirSync(dir,{withF
 test('private banks and credentials are not accidentally staged in the public tree',()=>{
  const files=walk(ROOT);
  for(const name of files){
-  assert(!/(?:^|\/)[^/]*(?:interview50|portfolio50|workshift50|coreaudit51|foundation51|socskills51|vaultaudit52|visual59|real60|train60|simulations47|exam49|academy-content|academy-data)[^/]*\.json$/i.test(name),'private data-shaped JSON must not be in public tree: '+name);
+  assert(!/(?:^|\/)[^/]*(?:interview50|portfolio50|workshift50|coreaudit51|foundation51|socskills51|vaultaudit52|visual59|visual65|glossary65|real60|train60|simulations47|exam49|academy-content|academy-data)[^/]*\.json$/i.test(name),'private data-shaped JSON must not be in public tree: '+name);
   assert(!/(?:^|\/)(?:\.env(?:\.[^/]+)?|[^/]+\.sql)$/i.test(name),'private or server data file in public tree: '+name);
   if(!name.startsWith('assets/')||!name.endsWith('.js'))continue;
   const s=get(name);assert(!/sb_secret_[A-Za-z0-9_-]{20,}/.test(s),'secret key pattern in '+name);
