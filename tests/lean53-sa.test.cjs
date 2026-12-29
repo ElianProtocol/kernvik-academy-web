@@ -77,16 +77,43 @@ test('missing/invalid guide and old offline data never hide the original reading
   assert.ok(deepVisible(r,'Старый текст 0'),bad);assert.equal(h.saves(),0,bad);
  }
 });
-test('practice and explicit grade still write only their stable keys, never inferred credit',()=>{
- const h=harness(model());h.render(0);
- const forms=all(h.A,n=>n.tagName==='FORM');assert.equal(forms.length,2);
- forms[0].children.find(n=>n.tagName==='INPUT').value='old-answer';forms[0].onsubmit({preventDefault(){}});
- forms[1].children.find(n=>n.tagName==='INPUT').value='new-answer';forms[1].onsubmit({preventDefault(){}});
- assert.equal(h.S.meta.sysadmin[0].practice,true);assert.equal(h.S.meta.sysadmin[0].practice30,true);
+test('theory and explicit grade write only their stable keys; retired marks remain unchanged',()=>{
+ const h=harness(model());h.S.meta.sysadmin[0].practice30=true;
+ const {practice,practice30}=h.S.meta.sysadmin[0];h.S.meta.sysLab30={0:{0:true}};h.S.meta.sysDrills30={subnets:5};h.render(0);
+ assert.equal(all(h.A,n=>n.tagName==='FORM'||n.tagName==='INPUT').length,0);
  assert.equal(h.window.KVWork.sysStats(h.S).complete(0),false);
  byText(h.A,'Верно 2')[0].onclick();
  assert.equal(h.S.meta.sysadmin[0].q2,true);assert.equal(h.window.KVWork.sysStats(h.S).complete(0),true);
- assert.equal(h.S.meta.english.basic0_0,1);assert.equal(h.saves(),3);
+ assert.equal(h.S.meta.sysadmin[0].practice,practice);assert.equal(h.S.meta.sysadmin[0].practice30,practice30);
+ assert.deepEqual(h.S.meta.sysLab30,{0:{0:true}});assert.deepEqual(h.S.meta.sysDrills30,{subnets:5});
+ assert.equal(h.S.meta.english.basic0_0,1);assert.equal(h.saves(),1);
+});
+test('retired simulation no longer blocks legacy and expanded lesson completion and never writes marks',()=>{
+ for(const old of [true,false]){
+  const media=model();if(old)delete media.sysadmin30;
+  const h=harness(media);h.S.meta.sysadmin[0]={read:true,q0:true,q1:true,q2:true};
+  h.S.meta.sysadmin[36]={read:true,...Object.fromEntries(Array.from({length:15},(_,j)=>['q'+j,true]))};
+  const before=JSON.stringify(h.S);
+  assert(h.window.KVWork.sysStats(h.S).complete(0));
+  if(!old){assert(h.window.KVWork.sysStats(h.S).complete(36));assert.equal(h.window.KVWork.sysStats(h.S).keys(36).length,16)}
+  h.render(0);assert.ok(byText(h.A,'✓ Урок завершён. Прогресс сохранён.').length);
+  assert.equal(all(h.A,n=>n.tagName==='FORM').length,0);assert.equal(JSON.stringify(h.S),before);assert.equal(h.saves(),0);
+ }
+});
+test('all expanded and fallback routes exclude active simulators, keep worked examples, links and theory',()=>{
+ const media=model(),retired=/#sysadmin\/(?:lab-|labs|drills|subnets|permissions)|#(?:career|company|homelab|train60|practice56)/;
+ for(const old of [false,true]){
+  const m=structuredClone(media);if(old)delete m.sysadmin30;const h=harness(m);
+  const routes=['','map','labs','drills','subnets','permissions','lab-0',...Array.from({length:old?9:12},(_,i)=>(old?'module-':'track-')+i),...Array.from({length:old?36:130},(_,i)=>'lesson-'+i)];
+  const before=JSON.stringify(h.S);
+  for(const id of routes){
+   h.window.KVWork.sysadmin(h.A,h.S,()=>assert.fail('read-only render'),id);
+   assert.equal(all(h.A,n=>n.tagName==='FORM'||n.tagName==='INPUT').length,0,id);
+   assert.equal(all(h.A,n=>n.tagName==='A'&&retired.test(n.href)).length,0,id);
+   if(id.startsWith('lesson-')){assert.ok(find(h.A,'sa-reading'),id);assert.ok(byText(h.A,'Разобранные примеры').length,id);}
+  }
+  assert.equal(JSON.stringify(h.S),before);assert.equal(h.saves(),0);
+ }
 });
 
 test('legacy IT English context and quiz remain visible; only duplicate grammar folds with validated A0',()=>{

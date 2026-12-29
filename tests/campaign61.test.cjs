@@ -50,9 +50,9 @@ test('rank thresholds and max rank are stable; unknown data does not award badge
  const w=env(),api=w.KVCampaign61;assert.equal(api.rankOf(249).remaining,1);assert.equal(api.rankOf(250).level,2);assert.equal(api.rankOf(18000).next,null);
  const {ctx,m}=fixture(w);ctx.practice={available:false};const a=api.model(ctx,m,now);assert.equal(a.badges.filter(b=>b.earned).length,0);assert.equal(a.badges.find(b=>b.id==='05').n,null);
 });
-test('both entrypoints and route patch connect campaign to protected UI, with no new persistent data',()=>{
+test('both entrypoints retain historical campaign code; retired hash resolves to theory route without persistence',()=>{
  const html=fs.readFileSync(require.resolve('../index.html'),'utf8');assert.equal(html,fs.readFileSync(require.resolve('../watchlist.html'),'utf8'));assert(html.indexOf('assets/campaign61.js')<html.indexOf('assets/gate.js'));
  const window={};vm.runInNewContext(src('integrated.js'),{window,URL});const out=window.KVIntegrated.patchAcademy('const routes={home:renderHome,other:renderOther,}; const C=window.COURSE,A=1;');
- assert.match(out,/campaign61:id=>window\.KVCampaign61.render/);assert.match(src('ux35.js'),/KVCampaign61\?\.organizeHome/);
+ assert.match(out,/campaign61:id=>window\.KVCampaign61.render/);assert.equal(window.KVIntegrated.retiredRoute('#campaign61'),'path62');assert.equal(window.KVIntegrated.retiredRoute('#campaign61/awards'),'path62');assert.equal(window.KVIntegrated.retiredRoute('#path62'),null);assert.match(src('integrated.js'),/function render\(\)\{window\.KVIntegrated.normalizeStudyRoute\(\)/);
  assert.doesNotMatch(src('campaign61.js'),/localStorage|sessionStorage|indexedDB|fetch\(|\.save\(|setInterval\(/);
 });

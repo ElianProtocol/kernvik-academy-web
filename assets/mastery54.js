@@ -55,7 +55,7 @@ function model(ctx,now=Date.now()){
   if(passed)direct.add('i'+i);else direct.delete('i'+i);
   rows['i'+i]={id:'i'+i,title:l.title,route:route('i'+i),read:null,passed,passDate:passed&&r?.pass===true?dateOf(r.date,now):null,practiceMarks:0,practiceTotal:0,labs:[],recall:[],gap:weak.has('i'+i)||r?.pass===false&&integer(r.attempts,1,1000000)};
  }
- for(let i=0;i<Math.min(130,sa.length);i++){const l=sa[i],marks=S.meta?.sysadmin?.[i];if(!txt(l?.title,200))continue;const k='s'+i,passed=['read','practice',...Array.from({length:i<36?3:15},(_,j)=>'q'+j)].every(k=>marks?.[k]===true);if(passed)direct.add(k);else direct.delete(k);
+ for(let i=0;i<Math.min(130,sa.length);i++){const l=sa[i],marks=S.meta?.sysadmin?.[i];if(!txt(l?.title,200))continue;const k='s'+i,passed=['read',...Array.from({length:i<36?3:15},(_,j)=>'q'+j)].every(k=>marks?.[k]===true);if(passed)direct.add(k);else direct.delete(k);
   rows[k]={id:k,title:l.title,route:route(k),read:marks?.read===true,passed,passDate:null,practiceMarks:Number(marks?.practice===true)+Number(i<36&&marks?.practice30===true),practiceTotal:i<36&&Array.isArray(m.sysadmin30?.lessons)?2:1,labs:[],recall:[],gap:weak.has(k)};
  }
  if(core?.valid?.(map)===true)try{covered=core.analyze(map,[...direct],[...weak])}catch{covered=null}

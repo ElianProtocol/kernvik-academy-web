@@ -1,11 +1,17 @@
 # KERNVIK Security Academy
 
-[![Release](https://img.shields.io/badge/release-6.5-24c79b?style=flat-square&labelColor=132631)](https://github.com/ElianProtocol/kernvik-academy-web/blob/main/docs/release-history.md)
+[![Release](https://img.shields.io/badge/release-6.6-24c79b?style=flat-square&labelColor=132631)](https://github.com/ElianProtocol/kernvik-academy-web/blob/main/docs/release-history.md)
 [![Academy integrity](https://github.com/ElianProtocol/kernvik-academy-web/actions/workflows/academy-integrity.yml/badge.svg)](https://github.com/ElianProtocol/kernvik-academy-web/actions)
 
 **Персональная учебная PWA по информационной безопасности и системному администрированию.** Проект разработан для собственных занятий и практической инженерии; не коммерческая образовательная платформа.
 
 > Репозиторий содержит публичную клиентскую оболочку. Учебные данные и личный прогресс не входят в текущую открытую сборку. Доступ к кабинету ограничен аккаунтом владельца; публичная демонстрация закрытых уроков не предоставляется.
+
+## Версия 6.6 — Теория и запоминание
+
+- Единый учебный путь без обязательных виртуальных лабораторий.
+- Чистое меню, поиск и план; упражнения по настоящим инструментам выполняются на собственном ПК.
+- Сохранены уроки, схемы, словарь, карточки, контрольные вопросы и прежние отметки.
 
 ## Версия 6.5 — Учиться по пунктам
 

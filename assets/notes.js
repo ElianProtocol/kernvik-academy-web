@@ -60,17 +60,17 @@ async function render(ctx){
  for(const n of records)for(const m of (n.body+'\n'+personal(n)).matchAll(wiki)){const target=resolve(m[1].trim());if(target&&target!==n){target.incoming.add(n);n.out.add(target)}}
  const lesson=n=>C.lessons.find(l=>l.id===n.lesson);
  const lessonState=n=>lessonDone(lesson(n))?'done':S.lessons[n.lesson]||personal(n).trim()?'active':'idle';
- const tasks=m=>[...lessonsOf(m.id).map(lessonDone),labDone(labOf(m.id)),examDone(m)];
- const branch=m=>moduleDone(m)?'done':tasks(m).some(Boolean)||records.some(n=>n.module===m.id&&n.lesson&&lessonState(n)==='active')?'active':'idle';
+ const tasks=m=>[...lessonsOf(m.id).map(lessonDone),examDone(m)];
+ const branch=m=>tasks(m).every(Boolean)?'done':tasks(m).some(Boolean)||records.some(n=>n.module===m.id&&n.lesson&&lessonState(n)==='active')?'active':'idle';
  const state=n=>{
   if(n.lesson)return lessonState(n);
   if(isMod(n))return branch(C.modules[n.module-1]);
-  if(isLab(n))return labDone(labOf(n.module))?'done':S.labs[n.module]?'active':'idle';
+  if(isLab(n))return 'reference';
   const ls=[...n.out].filter(x=>x.lesson);
   if(isConcept(n)&&ls.length&&ls.every(x=>lessonDone(lesson(x))))return 'done';
   return personal(n).trim()||ls.some(x=>lessonDone(lesson(x)))?'active':'idle'
  };
- const badge=s=>({done:'✓ Пройдено',active:'В процессе',idle:'Впереди'})[s];
+ const badge=s=>({done:'✓ Пройдено',active:'В процессе',idle:'Впереди',reference:'Материал для ПК'})[s];
  const link=(n,t)=>'<a class="kn-link '+state(n)+'" href="'+url(n)+'">'+e(t||n.title)+'</a>';
  const chips=list=>'<div class="kn-chips">'+[...list].map(n=>link(n)).join('')+'</div>';
  const node=n=>'<a class="kn-node '+state(n)+'" href="'+url(n)+'"><i></i><span>'+e(n.title)+'</span><small>'+badge(state(n))+'</small></a>';
@@ -102,11 +102,11 @@ async function render(ctx){
  if(page==='map'){
   returnTo='#notes/map';
   const cards=C.modules.map(m=>{const done=tasks(m).filter(Boolean).length,total=tasks(m).length;return '<a class="kn-branch '+branch(m)+'" href="#notes/b'+m.id+'"><i></i><div class="kn-line"><small>Модуль '+m.id+'</small><small>'+done+' / '+total+'</small></div><strong>'+e(m.title)+'</strong><div class="kn-track">'+tasks(m).map(x=>'<b class="'+(x?'done':'')+'"></b>').join('')+'</div><small>'+badge(branch(m))+' ↗</small></a>'});
-  paint('<div class="kn-line kn-legend"><span>Уроки · практика · экзамен</span><span class="active">● В процессе</span><span class="done">✓ Пройдено</span></div><div class="kn-board"><a class="kn-root" href="'+url(records.find(n=>n.name==='Старт'))+'">Моя академия · '+C.modules.filter(moduleDone).length+' / '+C.modules.length+'</a><div class="kn-tree">'+[0,3,6].map(i=>'<div class="kn-limb">'+cards.slice(i,i+3).join('')+'</div>').join('')+'</div></div><div class="kn-line"><h2>Быстрый доступ</h2><a href="#notes/all">Все '+records.length+' →</a></div>'+chips(records.filter(n=>['Журнал ошибок','Очередь повторения','Календарь на 26 недель','ВКР — журнал регистрации 1С','Вопросы собеседования'].includes(n.name))));
+  paint('<div class="kn-line kn-legend"><span>Уроки · экзамен</span><span class="active">● В процессе</span><span class="done">✓ Пройдено</span></div><div class="kn-board"><a class="kn-root" href="'+url(records.find(n=>n.name==='Старт'))+'">Моя академия · '+C.modules.filter(m=>branch(m)==='done').length+' / '+C.modules.length+'</a><div class="kn-tree">'+[0,3,6].map(i=>'<div class="kn-limb">'+cards.slice(i,i+3).join('')+'</div>').join('')+'</div></div><div class="kn-line"><h2>Быстрый доступ</h2><a href="#notes/all">Все '+records.length+' →</a></div>'+chips(records.filter(n=>['Журнал ошибок','Очередь повторения','Календарь на 26 недель','ВКР — журнал регистрации 1С','Вопросы собеседования'].includes(n.name))));
  }else if(/^b[1-9]$/.test(page)){
   returnTo='#notes/'+page;
   const m=C.modules[+page.slice(1)-1],part=records.filter(n=>n.module===m.id),mod=part.find(isMod);
-  paint('<a href="#notes/map">← Все ветки</a><h2>'+e(m.title)+'</h2><div class="kn-line">'+link(mod,'Обзор модуля')+'<span class="'+branch(m)+'">'+badge(branch(m))+'</span></div><div class="kn-path">'+part.filter(n=>n.lesson).map(n=>'<div class="kn-step">'+node(n)+chips([...n.out].filter(isConcept))+'</div>').join('')+node(part.find(isLab))+'<a class="kn-node '+(examDone(m)?'done':'idle')+'" href="#exam/'+m.id+'"><i></i>Экзамен модуля <small>'+(examDone(m)?'✓ Сдан':'Перейти →')+'</small></a></div>');
+  paint('<a href="#notes/map">← Все ветки</a><h2>'+e(m.title)+'</h2><div class="kn-line">'+link(mod,'Обзор модуля')+'<span class="'+branch(m)+'">'+badge(branch(m))+'</span></div><div class="kn-path">'+part.filter(n=>n.lesson).map(n=>'<div class="kn-step">'+node(n)+chips([...n.out].filter(isConcept))+'</div>').join('')+(part.find(isLab)?'<h3>Справочно · практика на ПК</h3>'+node(part.find(isLab)):'')+'<a class="kn-node '+(examDone(m)?'done':'idle')+'" href="#exam/'+m.id+'"><i></i>Экзамен модуля <small>'+(examDone(m)?'✓ Сдан':'Перейти →')+'</small></a></div>');
  }else if(page==='all'){
   returnTo='#notes/all';
   const groups=[...new Set(records.map(n=>n.group))];
@@ -115,8 +115,8 @@ async function render(ctx){
   host.querySelector('input').oninput=ev=>{query=ev.target.value;results()};host.querySelector('select').onchange=ev=>{folder=ev.target.value;results()};results()
  }else{
   const n=records.find(x=>'n'+x.id===page);if(!n){location.hash='notes/map';return}
-  const action=n.lesson?'lesson/'+n.lesson:isLab(n)?'lab/'+n.module:null;
-  paint('<div class="kn-line"><a href="'+returnTo+'">← Вернуться</a>'+(n.module?'<a href="#notes/b'+n.module+'">Ветка '+n.module+' →</a>':'')+'</div><div class="kn-reader"><article class="card flat"><div class="eyebrow">'+e(n.group.slice(5))+'</div><h2>'+e(n.title)+'</h2>'+(action?'<a class="btn primary" href="#'+action+'">'+(n.lesson?'Перейти к уроку':'Открыть практику')+' →</a>':'')+field(n)+body(n)+'<button class="kn-export">Скачать .md</button></article><aside><h3>Связи</h3>'+chips(n.out)+'<h3>Ссылаются сюда · '+n.incoming.size+'</h3>'+chips(n.incoming)+'</aside></div>');
+  const action=n.lesson?'lesson/'+n.lesson:null;
+  paint('<div class="kn-line"><a href="'+returnTo+'">← Вернуться</a>'+(n.module?'<a href="#notes/b'+n.module+'">Ветка '+n.module+' →</a>':'')+'</div><div class="kn-reader"><article class="card flat"><div class="eyebrow">'+e(n.group.slice(5))+'</div><h2>'+e(n.title)+'</h2>'+(action?'<a class="btn primary" href="#'+action+'">Перейти к уроку →</a>':isLab(n)?'<p class="muted">Справочный конспект для самостоятельной практики на ПК. Текст, личные записи и вложения сохранены; выполнять задания на сайте для зачёта не требуется.</p>':'')+field(n)+body(n)+'<button class="kn-export">Скачать .md</button></article><aside><h3>Связи</h3>'+chips(n.out)+'<h3>Ссылаются сюда · '+n.incoming.size+'</h3>'+chips(n.incoming)+'</aside></div>');
   bindCommon();
   const area=host.querySelector('textarea'),preview=host.querySelector('.kn-preview');
   function showLinks(){preview.innerHTML=inline(area.value).replaceAll('\n','<br>')}

@@ -5,6 +5,7 @@ class Node{
  constructor(tag){this.tagName=tag;this.children=[];this.attrs={};this.events={};this.dataset={};this.className='';this._text='';this.open=false;this.isConnected=true}
  set textContent(v){this._text=String(v);this.children=[]}get textContent(){return this._text+this.children.map(n=>n.textContent).join(' ')}
  append(...nodes){for(const n of nodes){n.parent=this;this.children.push(n)}}
+ prepend(...nodes){for(const n of nodes)n.parent=this;this.children.unshift(...nodes)}
  replaceChildren(){for(const n of this.children)n.disconnect();this.children=[];this._text=''}
  disconnect(){this.isConnected=false;for(const n of this.children)n.disconnect()}
  setAttribute(k,v){this.attrs[k]=String(v)}addEventListener(k,f){this.events[k]=f}scrollIntoView(options){this.scrolled=options||true}focus(options){this.focused=options||true}
@@ -68,4 +69,9 @@ test('modified clicks, stale date intents and stale animation frames never steal
  const a=A.querySelector('.p63-next'),target=a.href.slice('#plan63/'.length);a.events.click?.({button:0,ctrlKey:true});window.location.hash=a.href;window.KVPlan63.render(ctx,target);assert.equal(h.frames.length,0);
  const next=A.querySelector('.p63-next');next.events.click?.({button:0});window.location.hash='#settings';window.KVPlan63.decorate(ctx,'settings');window.location.hash=next.href;window.KVPlan63.render(ctx,next.dataset.date);assert.equal(h.frames.length,0);
  const pending=A.querySelector('.p63-next');pending.events.click?.({button:0});window.location.hash=pending.href;window.KVPlan63.render(ctx,pending.dataset.date);const detached=A.querySelector('.p63-day');assert.equal(h.frames.length,1);window.KVPlan63.render(ctx,pending.dataset.date);h.flush();assert(!detached.scrolled&&!detached.querySelector('h2').focused);assert(!A.querySelector('.p63-day').querySelector('h2').focused);assert.equal(JSON.stringify(S),before);
+});
+
+test('real PC guide is presented as instructions and preserves exact date return',()=>{
+ const {window,model,A,ctx,S}=fixture(),before=JSON.stringify(S),day=model.days[1];const b={kind:'practice',title:'Real check',route:'real60/linux-terminal',minutes:60,state:'planned',description:'Use your own test files.',requiresPC:true,offline:true};Object.assign(day,{kind:'pc',title:'PC day',blocks:[b],minimumBlocks:[b],next:b,total:60,minimum:60});
+ window.location.hash='#plan63/'+day.date;window.KVPlan63.render(ctx,day.date);const next=A.querySelector('.p63-continue');assert.equal(next.href,'#real60/linux-terminal');assert.match(next.textContent,/Открыть инструкцию/);assert.match(A.querySelector('.p63-day').textContent,/Реальный ПК/);next.events.click({button:0});for(const a of A.querySelectorAll('a'))assert(!/^#(?:study|homelab|exam49|portfolio50|interview50|workshift50)/.test(a.href));A.replaceChildren();window.location.hash=next.href;window.KVPlan63.decorate(ctx,'real60/linux-terminal');assert.equal(A.querySelector('.p63-return').querySelector('a').href,'#plan63/'+day.date);assert.equal(JSON.stringify(S),before);
 });

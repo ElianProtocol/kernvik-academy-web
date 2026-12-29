@@ -16,14 +16,18 @@ function valid(m){
  return [...ids].every(visit)
 }
 function idSet(v){return new Set(v&&typeof v!=='string'&&typeof v[Symbol.iterator]==='function'?[...v].filter(x=>typeof x==='string'&&expected.includes(x)):[])}
+function saTheoryDone(S,i){
+ if(!Number.isInteger(i)||i<0||i>=130)return false;
+ const marks=S?.meta?.sysadmin?.[i];
+ return ['read',...Array.from({length:i<36?3:15},(_,j)=>'q'+j)].every(k=>marks?.[k]===true)
+}
 function completed(ctx){
  const C=ctx?.C,S=ctx?.S,result=[];
  for(const l of C?.lessons||[])if(Number.isInteger(l?.id)&&l.id>=1&&l.id<=38){let pass=false;try{pass=typeof ctx.lessonDone==='function'?ctx.lessonDone(l)===true:S?.lessons?.[l.id]?.pass===true}catch{}if(pass)result.push('i'+l.id)}
- // The native SysAdmin completion model requires explicit read, practice, and
- // every graded q-slot (3 legacy or 15 extended questions), even if the course
- // material itself is temporarily unavailable on an old encrypted cache.
- let stats;try{stats=root.KVWork?.sysStats?.(S)}catch{};
- for(let i=0;i<130;i++){const marks=S?.meta?.sysadmin?.[i];const keys=['read','practice',...Array.from({length:i<36?3:15},(_,j)=>'q'+j)];let done=keys.every(k=>marks?.[k]===true);if(stats?.expanded&&typeof stats.complete==='function')try{done=stats.complete(i)===true}catch{}if(done)result.push('s'+i)}
+ // A lesson is passed by explicit reading and every existing graded q-slot,
+ // even on an older offline copy. Historical simulator flags remain untouched
+ // and are not a prerequisite for theory credit or cross-course coverage.
+ for(let i=0;i<130;i++)if(saTheoryDone(S,i))result.push('s'+i)
  return result
 }
 function weak(ctx){const S=ctx?.S||{},ids=new Set();for(let i=1;i<=38;i++){const l=S.lessons?.[i];if(l?.pass!==true&&Number(l?.attempts)>0)ids.add('i'+i)}for(const [k,v] of Object.entries(S.memory?.checks||{})){const m=/^(\d+):[0-9]$/.exec(k);if(m&&+m[1]>0&&+m[1]<=38&&v?.lastOK===false&&Number(v.total)>0)ids.add('i'+m[1])}// The latest submitted practice exam in each role can suggest revision, but
@@ -49,5 +53,5 @@ function analyze(mapping,completedLessonIds,weakLessonIds){
  const recommendations=skills.filter(s=>s.status==='ready').sort((a,b)=>priority(b)-priority(a)||a.title.localeCompare(b.title,'ru')).slice(0,12).map(x=>x.id);
  return {skills,lessons,summary,recommendations,review}
 }
-const api={valid,analyze,completed,weak,expected:[...expected]};root.KVKnowledge49Core=api;if(typeof module==='object'&&module.exports)module.exports=api;
+const api={valid,analyze,completed,saTheoryDone,weak,expected:[...expected]};root.KVKnowledge49Core=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

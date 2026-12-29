@@ -53,8 +53,8 @@ test('entrypoint moves original buttons intact after reset decorator; all existi
 });
 test('real settings routes, actual account and focus controls; no password duplication or readiness claim',()=>{
  const t=setup();t.render();const root=t.A.querySelector('.settings53');const paths=walk(root).filter(x=>x.tagName==='A').map(x=>x.href);
- for(const route of ['hub/style','pro/style','study','readiness50','ready','study/offline','pro/device','watchlist','hub/backup'])assert.ok(paths.includes('#'+route),route);
- assert.ok(!walk(root).some(x=>x.tagName==='INPUT'&&x.type==='password'));assert.ok(text(root).includes('Готовность копии не проверена'));
+ for(const route of ['hub/style','pro/style','plan63','ready','study/offline','pro/device','watchlist','hub/backup'])assert.ok(paths.includes('#'+route),route);
+ assert.ok(!paths.includes('#study'));assert.ok(!paths.includes('#readiness50'));assert.ok(!walk(root).some(x=>x.tagName==='INPUT'&&x.type==='password'));assert.ok(text(root).includes('Готовность копии не проверена'));
  byText(root,'Управление аккаунтом и синхронизацией').click();assert.equal(t.calls.modal,1);
  const b=root.querySelector('.settings53-focus');b.click();assert.equal(b.getAttribute('aria-pressed'),'true');assert.equal(t.body.classList.contains('kv35-focus'),true);
  t.navigator.onLine=false;t.events.offline();assert.ok(text(root).includes('Сеть недоступна. Готовность копии не проверена.'));

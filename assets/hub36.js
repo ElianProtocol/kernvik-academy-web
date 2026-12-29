@@ -46,8 +46,8 @@ function render(ctx,id=''){
  clearInterval(clock);
  const {A,C,S,save,lessonDone,exportProgress}=ctx;
  A.replaceChildren();const root=div(A,'dash20 hub36'),head=div(root,'card box36');
- e(head,'div','KERNVIK  /  '+(window.KVRelease?.version||''),'eyebrow');e(head,'h1','Мой маршрут');
- const nav=row(head);for(const [key,name] of pages)link(nav,name,'hub'+(key?'/'+key:''),id===key);
+ e(head,'div','KERNVIK  /  '+(window.KVRelease?.version||''),'eyebrow');e(head,'h1',id==='style'?'Акцент темы':id==='backup'?'Резервные копии':'Мой маршрут');
+ const nav=row(head);for(const [key,name] of (['style','backup'].includes(id)?pages.filter(([k])=>['style','backup'].includes(k)):pages))link(nav,name,'hub'+(key?'/'+key:''),id===key);
  const warn=e(head,'p','','warn36');warn.setAttribute('role','status');
  let v=prefs(S);const commit=(key,fn)=>{const ok=window.KVWork.commitSection(S,save,key,fn);warn.textContent=ok?'':'Не сохранено. Повтори действие или сделай резервную копию.';return ok},write=patch=>{if(!commit('hub36',d=>Object.assign(d,patch)))return false;v=prefs(S);theme(S);return true};
  const again=()=>render(ctx,id),role=v.role==='sa'?'sa':'ib',roles=[['ib','SOC L1'],['sa','Junior SysAdmin']];
@@ -76,8 +76,7 @@ function render(ctx,id=''){
  if(id==='style'){
   const box=section(root,'Твоя главная'),bar=row(box);
   select(bar,'Акцент',[['mint','Мята'],['blue','Океан'],['iris','Ирис']],v.tint||'mint',x=>{if(!write({tint:x}))bar.querySelector('select').value=v.tint||'mint'});
-  select(bar,'Первый курс',[['sysadmin','Сисадминство'],['english','Английский'],['ib','ИБ']],v.first||'sysadmin',x=>{if(!write({first:x}))bar.querySelectorAll('select')[1].value=v.first||'sysadmin'});
-  for(const [k,name] of [['compact','Компактная главная'],['hideStats','Скрыть статистику на главной']]){const l=e(box,'label',null,'toggle36'),c=e(l,'input');c.type='checkbox';c.checked=!!v[k];c.onchange=()=>{if(!write({[k]:c.checked}))c.checked=!!v[k]};l.append(name)}
+  e(box,'p','Акцент применяется во всех учебных разделах. Путь обучения и прогресс не меняются.');
   link(row(box),'Открыть главную','home',true);return
  }
  if(id==='backup'){

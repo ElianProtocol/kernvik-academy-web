@@ -171,48 +171,26 @@ function ready(A,backup,{C}={}){
     copyOpened=true;
     row('Зашифрованная копия',true,'Расшифрована; полнота разделов проверена ниже.');
     row('Единый граф знаний 4.9',data.knowledge49,data.knowledge49?'Связи 168 уроков доступны офлайн.':'Прежние уроки доступны. Обнови при наличии сети.','update');
-    row('Сквозной IT-стенд 4.9',data.infrastructure49,data.infrastructure49?'Виртуальная инфраструктура сохранена.':'Обнови при наличии сети.','update');
     row('Квалификационные экзамены 4.9',data.exam49,data.exam49?'Учебные экзамены сохранены.':'Обнови при наличии сети.','update');
     row('Уточнения конспектов 5.2',data.vaultAudit52,data.vaultAudit52?'Проверенные уточнения 186 статических записей доступны.':'Обнови защищённую учебную копию.','update');
     row('Проверенные исправления 5.1',data.coreAudit51,data.coreAudit51?'Уточнения основного курса сохранены.':'Обнови защищённую учебную копию.','update');
     row('Рабочая база 5.1',data.foundation51,data.foundation51?'Маршрут по обязательным навыкам сохранён.':'Обнови защищённую учебную копию.','update');
-    row('Практикум SOC 5.1',data.socskills51,data.socskills51?'Учебные Windows/KQL/облачные задачи сохранены.':'Обнови защищённую учебную копию.','update');
-    row('Рабочие ситуации SysAdmin 5.6',data.practice56Challenges,data.practice56Challenges?'12 самостоятельных заданий сохранены в защищённой копии.':'Прежние проверки доступны. Обнови защищённую учебную копию для новых ситуаций.','update');
     row('Реальная практика 6.0',data.real60,data.real60?'Инструкции и учебные файлы инструментов сохранены.':'Обнови защищённую учебную копию для инструкций.','update');
-    row('Визуальные тренажёры 6.0',data.train60,data.train60?'Учебные ситуации и модели сохранены.':'Обнови защищённую учебную копию для новых тренажёров.','update');
     row('Базовый атлас 5.9',data.visual59,data.visual59?'Прежний атлас сохранён.':'Обнови защищённую учебную копию.','update');
     row('Наглядные примеры 6.5',data.visual65,data.visual65?data.visual65Count+' тем с новыми иллюстрациями в защищённой копии.':'Прежняя теория и иллюстрации доступны. Обнови защищённую учебную копию с интернетом.','update');
     row('Подсказки к терминам 6.5',data.glossary65,data.glossary65?'Новые объяснения доступны офлайн.':'Базовый словарь доступен. Обнови защищённую учебную копию для новых объяснений.','update');
-    row('Дополнительные рабочие ситуации 5.8',data.practice58Gaps,data.practice58Gaps?'Три закрытые самопроверки сохранены.':'Прежние упражнения доступны. Обнови защищённую учебную копию для дополнительных ситуаций.','update');
-    row('Технические собеседования 5.0',data.interview50,data.interview50?'Закрытый банк собеседований сохранён.':'Обнови защищённую копию с интернетом.','update');
-    row('Учебное портфолио 5.0',data.portfolio50,data.portfolio50?'Проекты и критерии сохранены.':'Обнови защищённую копию с интернетом.','update');
-    row('Рабочие смены 5.0',data.workshift50,data.workshift50?'Сценарии смен сохранены.':'Обнови защищённую копию с интернетом.','update');
     row('Адаптивное повторение и готовность 5.0',data.knowledge49&&data.theory46&&data.sysadmin46,data.knowledge49&&data.theory46&&data.sysadmin46?'Карта и материалы для планирования сохранены.':'Обнови защищённую копию с интернетом.','update');
 
     row('Теория · редакция курса 4.5',data.theory45,data.theory45?'Разборы сохранены на устройстве.':'Обнови офлайн-копию при наличии сети.');
     row('Дополнительные главы ИБ · редакция 4.6',data.theory46,data.theory46?'38 расширенных уроков ИБ сохранены.':'Копия 4.5 остаётся доступной. Обнови при наличии сети.','update');
     row('Расширенные основы сисадминства · редакция 4.7',data.sysadmin46,data.sysadmin46?'130 расширенных уроков сохранены.':(data.sysadmin46Count||0)+' из 130. Прежний курс доступен. Обнови при наличии сети.','update');
-    if(data.simulations47)row('Закрытые практические материалы',true,'Зашифрованный пакет сохранён.');
-    else{
-     // A previous shell is acceptable only if all legacy assets actually verify.
-     let legacy=false;try{legacy=window.KVSimulations?.valid(await window.KVSimulations?.legacy())===true}catch{}
-     if(legacy)row('Закрытые практические материалы',false,'Доступны из проверенной предыдущей оболочки. Обнови зашифрованную копию при наличии сети.','update');
-     else row('Закрытые практические материалы',false,'Нужен новый пакет для офлайн-практики. Обнови копию при наличии сети.');
-    }
-    row('Дополнительная практика ИБ · редакция 4.7',data.corePractice47,data.corePractice47?'76 самостоятельных сценариев сохранены.':'Прежние задания доступны. Обнови при наличии сети.','update');
-    row('Системное администрирование · редакция 3.0',data.sysadmin30,data.sysadmin30?'130 уроков · 12 лабораторий · 1300 карточек':data.sysadmin?'Сохранён базовый курс 2.6 (36 уроков). Обнови копию.':'Обнови копию в меню облака.');
-    row('Cyber Defense Center · редакция модуля 3.4',data.cdc34,data.cdc34?'50 расследований · 300 событий · 150 решений · 10 смен':'Обнови защищённую офлайн-копию.');
-    row('Homelab · редакция модуля 3.3',data.homelab33,data.homelab33?'30 лабораторных · 180 шагов · 60 вопросов':'Обнови защищённую офлайн-копию.');
-    row('Career Mode · редакция модуля 3.2',data.career32,data.career32?'700 вопросов · 6 смен · 30 терминальных заданий · 4 сети · 6 SIEM-кейсов':'Обнови копию в меню облака.');
-    row('Виртуальная IT-компания',data.company31,data.company31?'18 заявок · 54 решения · 20 узлов':'Обнови копию в меню облака.');
+    row('Системное администрирование · редакция 3.0',data.sysadmin30,data.sysadmin30?'130 уроков · 1300 карточек':data.sysadmin?'Сохранён базовый курс 2.6 (36 уроков). Обнови копию.':'Обнови копию в меню облака.');
     row('Видео сисадминства',data.saVideos31,data.saVideos31?'100 ссылок на видео · файлы скачиваются отдельно':'Обнови копию в меню облака.');
-    row('Лаборатории',data.studio,data.studio?'5 сценариев · 21 шаг':'Обнови копию в меню облака.');
     row('Конспекты',offlineNotesComplete(data.notes),data.notes?data.notes+' из 186':'Обнови копию.');
-    row('Магистратура ДГТУ 2027',data.dstu,data.dstu?'75 полных уроков · 1375 вопросов и задач · 7 тренажёров':'Обнови копию в меню облака.');
+    row('Магистратура ДГТУ 2027',data.dstu,data.dstu?'75 полных уроков · вопросы и задачи':'Обнови копию в меню облака.');
     row('Термины и разборы',data.words===500&&data.parts===8,data.words===500&&data.parts===8?'500 терминов · 8 разборов':'Обнови копию.');
     row('Английский с нуля',data.beginner&&data.english===6,data.beginner?'30 уроков с озвучкой · 6 уроков по ИБ':'Обнови копию в меню облака.');
     row('Словарь',data.terms>=312,data.terms?data.terms+' терминов':'Обнови копию.');
-    row('Виртуальный SOC',data.soc>=6,data.soc?data.soc+' заданий':'Обнови копию.');
     const complete=data.review?.length===38&&data.review.every(q=>q?.length===7);
     row('Дополнительные карточки',complete,complete?'266 шт.':'Обнови копию.');
    }
@@ -222,7 +200,7 @@ function ready(A,backup,{C}={}){
     const v=await video();
     row('Видео',typeof v==='number',typeof v==='number'?'Файлов найдено — '+v+'. Проверено чтение начала одного ролика.':v,true);
    }catch(e){row('Видео',false,e?.code==='TERMUX_PROOF'?(window.KVTermux55?.HELP||'Обнови загрузчик Termux и повтори --pair.'):'Запусти Termux и проверь подключение в «Видео → Офлайн».',true)}
-  }else row('Видео',false,'Проверь выбранные ролики в «Подготовить смену» или отдельно кнопку Termux.',true);
+  }else row('Видео',false,'Проверь выбранные ролики в «Подготовить офлайн» или отдельно кнопку Termux.',true);
   if(run===checkRun){
    status.textContent=readinessLabel({shellOk,progressOk,copyOpened,copyFound,coursesComplete:ok,videoOk:extra,updateAvailable});
    form.querySelector('button').disabled=false;
@@ -1068,7 +1046,7 @@ function sysValid(b){
  const str=x=>typeof x==='string'&&x.trim().length>0,arr=(x,n)=>Array.isArray(x)&&x.length===n&&x.every(str);
  return b?.revision===1&&Array.isArray(b.modules)&&b.modules.length===9&&b.modules.every(m=>arr(m,2))&&Array.isArray(b.lessons)&&b.lessons.length===36&&b.lessons.every(l=>str(l.title)&&str(l.goal)&&arr(l.theory,3)&&Array.isArray(l.practice)&&l.practice.length===3&&str(l.practice[0])&&Array.isArray(l.practice[1])&&l.practice[1].length>0&&l.practice[1].every(str)&&str(l.practice[2])&&Array.isArray(l.quiz)&&l.quiz.length===3&&l.quiz.every(q=>arr(q,5)&&new Set(q.slice(1,4)).size===3)&&arr(l.independent,2));
 }
-const saKeys=['read','practice','q0','q1','q2'];
+const saKeys=['read','q0','q1','q2'];
 function sysStats(S){
  const marks=i=>S.meta?.sysadmin?.[i]||{},done=i=>saKeys.every(k=>marks(i)[k]===true);
  const count=Array.from({length:36},(_,i)=>i).filter(done).length;
@@ -1088,27 +1066,23 @@ function sysadmin(A,S,save,id){
  const metric=(host,a,b)=>{const d=el(host,'div');d.className='sa-metric';el(d,'strong',String(a));el(d,'small',b)};
  const meter=(host,value,max,label)=>{const p=el(host,'progress');p.value=value;p.max=max;p.setAttribute('aria-label',label);return p};
  const mark=(i,k)=>commitSection(S,save,'sysadmin',d=>{d[i]??={};d[i][k]=true});
- const lessonList=(host,m)=>{for(let j=0;j<4;j++){const i=m*4+j,d=el(host,'a');d.className='sa-lesson-link';d.href='#sysadmin/lesson-'+i;const name=el(d,'div');el(name,'small','Урок '+(i+1));el(name,'strong',lessons[i].title);el(d,'span',stats.complete(i)?'Пройден':saKeys.filter(k=>stats.marks(i)[k]).length+'/5')}};
- if(!id){const h=header('Системное администрирование с нуля','От первого компьютера до инфраструктурной поддержки. Изучи основы, реши задания, потренируй диагностику и подготовь домашнюю лабораторию.',['Все направления','home']);const row=el(h,'div');row.className='sa-metrics';metric(row,stats.done+' / 36','Уроков пройдено');metric(row,'9','Модулей');metric(row,'108','Контрольных вопросов');meter(h,stats.done,36,'Прогресс курса');const actions=el(h,'div');actions.className='actions';link(actions,stats.done===36?'Повторить курс':stats.done?'Продолжить':'Начать обучение','sysadmin/lesson-'+stats.next,true);link(actions,'Проверить офлайн','ready');note(h,'В каждом уроке: теория, разобранный пример, симулятор, самостоятельная практика и проверка знаний. Реальные команды выполняй только в учебной ВМ на своем ПК.');const grid=el(root,'div');grid.className='sa-module-grid';modules.forEach(([name,desc],m)=>{const c=el(grid,'a');c.className='card sa-module';c.href='#sysadmin/module-'+m;el(c,'small','Модуль '+(m+1)+' · '+moduleDone(m)+'/4');el(c,'h2',name);el(c,'p',desc);meter(c,moduleDone(m),4,name);el(c,'span','Открыть модуль →')});return}
+ const lessonList=(host,m)=>{for(let j=0;j<4;j++){const i=m*4+j,d=el(host,'a');d.className='sa-lesson-link';d.href='#sysadmin/lesson-'+i;const name=el(d,'div');el(name,'small','Урок '+(i+1));el(name,'strong',lessons[i].title);el(d,'span',stats.complete(i)?'Пройден':saKeys.filter(k=>stats.marks(i)[k]).length+'/'+saKeys.length)}};
+ if(!id||id==='map'){const h=header('Системное администрирование с нуля','От первого компьютера до инфраструктурной поддержки. Изучи основы, разбери учебные примеры и проверь знания.',['Все направления','home']);const row=el(h,'div');row.className='sa-metrics';metric(row,stats.done+' / 36','Уроков пройдено');metric(row,'9','Модулей');metric(row,'108','Контрольных вопросов');meter(h,stats.done,36,'Прогресс курса');const actions=el(h,'div');actions.className='actions';link(actions,stats.done===36?'Повторить курс':stats.done?'Продолжить':'Начать обучение','sysadmin/lesson-'+stats.next,true);link(actions,'Проверить офлайн','ready');note(h,'В каждом уроке: теория, разобранные примеры и проверка знаний.');const grid=el(root,'div');grid.className='sa-module-grid';modules.forEach(([name,desc],m)=>{const c=el(grid,'a');c.className='card sa-module';c.href='#sysadmin/module-'+m;el(c,'small','Модуль '+(m+1)+' · '+moduleDone(m)+'/4');el(c,'h2',name);el(c,'p',desc);meter(c,moduleDone(m),4,name);el(c,'span','Открыть модуль →')});return}
+ if(id==='labs'||/^lab-\d+$/.test(id)||['drills','subnets','permissions'].includes(id)){const h=header('Учебный раздел обновлён','Теперь теория и разобранные примеры находятся в уроках. Ранее сохранённые результаты не удалены.',['Курс','sysadmin']);if(id==='subnets'||id==='drills')link(h,'IPv4, маска и подсети','sysadmin/lesson-5',true);if(id==='permissions'||id==='drills')link(h,'Linux: права доступа','sysadmin/lesson-9',true);return}
  const match=/^(module|lesson)-(\d+)$/.exec(id);
  if(!match){header('Раздел не найден','Вернись к списку уроков.',['Сисадминство','sysadmin']);return}
  const i=+match[2];if(match[1]==='module'&&i<modules.length){const h=header(modules[i][0],modules[i][1],['Сисадминство','sysadmin']);meter(h,moduleDone(i),4,'Прогресс модуля');const c=section(root,'Уроки модуля');lessonList(c,i);return}
  if(match[1]!=='lesson'||i>=lessons.length){header('Урок не найден','Вернись к списку уроков.',['Сисадминство','sysadmin']);return}
  const l=lessons[i],m=Math.floor(i/4),h=header(l.title,l.goal,['Модуль '+(m+1),'sysadmin/module-'+m]);
- const trail=el(h,'p');trail.className='muted';const p=meter(h,0,5,'Прогресс урока');
+ const trail=el(h,'p');trail.className='muted';const p=meter(h,0,saKeys.length,'Прогресс урока');
  const controls=el(h,'div');controls.className='actions';if(i>0)link(controls,'← Предыдущий','sysadmin/lesson-'+(i-1));if(i<35)link(controls,'Следующий →','sysadmin/lesson-'+(i+1));
  const reading=section(root,'Теория');reading.classList.add('sa-reading');l.theory.slice(0,2).forEach(t=>el(reading,'p',t));el(reading,'h3','Разбор на примере');el(reading,'p',l.theory[2]);
+ const examples=el(reading,'details');examples.className='sa-source';el(examples,'summary','Разобранные примеры');el(examples,'p',l.practice[0]);el(examples,'code',l.practice[1][0]);el(examples,'p',l.practice[2]);el(examples,'p',l.independent[0]);el(examples,'p',l.independent[1]);
  const read=el(reading,'button','',()=>record('read'));read.className='primary';
- const lab=section(root,'Интерактивная практика');note(lab,'Симуляция: команда не выполняется на реальном устройстве.');el(lab,'p',l.practice[0]);
- const form=el(lab,'form');const field=el(form,'input');field.type='text';field.placeholder='Введи команду или ответ';field.setAttribute('aria-label','Ответ на практическое задание');field.autocomplete='off';field.autocapitalize='none';field.spellcheck=false;field.maxLength=500;
- const submit=el(form,'button','Проверить');submit.type='submit';submit.className='primary';const output=el(lab,'p','');output.setAttribute('role','status');
- form.onsubmit=e=>{e.preventDefault();const ok=saAnswerMatches(field.value,l.practice[1]);output.textContent=ok?l.practice[2]:'Не совпало с ожидаемым ответом. Проверь синтаксис и условия задания.';output.className=ok?'sa-correct':'sa-wrong';if(ok&&!record('practice'))output.textContent+=' · Ответ не зачтён: сохранение не подтверждено.'};
- const answer=el(lab,'details');el(answer,'summary','Показать пример ответа');el(answer,'code',l.practice[1][0]);el(answer,'p',l.practice[2]);
- const solo=section(root,'Самостоятельная практика');el(solo,'p',l.independent[0]);const hint=el(solo,'details');el(hint,'summary','Сверить решение');el(hint,'p',l.independent[1]);
  const quiz=section(root,'Проверка знаний');note(quiz,'Ответь на все три вопроса. Можно повторять без штрафа.');const labels=[];
  l.quiz.forEach(([q,a,b,c,ex],j)=>{const box=el(quiz,'div');box.className='sa-question';el(box,'h3',(j+1)+'. '+q);const label=el(box,'small');labels.push(label);const opts=[a,b,c],offset=(i+j)%3;const row=el(box,'div');row.className='sa-answers';const f=el(box,'p');f.setAttribute('role','status');for(let k=0;k<3;k++){const v=opts[(k+offset)%3];el(row,'button',v,()=>{Array.from(row.children).forEach(b=>b.removeAttribute('aria-pressed'));eventless(v);});function eventless(choice){const button=Array.from(row.children).find(b=>b.textContent===choice);button?.setAttribute('aria-pressed','true');f.textContent=(choice===a?'Верно. ':'Не совсем. ')+ex;f.className=choice===a?'sa-correct':'sa-wrong';if(choice===a&&!record('q'+j))f.textContent+=' · Сохранение не подтверждено.'}}});
  const foot=section(root,'Продолжить обучение');const completion=el(foot,'p');link(foot,i===35?'К списку модулей':'Следующий урок →',i===35?'sysadmin':'sysadmin/lesson-'+(i+1),true);link(foot,'Все модули','sysadmin');
- function redraw(){const n=saKeys.filter(k=>stats.marks(i)[k]===true).length;p.value=n;trail.textContent='Урок '+(i+1)+' из 36 · '+n+'/5';read.textContent=stats.marks(i).read?'✓ Теория изучена':'Отметить теорию изученной';labels.forEach((v,j)=>v.textContent=stats.marks(i)['q'+j]?'✓ Ответ зачтён':'');completion.textContent=n===5?(window.KVProgress?.writable?.()===false?'Урок завершён, но сохранение не подтверждено.':'✓ Урок завершён. Прогресс сохранён.'):'Для завершения отметь теорию, выполни симуляцию и ответь на три вопроса.'}
+ function redraw(){const n=saKeys.filter(k=>stats.marks(i)[k]===true).length;p.value=n;trail.textContent='Урок '+(i+1)+' из 36 · '+n+'/'+saKeys.length;read.textContent=stats.marks(i).read?'✓ Теория изучена':'Отметить теорию изученной';labels.forEach((v,j)=>v.textContent=stats.marks(i)['q'+j]?'✓ Ответ зачтён':'');completion.textContent=n===saKeys.length?(window.KVProgress?.writable?.()===false?'Урок завершён, но сохранение не подтверждено.':'✓ Урок завершён. Прогресс сохранён.'):'Для завершения отметь теорию и ответь на три вопроса.'}
  function record(key){const ok=mark(i,key);redraw();if(!ok)trail.textContent+=' · Сохранение не подтверждено.';return ok}
  redraw();
 }
@@ -1133,52 +1107,40 @@ function saQuestions(l,i){
 }
 function sysStats30(S){
  if(!course30)return {...sysStats(S),modules:9,expanded:false};
- const order=course30.modules.flatMap(m=>m[2]),marks=i=>S.meta?.sysadmin?.[i]||{},qkeys=i=>Array.from({length:i<36?3:15},(_,j)=>'q'+j),keys=i=>['read','practice',...qkeys(i)],complete=i=>keys(i).every(k=>marks(i)[k]===true),review=i=>Array.from({length:15},(_,j)=>'r'+j).filter(k=>marks(i)[i<36?k:'q'+k.slice(1)]===true).length;
+ const order=course30.modules.flatMap(m=>m[2]),marks=i=>S.meta?.sysadmin?.[i]||{},qkeys=i=>Array.from({length:i<36?3:15},(_,j)=>'q'+j),keys=i=>['read',...qkeys(i)],complete=i=>keys(i).every(k=>marks(i)[k]===true),review=i=>Array.from({length:15},(_,j)=>'r'+j).filter(k=>marks(i)[i<36?k:'q'+k.slice(1)]===true).length;
  return {ready:true,total:130,modules:12,expanded:true,order,marks,keys,complete,review,done:order.filter(complete).length,next:order.find(i=>!complete(i))??order[0],labs:course30.labs.filter((l,i)=>l.steps.every((_,j)=>S.meta?.sysLab30?.[i]?.[j]===true)).length};
 }
 function sysadmin30(A,S,save,id){
  if(!course30){sysadmin(A,S,save,id);if(sysCourse){const a=el(A,'p','Для курса сисадминства (редакция 3.0) обнови зашифрованную офлайн-копию при подключении к сети. Старые уроки доступны.');a.className='card';linkLegacy(a)}return}
  if(/^module-\d+$/.test(id||'')){sysadmin(A,S,save,id);return}
- const {modules,lessons,labs}=course30,stats=sysStats30(S);A.replaceChildren();const root=el(A,'div');root.className='sa-page sa30';
+ const {modules,lessons}=course30,stats=sysStats30(S);A.replaceChildren();const root=el(A,'div');root.className='sa-page sa30';
  function link(host,label,path,primary=false){const a=el(host,'a',label);a.href='#'+path;a.className='btn'+(primary?' primary':'');return a}
  function section(host,title,klass=''){const c=el(host,'section');c.className='card sa-section '+klass;if(title)el(c,'h2',title);return c}
  function header(title,desc,back){const c=el(root,'section');c.className='card sa-header';if(back)link(c,'← '+back[0],back[1]);el(c,'h1',title);el(c,'p',desc);return c}
  function note(host,t){el(host,'p',t).className='muted'}
  function meter(host,v,max,label){const p=el(host,'progress');p.value=v;p.max=max;p.setAttribute('aria-label',label);return p}
  function write(i,k){return commitSection(S,save,'sysadmin',d=>{d[i]??={};d[i][k]=true})}
- function writeLab(i,j){return commitSection(S,save,'sysLab30',d=>{d[i]??={};d[i][j]=true})}
  function moduleCount(m){return modules[m][2].filter(stats.complete).length}
- const labCount=m=>labs[m].steps.filter((_,j)=>S.meta?.sysLab30?.[m]?.[j]===true).length;
- const linkLab=(host,m)=>link(host,'Лаборатория · '+labCount(m)+'/4','sysadmin/lab-'+m,true);
  function metrics(host,values){const row=el(host,'div');row.className='sa-metrics';values.forEach(([n,t])=>{const d=el(row,'div');d.className='sa-metric';el(d,'strong',String(n));el(d,'small',t)})}
- function guide(host,m){const d=el(host,'details');d.className='sa-guide';el(d,'summary','Руководство по домашней лаборатории');labs[m].guide.forEach((g,j)=>{el(d,'h3','Шаг '+(j+1));el(d,'p',g)});}
  function modulesGrid(){const grid=el(root,'div');grid.className='sa-module-grid';modules.forEach(([name,desc,ids],m)=>{const a=el(grid,'a');a.className='card sa-module';a.href='#sysadmin/track-'+m;el(a,'small','Модуль '+(m+1)+' · '+moduleCount(m)+'/'+ids.length);el(a,'h2',name);el(a,'p',desc);meter(a,moduleCount(m),ids.length,name);el(a,'span','Открыть модуль →')})}
- function labsGrid(){const grid=el(root,'div');grid.className='sa-module-grid';labs.forEach((l,m)=>{const a=el(grid,'a');a.className='card sa-module';a.href='#sysadmin/lab-'+m;el(a,'small',labCount(m)+'/4 шагов');el(a,'h2',l.title);el(a,'p',modules[m][0]);meter(a,labCount(m),4,l.title);el(a,'span','В лабораторию →')})}
  if(!id||id==='map'){
-  if(!id)KV36.admin(root,S,stats,modules,lessons,labs);
-  else link(root,'← Системное администрирование','sysadmin');
+  const h=header('Системное администрирование','Последовательно изучай теорию, примеры и проверяй знания.',['Все направления','home']);
+  metrics(h,[[stats.done+' / '+stats.total,'Уроков пройдено'],[modules.length,'Модулей']]);meter(h,stats.done,stats.total,'Прогресс курса');
+  const controls=el(h,'div');controls.className='actions';link(controls,stats.done===stats.total?'Повторить курс':stats.done?'Продолжить обучение':'Начать обучение','sysadmin/lesson-'+stats.next,true);link(controls,'Видеотека','watchlist/sysadmin');link(controls,'Офлайн','ready');
   el(root,'h2','Карта курса · '+modules.length+' модулей');modulesGrid();return
  }
- if(id==='labs'){const h=header('Практикум системного администратора','12 сценариев · 48 пошаговых заданий. Тренируйся на вымышленных узлах без интернета.',['Курс','sysadmin']);metrics(h,[[stats.labs+' / 12','Пройдено'],['48','Шагов'],['12','Домашних руководств']]);labsGrid();return}
-  if(id==='drills'){header('Расчетные тренажёры','Новые задачи генерируются на устройстве. Все вычисления выполняются локально.',['Курс','sysadmin']);const c=section(root,'Тренируй навыки');link(c,'IPv4 · подсети','sysadmin/subnets',true);link(c,'Linux · права доступа','sysadmin/permissions',true);return}
- if(id==='subnets'||id==='permissions'){
-  const subnet=id==='subnets',h=header(subnet?'IPv4: расчет подсетей':'Linux: числовые права',subnet?'Рассчитай сеть, broadcast и число обычных доступных хостов. Используются /24–/30 без особых /31 и /32.':'Переводи символы r, w, x в числа 4, 2, 1 и складывай по трём группам.',['Тренажёры','sysadmin/drills']),c=section(root,'Задание');
-  let score=0,attempt=0,challenge;
-  const random=(min,max)=>min+Math.floor(Math.random()*(max-min+1));
-  function ipv4(a,b,c,d){return [a,b,c,d].join('.')}
-  function perm(n){return (n&4?'r':'-')+(n&2?'w':'-')+(n&1?'x':'-')}
-  function generate(){if(subnet){const c=random(0,254),prefix=random(24,30),d=random(0,255),size=2**(32-prefix),start=Math.floor(d/size)*size;return {label:ipv4(192,168,c,d)+'/'+prefix,fields:[['Адрес сети',ipv4(192,168,c,start)],['Broadcast',ipv4(192,168,c,start+size-1)],['Обычных хостов',String(size-2)]],why:'Размер блока '+size+'. Адрес сети — начало блока '+start+', broadcast — '+(start+size-1)+', хостов '+(size-2)+'.'}}const values=[random(0,7),random(0,7),random(0,7)];return {label:values.map(perm).join(''),fields:[['Числовой режим',values.join('')]],why:'Владелец: '+perm(values[0])+' = '+values[0]+', группа: '+perm(values[1])+' = '+values[1]+', остальные: '+perm(values[2])+' = '+values[2]+'.'}}
-  const draw=()=>{challenge=generate();c.replaceChildren();el(c,'small','Верно с первой попытки: '+score+' из '+attempt);el(c,'h2',challenge.label);const form=el(c,'form');const fields=challenge.fields.map(([label])=>{const box=el(form,'label',label);box.className='sa-drill-field';const f=el(box,'input');f.autocomplete='off';f.inputMode=subnet?'text':'numeric';f.required=true;f.maxLength=20;return f});const submit=el(form,'button','Проверить');submit.className='primary';submit.type='submit';const out=el(c,'p','');out.setAttribute('role','status');let graded=false;form.onsubmit=e=>{e.preventDefault();const ok=fields.every((f,k)=>f.value.trim()===challenge.fields[k][1]);if(!graded){attempt++;if(ok){score++;if(!commitSection(S,save,'sysDrills30',d=>{d[id]=Math.min(100000,(d[id]||0)+1)}))out.dataset.unsaved='true'}graded=true}out.className=ok?'sa-correct':'sa-wrong';out.textContent=(ok?'Верно. ':'Проверь решение. ')+challenge.why+(out.dataset.unsaved?' · Запись общего результата не подтверждена.':'')};const row=el(c,'div');row.className='actions';el(row,'button','Следующее задание →',draw);note(c,'Верных с первой попытки за всё время: '+(S.meta.sysDrills30?.[id]||0));};draw();return
+ if(id==='labs'||/^lab-\d+$/.test(id)||['drills','subnets','permissions'].includes(id)){
+  const h=header('Учебный раздел обновлён','Теперь теория и разобранные примеры находятся в уроках. Ранее сохранённые результаты не удалены.',['Курс','sysadmin']);
+  if(id==='subnets'||id==='drills')link(h,'IPv4, маска и подсети','sysadmin/lesson-5',true);
+  if(id==='permissions'||id==='drills')link(h,'Linux: права доступа','sysadmin/lesson-9',true);
+  link(h,'Карта курса','sysadmin/map');return
  }
-
- const match=/^(track|lesson|lab)-(\d+)$/.exec(id||'');
+ const match=/^(track|lesson)-(\d+)$/.exec(id||'');
  if(!match){header('Раздел не найден','Вернись в курс.',['Курс','sysadmin']);return}
  const i=+match[2];
- if(match[1]==='track'&&i<modules.length){const [name,desc,ids]=modules[i];const h=header(name,desc,['Курс','sysadmin']);meter(h,moduleCount(i),ids.length,'Прогресс модуля');linkLab(h,i);const c=section(root,'Уроки модуля');ids.forEach(n=>{const a=el(c,'a');a.className='sa-lesson-link';a.href='#sysadmin/lesson-'+n;const d=el(a,'div');el(d,'small','Урок '+(stats.order.indexOf(n)+1));el(d,'strong',lessons[n].title);el(a,'span',stats.complete(n)?'Пройден':stats.keys(n).filter(k=>stats.marks(n)[k]).length+'/'+stats.keys(n).length)});const g=section(root,'Практика модуля');el(g,'p',labs[i].case);linkLab(g,i);guide(g,i);return}
- function practice(host,task,onPass,done){const [q,answers,feedback]=task;el(host,'p',q);const form=el(host,'form');const f=el(form,'input');f.type='text';f.autocomplete='off';f.autocapitalize='none';f.spellcheck=false;f.maxLength=500;f.placeholder='Введи ответ или команду';f.setAttribute('aria-label','Ответ: '+q);const submit=el(form,'button','Проверить');submit.type='submit';submit.className='primary';const out=el(host,'p',done?'✓ Задание ранее зачтено':'');out.setAttribute('role','status');form.onsubmit=e=>{e.preventDefault();const ok=saAnswerMatches(f.value,answers);out.textContent=ok?feedback:'Не совпало с ожидаемым ответом. Проверь условие и синтаксис.';out.className=ok?'sa-correct':'sa-wrong';if(ok&&onPass()===false)out.textContent+=' · Ответ не зачтён: сохранение не подтверждено.'};const d=el(host,'details');el(d,'summary','Подсказка и решение');el(d,'code',answers[0]);el(d,'p',feedback);return out}
- if(match[1]==='lab'&&i<labs.length){const l=labs[i],h=header(l.title,l.case,['Практикум','sysadmin/labs']);note(h,'Учебный симулятор: ввод не запускает команды и не меняет устройство.');const p=meter(h,labCount(i),4,'Шаги лаборатории'),status=el(h,'p');const zone=section(root,'Сценарий');let j=l.steps.findIndex((_,k)=>S.meta?.sysLab30?.[i]?.[k]!==true);if(j<0)j=0;function draw(){zone.replaceChildren();el(zone,'h2','Шаг '+(j+1)+' из 4');practice(zone,l.steps[j],()=>{const ok=writeLab(i,j);refresh();return ok},S.meta?.sysLab30?.[i]?.[j]);const nav=el(zone,'div');nav.className='actions';if(j>0)el(nav,'button','← Назад',()=>{j--;draw()});if(j<3)el(nav,'button','Следующий шаг →',()=>{if(S.meta?.sysLab30?.[i]?.[j]!==true){alert('Сначала выполни текущий шаг.');return}j++;draw()}).className='primary';else link(nav,'К лабораториям','sysadmin/labs');refresh()}function refresh(){const n=labCount(i);p.value=n;status.textContent=n===4?'✓ Лаборатория завершена':n+' из 4 шагов зачтено';}draw();const g=section(root,'Отработай дома на ПК');el(g,'p',l.home);guide(g,i);return}
+ if(match[1]==='track'&&i<modules.length){const [name,desc,ids]=modules[i];const h=header(name,desc,['Курс','sysadmin']);meter(h,moduleCount(i),ids.length,'Прогресс модуля');const c=section(root,'Уроки модуля');ids.forEach(n=>{const a=el(c,'a');a.className='sa-lesson-link';a.href='#sysadmin/lesson-'+n;const d=el(a,'div');el(d,'small','Урок '+(stats.order.indexOf(n)+1));el(d,'strong',lessons[n].title);el(a,'span',stats.complete(n)?'Пройден':stats.keys(n).filter(k=>stats.marks(n)[k]).length+'/'+stats.keys(n).length)});return}
  if(match[1]!=='lesson'||i>=lessons.length){header('Урок не найден','Вернись к курсу.',['Курс','sysadmin']);return}
- const l=lessons[i],old=i<36?sysCourse.lessons[i]:null,m=modules.findIndex(x=>x[2].includes(i)),order=stats.order.indexOf(i),keys=stats.keys(i),h=header(l.title,modules[m][0],['Модуль '+(m+1),'sysadmin/track-'+m]);const p=meter(h,0,keys.length,'Прогресс урока'),status=el(h,'p');const actions=el(h,'div');actions.className='actions';if(order>0)link(actions,'← Предыдущий','sysadmin/lesson-'+stats.order[order-1]);if(order<129)link(actions,'Следующий →','sysadmin/lesson-'+stats.order[order+1]);linkLab(actions,m);
+ const l=lessons[i],old=i<36?sysCourse.lessons[i]:null,m=modules.findIndex(x=>x[2].includes(i)),order=stats.order.indexOf(i),keys=stats.keys(i),h=header(l.title,modules[m][0],['Модуль '+(m+1),'sysadmin/track-'+m]);const p=meter(h,0,keys.length,'Прогресс урока'),status=el(h,'p');const actions=el(h,'div');actions.className='actions';if(order>0)link(actions,'← Предыдущий','sysadmin/lesson-'+stats.order[order-1]);if(order<129)link(actions,'Следующий →','sysadmin/lesson-'+stats.order[order+1]);
  const lean=typeof window.KV45?.show==='function'&&window.KV45?.hasReading53?.(saReading53,'s',i)===true,reading=section(root,lean?'Основное':'Теория','sa-reading');
  // The expanded guide is inserted after this section's H2 by KV45.show.
  // Retain every original explanation in a native disclosure; older/offline
@@ -1206,21 +1168,17 @@ function sysadmin30(A,S,save,id){
    for(const s of source.sections||[]){const title=Array.isArray(s)?s[0]:s.title,body=Array.isArray(s)?s[1]:String(s.text||'').split('\n\n');el(d,'h3',title);for(const t of Array.isArray(body)?body:[body])el(d,'p',t)}
   }
  }
+ const examples=el(reading,'details');examples.className='sa-source';el(examples,'summary','Разобранные примеры');
+ function example(task){const [prompt,answers,feedback]=task;el(examples,'h3','Условие и решение');el(examples,'p',prompt);el(examples,'code',answers[0]);el(examples,'p',feedback)}
+ function explanation(x){el(examples,'h3','Пример применения');el(examples,'p',x[0]);el(examples,'p',x[1])}
+ if(old){example(old.practice);explanation(old.independent)}example(l.practice);explanation(l.independent);
  const read=el(reading,'button','Отметить теорию изученной',()=>{const ok=write(i,'read');redraw();if(!ok)status.textContent+=' · Сохранение не подтверждено.'});read.className='primary';
- const lab=section(root,'Практика с проверкой');note(lab,'Симуляция: команда не запускается в настоящей ОС.');if(old){el(lab,'h3','Базовое задание');practice(lab,old.practice,()=>{const ok=write(i,'practice');redraw();return ok},stats.marks(i).practice);el(lab,'h3','Дополнительная задача');practice(lab,l.practice,()=>{const ok=write(i,'practice30');redraw();return ok},stats.marks(i).practice30)}else practice(lab,l.practice,()=>{const ok=write(i,'practice');redraw();return ok},stats.marks(i).practice);
- if(window.KVPractice56?.challenges?.('s'+i)?.length){
-  const scenario=el(lab,'button','Рабочая ситуация без подсказки',()=>{
-   const panel=A.querySelector('.mastery54-lesson');if(!panel)return;
-   panel.scrollIntoView?.({block:'start'});const start=Array.from(panel.querySelectorAll('.mastery54-diagnostic button')).find(b=>b.textContent==='Начать самопроверку');start?.click();
-  });scenario.className='btn';note(lab,'Самопроверка с новыми учебными ситуациями: не меняет исторический зачёт урока.');
- }
- const solo=section(root,'Самостоятельная практика');function exercise(x){el(solo,'p',x[0]);const hint=el(solo,'details');el(hint,'summary','Сверить решение');el(hint,'p',x[1])}if(old)exercise(old.independent);exercise(l.independent);linkLab(solo,m);guide(solo,m);
  const cards=section(root,'Карточки · 10');note(cards,'Сначала вспомни самостоятельно, затем открой ответ. Вторая половина проверяет те же понятия в обратном направлении.');const cardZone=el(cards,'div');let ci=0;
  function drawCard(){cardZone.replaceChildren();const t=l.terms[ci%5],reverse=ci>=5;el(cardZone,'small','Карточка '+(ci+1)+'/10 · освоено '+Array.from({length:10},(_,k)=>stats.marks(i)['c'+k]===true).filter(Boolean).length);const c=el(cardZone,'div');c.className='sa-flash';el(c,'h3',reverse?t[1]:t[0]);let shown=false;const answer=el(c,'p');answer.hidden=true;const flip=el(c,'button','Показать ответ',()=>{shown=true;answer.textContent=reverse?t[0]:t[1];answer.hidden=false;flip.hidden=true;know.disabled=false});const row=el(c,'div');row.className='actions';if(ci>0)el(row,'button','← Назад',()=>{ci--;drawCard()});el(row,'button','Повторить позже',()=>{ci=(ci+1)%10;drawCard()});const know=el(row,'button','Знаю →',()=>{if(!shown)return;if(!write(i,'c'+ci)){answer.textContent=(reverse?t[0]:t[1])+' · Сохранение не подтверждено.';return}ci=(ci+1)%10;drawCard()});know.className='primary';know.disabled=true}drawCard();
  function quiz(host,qs,prefix){const zone=el(host,'div');let qi=qs.findIndex((_,j)=>!stats.marks(i)[prefix+j]);if(qi<0)qi=0;function draw(){zone.replaceChildren();const [question,right,wrong,ex]=qs[qi];const done=qs.filter((_,j)=>stats.marks(i)[prefix+j]===true).length;el(zone,'small','Вопрос '+(qi+1)+'/'+qs.length+' · зачтено '+done+'/'+qs.length);meter(zone,done,qs.length,'Проверка знаний');el(zone,'h3',question);const opts=[right,...wrong],off=(i+qi)%opts.length,row=el(zone,'div');row.className='sa-answers';const feed=el(zone,'p',stats.marks(i)[prefix+qi]?'✓ Ответ ранее зачтён':'');feed.setAttribute('role','status');for(let k=0;k<opts.length;k++){const a=opts[(k+off)%opts.length],b=el(row,'button',a,()=>{Array.from(row.children).forEach(x=>x.removeAttribute('aria-pressed'));b.setAttribute('aria-pressed','true');const ok=a===right;feed.textContent=(ok?'Верно. ':'Не совсем. ')+ex;feed.className=ok?'sa-correct':'sa-wrong';if(ok){const saved=write(i,prefix+qi);redraw();if(!saved)feed.textContent+=' · Ответ не зачтён: сохранение не подтверждено.';count.textContent='Зачтено '+qs.filter((_,j)=>stats.marks(i)[prefix+j]===true).length+'/'+qs.length}})}const count=el(zone,'small');const nav=el(zone,'div');nav.className='actions';if(qi>0)el(nav,'button','← Назад',()=>{qi--;draw()});if(qi<qs.length-1)el(nav,'button','Следующий вопрос →',()=>{qi++;draw()});else el(nav,'button','Повторить с начала',()=>{qi=0;draw()})}draw()}
  if(old){const q=section(root,'Базовая проверка · 3 вопроса');quiz(q,old.quiz.map(([a,b,c,d,e])=>[a,b,[c,d],e]),'q')}
  const q=section(root,old?'Расширенная проверка · 15 вопросов':'Проверка знаний · 15 вопросов');note(q,old?'Базовый прогресс сохранён. Дополнительная проверка не сбрасывает пройденный урок.':'Ответь на все 15 вопросов. Можно повторять без штрафов.');quiz(q,saQuestions(l,i),old?'r':'q');
- const foot=section(root,'Продолжить обучение');const completion=el(foot,'p');if(order<129)link(foot,'Следующий урок →','sysadmin/lesson-'+stats.order[order+1],true);link(foot,'Модули','sysadmin');function redraw(){const n=keys.filter(k=>stats.marks(i)[k]===true).length;p.value=n;status.textContent='Урок '+(order+1)+' из 130 · '+n+'/'+keys.length+' · расширенная проверка '+stats.review(i)+'/15';read.textContent=stats.marks(i).read?'✓ Теория изучена':'Отметить теорию изученной';completion.textContent=n===keys.length?(window.KVProgress?.writable?.()===false?'Урок завершён, сохранение не подтверждено.':'✓ Урок завершён. Прогресс сохранён.'):'Для завершения отметь теорию, сделай базовое задание и пройди '+(old?3:15)+' вопросов.'}redraw();
+ const foot=section(root,'Продолжить обучение');const completion=el(foot,'p');if(order<129)link(foot,'Следующий урок →','sysadmin/lesson-'+stats.order[order+1],true);link(foot,'Модули','sysadmin');function redraw(){const n=keys.filter(k=>stats.marks(i)[k]===true).length;p.value=n;status.textContent='Урок '+(order+1)+' из 130 · '+n+'/'+keys.length+' · расширенная проверка '+stats.review(i)+'/15';read.textContent=stats.marks(i).read?'✓ Теория изучена':'Отметить теорию изученной';completion.textContent=n===keys.length?(window.KVProgress?.writable?.()===false?'Урок завершён, сохранение не подтверждено.':'✓ Урок завершён. Прогресс сохранён.'):'Для завершения отметь теорию и ответь на '+(old?'3 вопроса.':'15 вопросов.')}redraw();
 }
 function linkLegacy(a){const b=el(a,'a',' Обновить офлайн-копию');b.href='#ready'}
 

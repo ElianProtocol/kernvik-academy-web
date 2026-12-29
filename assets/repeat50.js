@@ -46,8 +46,8 @@ function bank(C,m){
  }
  const sys=Array.isArray(m?.sysadmin30?.lessons)?m.sysadmin30.lessons:Array.isArray(m?.sysadmin?.lessons)?m.sysadmin.lessons:[];
  for(let i=0;i<Math.min(130,sys.length);i++){const l=sys[i],k='s'+i;if(!txt(l?.title,180))continue;titles.set(k,l.title);const expanded=ext(k,sa?.[k]);
-  // Retain fallback prompt IDs when a newer encrypted curriculum is installed.
-  const p=l.practice;if(Array.isArray(p)&&Array.isArray(p[1]))add(k,'p0',p[0],p[1][0],p[2],!expanded);
+  // Retain historical practice prompt IDs solely for already-scheduled cards.
+  const p=l.practice;if(Array.isArray(p)&&Array.isArray(p[1]))add(k,'p0',p[0],p[1][0],p[2],false);
   if(Array.isArray(l.terms))l.terms.slice(0,3).forEach((t,j)=>{if(Array.isArray(t))add(k,'t'+j,'Объясни своими словами: '+t[0]+'.',t[1],'',!expanded)});
   else if(Array.isArray(l.quiz))l.quiz.slice(0,3).forEach((q,j)=>{if(Array.isArray(q))add(k,'q'+j,q[0],q[1],q[4],!expanded)});
  }
@@ -61,7 +61,7 @@ function evidence(ctx,m,b,today,now){
  try{ids=core?.completed?.(ctx)}catch{}
  if(!Array.isArray(ids)){
   ids=[];for(let i=1;i<=38;i++)if(S.lessons?.[i]?.pass===true)ids.push('i'+i);
-  for(let i=0;i<130;i++)if(['read','practice',...Array.from({length:i<36?3:15},(_,j)=>'q'+j)].every(k=>S.meta?.sysadmin?.[i]?.[k]===true))ids.push('s'+i)
+  for(let i=0;i<130;i++)if(['read',...Array.from({length:i<36?3:15},(_,j)=>'q'+j)].every(k=>S.meta?.sysadmin?.[i]?.[k]===true))ids.push('s'+i)
  }
  for(const k of ids)if(lessonID.test(k)&&b.titles.has(k)){direct.add(k);touch(k,'Зачёт урока')}
  for(let i=1;i<=38;i++){
@@ -90,8 +90,8 @@ function evidence(ctx,m,b,today,now){
   const missed=[l.result,l.transfer].filter(v=>v?.missed>0);
   if(!missed.length)continue;
   const latest=Math.max(...missed.map(v=>v.checkedAt));
-  for(const k of l.lessons)warn(k,'Связанный практикум SOC: есть ошибки в лаборатории',day(latest));
-  socWeak.push({id:l.id,title:l.title,route:l.route,lessons:l.lessons});
+  for(const k of l.lessons)warn(k,'Исторический практикум SOC: повтори теорию связанной темы',day(latest));
+  const topics=l.lessons.filter(k=>lessonID.test(k)&&b.titles.has(k));if(topics.length)socWeak.push({id:l.id,title:l.title,route:route(topics[0]),lessons:topics});
  }
  // Old module exams may predate individual error logs. Use only a module-level signal,
  // not a claim that a particular answer was wrong.
@@ -168,7 +168,6 @@ function render(ctx,id){
   el(card,'p',p.queue.length?'До '+LIMITS[p.minutes]+' заданий (ориентировочно 1–2 минуты на ответ). Сегодня предложено '+p.queue.length+'. В приоритете ошибки, затем просроченные карточки.':'Сегодня нет обязательных повторений. Новые темы лучше сначала изучить.');
   if(p.queue.length){button(card,'Начать повторение',()=>{queue=p.queue.slice();cursor=0;grades=[];question()},true);const list=el(card,'ol',null,'repeat50-plan');for(const c of p.queue){const li=el(list,'li');el(li,'strong',c.title);el(li,'small',c.reason+' · срок '+c.due)}}
   if(p.future.length){const future=el(r,'section',null,'card flat');el(future,'h2','Ближайшие повторения');const list=el(future,'ul',null,'repeat50-plan');for(const q of p.future.slice(0,8)){const li=el(list,'li');el(li,'strong',q.title);el(li,'small',q.due)}if(p.future.length>8)el(future,'p','И ещё '+(p.future.length-8)+' в очереди.','muted')}
-  if(p.socWeak?.length){const c=el(r,'section',null,'card flat');el(c,'h2','Ошибки в практике SOC');el(c,'p','Результаты лабораторий связаны с целыми темами; не означают ошибку в конкретном вопросе урока.','muted');for(const l of p.socWeak)link(c,l.title,l.route)}
   if(p.suggestions.length){const c=el(r,'section',null,'card flat');el(c,'h2','Что изучить дальше');el(c,'p','Это рекомендации карты знаний, а не уже изученные темы.','muted');for(const s of p.suggestions.slice(0,5))link(c,s.title,s.route)}
   const foot=el(r,'div',null,'repeat50-actions');link(foot,'Карта знаний','knowledge49');link(foot,'Прежние карточки','cards');link(foot,'Учебный кабинет','home')
  }

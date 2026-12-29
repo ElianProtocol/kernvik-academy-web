@@ -113,7 +113,7 @@ function render(A,S,save){
  const [,page,raw]=location.hash.split('/'),t=Number(raw);
  const inTopic=Number.isInteger(t)&&t>=0&&t<75;
  const tabs=[['','Обзор'],['topics','Темы'],['plan','Календарь'],['tests','Экзамены'],['errors','Ошибки · '+bad.length]];
- if(rich)tabs.splice(2,0,['labs','Тренажёры']);
+
  const intakeURL='https://donstu.ru/abitur/priemnaya-kampaniya-na-2027-2028-uchebnyy-god/magistr/';
  const programURL='https://donstu.ru/abiturient/master/entrance-programs/';
  const officialLink=(url,label)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>';
@@ -283,7 +283,7 @@ function render(A,S,save){
   questions.push(...related.slice(0,rich?5:related.length));
   let content='',practice='';
   if(rich){
-   const [explain,worked,qs]=ext.notes[t],lab=KVLabs.relevant(t);
+   const [explain,worked,qs]=ext.notes[t];
    const completed=d.solved||{};
    const num=()=>qs.filter((_,i)=>completed[5*t+i]).length;
    const exercise=(q,j)=>{
@@ -297,8 +297,7 @@ function render(A,S,save){
     intro(t)+relatedTopics(t)+
     '<details><summary>Справочник · 10 карточек</summary>'+KVLabs.table(['Понятие','Значение'],deck)+'</details>'+guide(t);
    practice=card('<div class="eyebrow">Самостоятельная работа</div><h2>Решено <span id="dn">'+num()+'</span> из 5</h2><p>Сначала сформулируй ответ, затем выбери вариант. Практика не влияет на оценку за тест.</p>'+
-    qs.map(exercise).join('')+'<details><summary>Пять типичных ошибок</summary>'+KVLabs.table(['Задание','Ошибочный ответ','Как проверить'],qs.map(([p,r,w,y])=>[p,w,y]))+'</details>'+
-    (lab>=0?row(link('labs/'+lab+'/'+t,'Попробовать · '+KVLabs.names[lab],'primary')):''));
+    qs.map(exercise).join('')+'<details><summary>Пять типичных ошибок</summary>'+KVLabs.table(['Задание','Ошибочный ответ','Как проверить'],qs.map(([p,r,w,y])=>[p,w,y]))+'</details>');
    qs.forEach(([prompt,right,wrong,why],j)=>[0,1].forEach(v=>on('try'+j+v,()=>{
     const el=root.querySelector('[data-ex="'+j+'"]');
     el.querySelectorAll('button').forEach(b=>b.classList.toggle('picked',b.dataset.act==='try'+j+v));
@@ -307,9 +306,9 @@ function render(A,S,save){
    })));
    on('closeguide',()=>{const el=root.querySelector('.dguide');el.open=false;el.scrollIntoView({block:'center'})});
   }else{
-   content='<p>'+esc(body)+'</p><p class="dcall">Открыта базовая копия. Для подробных уроков и тренажёров обнови офлайн-копию с интернетом.</p>'+KVLabs.table(['Понятие','Значение'],deck)
+   content='<p>'+esc(body)+'</p><p class="dcall">Открыта базовая копия. Для подробных уроков обнови офлайн-копию с интернетом.</p>'+KVLabs.table(['Понятие','Значение'],deck)
   }
-  show(row(link('topics/'+mod(t),'← '+names[mod(t)])+(rich?link('labs','Тренажёры'):''))+
+  show(row(link('topics/'+mod(t),'← '+names[mod(t)]))+
    card('<div class="eyebrow">Тема '+(t+1)+' / 75</div><h1>'+esc(title)+'</h1>'+content)+practice+
    card('<h2>Закрепление</h2>'+row(btn('read',d.read[t]?'✓ Прочитано':'Отметить прочитанным')+link('cards/'+t,'Карточки · '+known(t)+'/10')+btn('quiz',d.run?'Продолжить попытку':'Тест · '+questions.length,'primary'))+
    '<p class="muted">Лучший тест по теме — '+(d.best[t]==null?'ещё нет':d.best[t]+'%')+'. Для зачёта отметь чтение и набери от 80%.</p>')+
@@ -389,7 +388,7 @@ const stats=names.map((name,m)=>{
    }).join('')+'</div>');return;
  }
  const diag=d.history.find(h=>h.kind==='diag');
- show(head+resume+bookContinue+(book?'':rich?card('<p>В этой копии нет полного учебника. Обнови офлайн-копию через облако при подключении к сети.</p>'):card('<p>Доступна базовая версия. Для тренажёров и новых заданий обнови офлайн-копию.</p>'))+card('<div class="eyebrow">Январь — июнь · 2027</div><h2>'+(next<0?'Все темы зачтены':diag?'Дальше · '+esc(L[next][0]):'Узнай, с чего начать')+'</h2>'+
+ show(head+resume+bookContinue+(book?'':rich?card('<p>В этой копии нет полного учебника. Обнови офлайн-копию через облако при подключении к сети.</p>'):card('<p>Доступна базовая версия. Для подробных тем и заданий обнови офлайн-копию.</p>'))+card('<div class="eyebrow">Январь — июнь · 2027</div><h2>'+(next<0?'Все темы зачтены':diag?'Дальше · '+esc(L[next][0]):'Узнай, с чего начать')+'</h2>'+
  '<p>'+(diag?'Диагностика · '+diag.score+'%. Слабые темы собраны в разделе «Ошибки».':'Пройди диагностику без таймера. Результат покажет, какие темы стоит повторить.')+'</p>'+
  row((!diag&&!d.run?btn('diag','Начать диагностику','primary'):'')+link(next<0?'tests':'lesson/'+next,next<0?'К пробникам':'К теме '+(next+1),diag?'primary':'')+link('plan','План занятий')))+
  '<div class="dgrid">'+card('<div class="eyebrow">Курс</div><h2>'+count+' / 75 тем</h2>'+bar(count,75)+'<p>'+(book?'Теория с нуля · 75 уроков</p><p>':'')+'Знаю карточек · '+Object.values(d.known).filter(Boolean).length+' / 750</p><p>Банк · 750 карточек, 250 расчётных задач'+(rich?' и 375 вопросов по ситуациям. Практика · '+Object.keys(d.solved||{}).length+' / 375':'')+'</p>')+card(series)+'</div>'+

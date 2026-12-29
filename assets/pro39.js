@@ -137,8 +137,8 @@ const routes=[['','Мой профиль'],['jobs','Моя первая рабо
 function render(ctx,id=''){
  const {A,C,S,save,achievementList,exportProgress}=ctx;
  A.replaceChildren();const root=div(A,'pro39'),head=div(root,'header39');
- e(head,'small','KERNVIK    /    '+(window.KVRelease?.version||''),'tag39');e(head,'h1','Кабинет специалиста');const nav=row(head);
- for(const [k,t] of routes){const a=link(nav,t,'pro'+(k?'/'+k:''),k===id||k==='jobs'&&/^jobs-\d+$/.test(id));if(k===id||k==='jobs'&&/^jobs-\d+$/.test(id))a.setAttribute('aria-current','page')}
+ e(head,'small','KERNVIK    /    '+(window.KVRelease?.version||''),'tag39');e(head,'h1',id==='style'?'Оформление':id==='device'?'Резервные копии':'Кабинет специалиста');const nav=row(head);
+ for(const [k,t] of (['style','device'].includes(id)?routes.filter(([k])=>['style','device'].includes(k)):routes)){const a=link(nav,t,'pro'+(k?'/'+k:''),k===id||k==='jobs'&&/^jobs-\d+$/.test(id));if(k===id||k==='jobs'&&/^jobs-\d+$/.test(id))a.setAttribute('aria-current','page')}
  const m=S.meta||{},stats=measure(S),again=()=>render(ctx,id);
  if(id==='jobs'||/^jobs-\d+$/.test(id)){
   let personal=m.work39||{},marks=personal.done||{},drafts=personal.drafts||{};
@@ -171,13 +171,7 @@ function render(ctx,id=''){
    const a=button(g,name,()=>{change({look:key});again()});a.dataset.swatch=key;a.setAttribute('aria-pressed',String((prefs().look||'default')===key))
   }
   e(b,'p','Системная тема использует переключатель светлого и тёмного режима в верхней панели. В AMOLED фон чёрный.');
-  const c=panel(root,'Быстрый доступ на главной'),list=chosen();e(c,'p','Подбери до восьми ссылок и расположи их в удобном порядке.');
-  for(const i of [...list,...widgets.map((_,j)=>j).filter(j=>!list.includes(j))]){
-   const line=div(c,'line39'),label=e(line,'label'),check=e(label,'input');check.type='checkbox';check.checked=list.includes(i);label.append(widgets[i][0]);
-   check.onchange=()=>{change({shortcuts:check.checked?[...list,i]:list.filter(n=>n!==i)});again()};
-   if(check.checked){const j=list.indexOf(i);for(const n of [-1,1]){const a=button(line,n<0?'↑':'↓',()=>{[list[j],list[j+n]]=[list[j+n],list[j]];change({shortcuts:list});again()});a.disabled=list[j+n]==null;a.setAttribute('aria-label',widgets[i][0]+(n<0?' выше':' ниже'))}}
-  }
-  const r=row(c);link(r,'На главную','home',true);link(r,'Порядок курсов','hub/style');link(r,'Состав главной','study');
+  const r=row(b);link(r,'К настройкам','settings',true);link(r,'Акцент','hub/style');
   const d=panel(root,'Чтение и жесты');e(d,'p','В уроке открой «Читалку» и выбери «Режим книги». Листай горизонтальным движением по тексту или кнопками. В обычном режиме «IT-фундамента» тот же жест меняет урок.');link(d,'Открыть IT-фундамент','study/base');return
  }
  if(id==='rack'){

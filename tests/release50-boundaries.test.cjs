@@ -71,5 +71,10 @@ test('complete fresh pack accepts all fields; missing field or validator fails c
 test('old encrypted copy is still decrypted and reported as optional missing 5.0 content, without writing or clearing anything',async()=>{
  const old=mockGate({cached:fixtureMedia(false)});old.window.__test.markOpened();const d=await old.window.KVCheckCopy('fixture password');for(const k of privateFields)assert.equal(d[k],false,k);assert.equal(d.notes,186);assert.deepEqual(old.stats(),{saved:0,cleared:0,loads:1});
  const fresh=mockGate({cached:fixtureMedia(true)});fresh.window.__test.markOpened();const e=await fresh.window.KVCheckCopy('fixture password');for(const k of privateFields)assert.equal(e[k],true,k);assert.deepEqual(fresh.stats(),{saved:0,cleared:0,loads:1});
- const work=asset('work.js');for(const k of privateFields)assert(new RegExp("row\\([^\\n]*data\\."+k+"[^\\n]*'update'\\)").test(work),'old cache optional update UI: '+k);
+ const work=asset('work.js'),active=['real60','visual59','coreAudit51','foundation51','vaultAudit52'],retired=privateFields.filter(k=>!active.includes(k));
+ const rowPattern=k=>new RegExp("row\\([^\\n]*data\\."+k+"[^\\n]*'update'\\)");
+ for(const k of active)assert(rowPattern(k).test(work),'old cache optional update UI: '+k);
+ for(const k of retired)assert(!rowPattern(k).test(work),'retired cache feature not advertised in active UI: '+k);
+ // Retired private banks still pass through the cache validator above; absence
+ // never writes or erases an existing copy merely to hide old feature cards.
 });

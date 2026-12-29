@@ -43,3 +43,8 @@ test('private grammar content is optional on old cache; A0 and technical routes 
  init({englishLab:{topics},beginner:{lessons:[{title:'Day A0',rule:['one','two'],phrases:[['a','b'],['phrase','translation']]}]}});
  assert.equal(unit(30),null);assert.equal(unit(0)[0],'Day A0');assert.equal(unit(320)[2],'line 20-0');assert.ok(unit(382));init(media)
 });
+test('displayed campus shortcuts replace retired IDs without mutating saved choices',()=>{
+ const input=[4,5,7],old=JSON.stringify(input),api=window.KV44;
+ assert.deepEqual([...api.menuChoices(input)],[4,5,7]);assert.deepEqual([...api.activeMenuChoices(input)],[16,17,15]);assert.equal(JSON.stringify(input),old);
+ assert.deepEqual([...api.activeMenuChoices([16,9,15])],[16,17,15]);
+});
