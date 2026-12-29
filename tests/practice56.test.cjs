@@ -117,3 +117,13 @@ test('actual private three gap questions match live lesson entry, no persisted e
  }
  assert.equal(JSON.stringify(h.S),before);
 });
+test('archived practice IDs and historical evidence remain available without simulator navigation',()=>{
+ const h=harness();h.S.meta.career32={terminalDone:{'lin-06':true}};const before=JSON.stringify(h.S);
+ const data=h.api.evidence(h.ctx),entry=item(data,'terminal:lin-06');
+ assert.equal(entry.done,true);
+ const env={window:{},URL};vm.runInNewContext(source('integrated.js'),env);
+ assert.equal(env.window.KVIntegrated.retiredRoute('#'+entry.route),'path62');
+ for(const route of ['lab/1','sysadmin/lab-3','studio/1','socskills51/ss51-01','workshift50/case-demo','study/case-1','train60/demo'])assert.ok(env.window.KVIntegrated.retiredRoute('#'+route),route);
+ assert.equal(env.window.KVIntegrated.retiredRoute('#real60'),null);
+ assert.equal(JSON.stringify(h.S),before);
+});

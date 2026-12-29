@@ -145,3 +145,16 @@ test('5.1 guide keeps neighboring content as canonical lesson links, not duplica
  assert.equal(d.tables.length,1);assert.equal(d.tables[0][0],'Admin 0');assert.ok(d.topicTasks.every(v=>!v[0].includes('Practice 1')));assert.ok(d.checks.every(v=>!v[0].includes('Question 2')));
  assert.equal(d.shelves.length,0);
 });
+test('theory-first guides replace duplicated technical practice with one native recall section',()=>{
+ for(const type of ['i','s','d']){
+  const host=make('div'),data={...fixture(),type,topicTasks:[['Task A','Model A'],['Task B','Model B']],topicChecks:[['Check','Answer'],['Task A','Model A']]};
+  draw(host,data);
+  const tabs=attr(host,'role','tab'),panel=attr(host,'role','tabpanel')[0];
+  assert.equal(cls(host,'recall47-start').length,0);
+  assert(!tabs.some(x=>/Практика по теме|Доп\. задания/.test(x.textContent)));
+  const recall=tabs.filter(x=>x.textContent.startsWith('Самопроверка'));assert.equal(recall.length,1);recall[0].onclick();
+  const prompts=all(panel,x=>x.tagName==='DETAILS');assert.equal(prompts.length,5);assert(prompts.every(d=>!d.open));
+  assert.equal(all(panel,x=>x.tagName==='TEXTAREA'||x.tagName==='INPUT').length,0);
+  assert.equal(all(panel,x=>x.textContent==='Model A').length,1);
+ }
+});

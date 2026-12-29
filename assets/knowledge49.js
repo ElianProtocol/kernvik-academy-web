@@ -108,7 +108,7 @@ window.KVKnowledge49=(()=>{
   const metrics=[['Уникальных навыков',summary.total],['Освоено по урокам',summary.learned],['Осталось',summary.remaining],['Готово к изучению',model.skills.filter(s=>s.status==='ready').length]];
   for(const [title,value] of metrics){const c=el(grid,'div',null,'k49-card k49-metric');el(c,'small',title);el(c,'strong',value)}
   const progress=el(root,'section',null,'k49-card k49-progress');el(progress,'h2','Покрытие карты знаний');const row=el(progress,'div',null,'k49-row');el(row,'strong',summary.percent+'%');el(row,'span',summary.learned+' из '+summary.total+' отдельных навыков');const meter=el(progress,'progress');meter.max=Math.max(1,summary.total);meter.value=summary.learned;meter.setAttribute('aria-label','Освоено навыков по завершённым урокам');
-  el(progress,'p','«Освоено по урокам» означает связь с непосредственно завершённым уроком. Это не отдельный экзамен и не подтверждение профессиональной квалификации. Перенос покрытия не завершает урок, не начисляет оценки и не меняет прежний прогресс.','k49-note')
+  el(progress,'p','«Освоено по урокам» означает связь с непосредственно завершённым уроком после изучения и проверки знаний. Это не отдельный экзамен и не подтверждение профессиональной квалификации. Перенос покрытия не завершает урок, не начисляет оценки и не меняет прежний прогресс.','k49-note')
  }
  function courseSummary(root,model){
   const section=el(root,'section',null,'k49-card');el(section,'h2','Перекрытие двух курсов');el(section,'p','Каждая карточка учитывает только уроки своего курса. Покрытие связанных навыков отделено от прямого завершения.');
@@ -279,7 +279,7 @@ window.KVKnowledge49=(()=>{
   function detail(){
    side.replaceChildren();
    if(chosenEdge){
-    const e=chosenEdge;el(side,'small','ПРЕДПОСЫЛКА');el(side,'h3','Связь навыков');el(side,'p','Сначала полезно освоить первый навык, чтобы перейти ко второму. Связь не засчитывает уроки автоматически.');
+    const e=chosenEdge;el(side,'small','ПРЕДПОСЫЛКА');el(side,'h3','Связь навыков');el(side,'p','Рекомендуемый порядок изучения: сначала полезно освоить первый навык, затем второй. Ни один урок не заблокирован; связи не засчитывают уроки автоматически.');
     nodeButton(side,e.from.id);el(side,'p','↓');nodeButton(side,e.to.id);button(side,'Снять выделение',clear);return
    }
    const n=by.get(chosen);
@@ -290,7 +290,7 @@ window.KVKnowledge49=(()=>{
     el(side,'h4','Откуда получено покрытие');for(const [prefix,title] of [['s','Системное администрирование'],['i','Информационная безопасность']]){const source=n.sources.filter(id=>id[0]===prefix);if(source.length){el(side,'div',title,'k49-lesson-group');source.forEach(id=>addLesson(side,id,ctx,'direct'))}}
    }
    if(n.prerequisites.length){el(side,'h4','Что нужно знать раньше');for(const id of n.prerequisites){const p=by.get(id),row=el(side,'div',null,'k49-detail-link');nodeButton(row,id);if(p)chip(row,p.status);const e=graph.edges.find(x=>x.from.id===id&&x.to.id===n.id);if(e)button(row,'Связь',()=>selectEdge(e,true),'k49-edge-button')}}
-   else el(side,'p','Базовый навык: обязательных предпосылок в карте нет.','k49-note');
+   else el(side,'p','Базовый навык: дополнительных предпосылок в карте нет.','k49-note');
    if(n.missingPrerequisites?.length){el(side,'h4','Сначала повтори');n.missingPrerequisites.forEach(id=>nodeButton(side,id))}
    const next=dependent.get(n.id)||[];if(next.length){el(side,'h4','Что открывает');for(const id of next){const row=el(side,'div',null,'k49-detail-link');nodeButton(row,id);const e=graph.edges.find(x=>x.from.id===n.id&&x.to.id===id);if(e)button(row,'Связь',()=>selectEdge(e,true),'k49-edge-button')}}
    const lessons=skillLessons.get(n.id)||[];
@@ -365,7 +365,7 @@ window.KVKnowledge49=(()=>{
   return {choose,applyFilter}
  }
  function render(ctx,id=''){
-  dispose();const {A}=ctx;A.replaceChildren();const root=el(A,'div',null,'knowledge49'),head=el(root,'header',null,'k49-hero');el(head,'small','KERNVIK · КАРТА ЗНАНИЙ');el(head,'h1','Карта навыков');el(head,'p','Посмотри, как связаны системное администрирование и информационная безопасность, что покрыто изученными уроками и какие темы предстоят.');
+  dispose();const {A}=ctx;A.replaceChildren();const root=el(A,'div',null,'knowledge49'),head=el(root,'header',null,'k49-hero');el(head,'small','KERNVIK · КАРТА ЗНАНИЙ');el(head,'h1','Карта навыков');el(head,'p','Посмотри, как связаны системное администрирование и информационная безопасность, что покрыто изученными уроками и какие темы предстоят. Все связанные уроки доступны, предпосылки только подсказывают порядок обучения.');
   const nav=el(head,'nav',null,'k49-nav');nav.setAttribute('aria-label','Разделы карты знаний');
   const map=link(nav,'Граф навыков','knowledge49','btn'+(id!=='gaps'?' primary':'')),gaps=link(nav,'Пробелы и уроки','knowledge49/gaps','btn'+(id==='gaps'?' primary':''));(id==='gaps'?gaps:map).setAttribute('aria-current','page');
   const core=window.KVKnowledge49Core,mapping=media.knowledge49;

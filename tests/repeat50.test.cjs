@@ -52,3 +52,16 @@ test('stale tab guard prevents overwriting an unrelated stored edit',()=>{
  global.KVProgress={freshFor:()=>false,writable:()=>true};
  try{assert.equal(R.persist({S,save:()=>n++},{revision:1,minutes:5,items:{'i1:q0':rec()}}),'stale');assert.equal(n,0);assert.equal(JSON.stringify(S),before)}finally{global.KVProgress=prior}
 });
+
+test('theory-only SA passes enroll concept cards but retain old practice cards only if scheduled explicitly',()=>{const media={...m,sysadmin46:null};const S={meta:{sysadmin:{0:{read:true,q0:true,q1:true,q2:true}}}};const old=JSON.stringify(S);const b=R.bank(C,media);assert(b.cards.has('s0:p0'));assert(!b.defaults.get('s0').includes('s0:p0'));const p=R.plan(ctx(S),media,5,now);assert(p.cards.some(c=>c.id==='s0:t0'));assert(!p.cards.some(c=>c.id==='s0:p0'));assert.equal(JSON.stringify(S),old);S.meta.repeat50={revision:1,minutes:5,items:{'s0:p0':rec()}};assert(R.plan(ctx(S),media,5,now).cards.some(c=>c.id==='s0:p0'))});
+test('historical SOC errors suggest ordinary lesson recall without simulator links or panels',()=>{
+ const {A,K,root,find}=fake(),S={meta:{}},before=JSON.stringify(S);
+ root.KVMastery54={socEvidence:()=>({labs:[{id:'demo',title:'Retired simulated lab',route:'socskills51/demo',lessons:['i1'],result:{missed:1,checkedAt:now}}]})};
+ K.init(m);const p=K.plan({C,S},m,15,now);
+ assert(p.cards.some(c=>c.lesson==='i1'&&c.reason.includes('практикум SOC')));
+ assert.equal(p.socWeak[0].route,'lesson/1');
+ K.render({A,C,S,save(){throw Error('must not save')}});
+ assert(!A.textContent.includes('Ошибки в практике SOC'));
+ assert(!find(A,n=>typeof n.href==='string'&&n.href.startsWith('#socskills51/')));
+ assert.equal(JSON.stringify(S),before);
+});

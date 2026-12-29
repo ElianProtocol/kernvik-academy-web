@@ -24,6 +24,9 @@ test('Windows and PowerShell case-insensitive command forms, pipe/comma spacing;
 test('natural-text and numeric practice entries preserve intended insensitive matching',()=>{
  assert(m('  СЛОТЫ И  ПЛАНКИ ',['планки и слоты','слоты и планки']));assert(m(' HＴＴＰ 200 ',['200','HTTP 200']));assert(m('62',['62']));assert(!m('63',['62']));assert(m('Read','READ'));assert(m('SELECT','select'));assert(m('$#','$#'));assert(!m('$1','$#'));
 });
-test('both legacy 36 and expanded 130 practice screens call the same helper; no evaluation or history rewrite',()=>{
- assert.match(src,/saAnswerMatches\(field\.value,l\.practice\[1\]\)/);assert.match(src,/saAnswerMatches\(f\.value,answers\)/);assert(!/\b(?:eval|Function)\s*\(/.test(src.slice(start,end)));assert(!/S\.meta|localStorage|save\(/.test(src.slice(start,end)));
+test('answer normalization stays a pure legacy utility; course screens no longer grade simulation responses',()=>{
+ const legacy=src.slice(src.indexOf('function sysadmin(A'),src.indexOf('/* Academy 3.0'));
+ const expanded=src.slice(src.indexOf('function sysadmin30(A'),src.indexOf('function linkLegacy'));
+ for(const screen of [legacy,expanded]){assert.doesNotMatch(screen,/saAnswerMatches\(|\.onsubmit\s*=|writeLab\(/);assert.match(screen,/Разобранные примеры/)}
+ assert(!/\b(?:eval|Function)\s*\(/.test(src.slice(start,end)));assert(!/S\.meta|localStorage|save\(/.test(src.slice(start,end)));
 });

@@ -60,15 +60,17 @@ test('short lesson diagnostic hides feedback until answer, gives separate self-c
  assert(h.A.textContent.includes('Проверяемые ответы: 1/2'));assert(h.A.textContent.includes('Самооценка воспроизведения: 1/1'));assert(h.A.textContent.includes('Рекомендация'));
  assert.equal(JSON.stringify(h.S),before);assert.equal(h.writes(),0);
 });
-test('readiness and repeat use real lab-level links, no individual question claims or writes',()=>{
+test('legacy readiness evidence and repeat theory links make no individual question claims or writes',()=>{
  const h=harness(),before=JSON.stringify(h.S);h.window.KVReadiness50.render(h.ctx,'soc');assert(h.A.textContent.includes('Практикум SOC'));assert(h.A.textContent.includes('Проверено 1 / 4'));assert(!h.A.textContent.includes('SysAdmin): 0 / 0'));
  assert(walk(h.A,n=>n.href==='#socskills51/ss51-01').length);assert(walk(h.A,n=>n.href==='#lesson/2').length);assert(!h.A.textContent.includes('Private explanation'));
  const p=h.window.KVRepeat50.plan(h.ctx,h.media,15,now);
  assert(p.cards.some(c=>c.lesson==='i1'&&c.reason.includes('практикум SOC')));assert(p.cards.some(c=>c.lesson==='i2'&&c.reason.includes('практикум SOC')));assert(!p.cards.some(c=>c.lesson==='i3'&&c.reason.includes('практикум SOC')));
- assert.equal(p.socWeak.length,1);assert.equal(p.socWeak[0].route,'socskills51/ss51-01');
+ assert.equal(p.socWeak.length,1);assert.equal(p.socWeak[0].route,'lesson/1');
  assert.equal(JSON.stringify(h.S),before);assert.equal(h.writes(),0);
 });
 test('offline fallback without graph or supplements retains lesson evidence and can use existing quiz only',()=>{
  const h=harness(),M=h.window.KVMastery54;M.init({sysadmin:h.media.sysadmin});const data=M.model(h.ctx,now);assert.equal(data.skills.length,0);assert.equal(data.rows.i1.passed,true);assert.equal(data.rows.i1.practiceVerified,false);
  assert.equal(M.diagnostic(h.ctx,'i1').length,2);assert.equal(M.diagnostic(h.ctx,'s129').length,0);assert.equal(M.fromRoute('#lesson/39'),null);assert.equal(M.fromRoute('sysadmin/lesson-130'),null);
 });
+
+test('SA mastery uses theory flags independently of old practice',()=>{const h=harness();h.S.meta.sysadmin[0]={read:true,q0:true,q1:true,q2:true};const before=JSON.stringify(h.S);const row=h.window.KVMastery54.model(h.ctx,now).rows.s0;assert.equal(row.passed,true);assert.equal(row.practiceMarks,0);assert.equal(JSON.stringify(h.S),before)});

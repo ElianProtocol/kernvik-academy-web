@@ -22,10 +22,16 @@ test('actual A0 and IT lesson buttons use canonical routes, including back and n
  h.render();h.click('2. IT 1');assert.equal(h.location.hash,'#english/it1');h.render();assert.equal(h.A.querySelector('#en-body').dataset.unit,'it1');
  h.click('Следующий урок →');assert.equal(h.location.hash,'#english/it2');h.render();h.click('← Назад');assert.equal(h.location.hash,'#english/it');assert.equal(JSON.stringify(h.S),before)
 });
-test('IT foundation uses existing syntax matcher, canonical related material with older copy fallback, and preserves old completion',()=>{
+test('IT foundation keeps old references but uses canonical lessons and a worked real-PC example without fake grading',()=>{
  const study=fs.readFileSync(require.resolve('../assets/study38.js'),'utf8');
- assert.match(study,/window\.KVWork\.saAnswerMatches\(a\.value,l\.practice\[1\]\)/);
- assert.match(study,/if\(available\)link\(expanded,'Открыть полную главу',canonical\);else/);
- assert.match(study,/v\.done\?\.\[idx\]\?'✓ Практика ранее зачтена'/);
- assert.doesNotMatch(study,/l\.practice\[1\]\.some\(t=>norm/);
+ const branch=study.slice(study.indexOf("if(id.startsWith('read-')&&lesson(idx))"),study.indexOf("if(id==='fix')"));
+ assert.match(branch,/if\(available\)link\(expanded,'Открыть полную главу',canonical\);else/);
+ assert.match(branch,/el\(model,'code',l\.practice\[1\]\[0\]\)/);
+ assert.match(branch,/el\(model,'p',l\.practice\[2\]\)/);
+ assert.match(branch,/link\(r,'Основной урок и проверка знаний','sysadmin\/lesson-'\+i,true\)/);
+ assert.doesNotMatch(branch,/saAnswerMatches|grade\(|el\(practice,'input'|d\.done/);
+ assert.match(study,/done=i=>!!v\.done\?\.\[i\]\|\|canonicalStats\?\.complete/);
+ const window={};vm.runInNewContext(study,{window});
+ const routes=Array.from({length:75},(_,i)=>window.KV38.canonical(i));
+ assert.equal(new Set(routes).size,75);assert(routes.every(r=>/^sysadmin\/lesson-\d+$/.test(r)));assert.equal(routes[0],'sysadmin/lesson-0');assert.equal(routes[74],'sysadmin/lesson-34');assert.equal(window.KV38.canonical(-1),null);assert.equal(window.KV38.canonical(75),null);
 });

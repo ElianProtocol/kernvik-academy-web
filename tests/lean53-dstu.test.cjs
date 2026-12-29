@@ -134,3 +134,12 @@ test('a successful detached DGTU commit supports consecutive actions without mut
  const e=env(bank(),{empty:true});e.render('#dstu/lesson/0');e.click('read');const first=e.S.meta.dstu27;assert.equal(first.read[0],true);
  e.click('read');assert.equal(e.S.meta.dstu27.read[0],false);assert.equal(first.read[0],true);assert.equal(e.saves(),2);
 });
+test('DGTU theory and ordinary recall remain without simulator navigation',()=>{
+ const e=env(bank()),before=JSON.stringify(e.S);
+ for(let i=0;i<75;i++){
+  const h=e.render('#dstu/lesson/'+i);
+  assert(!h.includes('href="#dstu/labs'),i);assert.match(h,/Карточки/);assert.match(h,/Закрепление/);assert.match(h,/Тест ·/);
+ }
+ assert(!e.render('#dstu').includes('href="#dstu/labs'));
+ assert.equal(JSON.stringify(e.S),before);
+});

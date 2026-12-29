@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=name=>fs.readFileSync(require.resolve('../assets/'+name),'utf8');
 class Node{
- constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.attrs={};this.dataset={};this.className='';this._text='';this.value='';this.hidden=false;this.isConnected=true;this.style={};this.open=false;this.classList={contains:k=>this.className.split(' ').includes(k),add:k=>this.classList.toggle(k,true),remove:k=>this.classList.toggle(k,false),toggle:(k,on)=>{let a=new Set(this.className.split(' ').filter(Boolean));if(on??!a.has(k))a.add(k);else a.delete(k);this.className=[...a].join(' ')}}}
+ constructor(tag){this.tagName=tag.toUpperCase();this.events={};this.children=[];this.attrs={};this.dataset={};this.className='';this._text='';this.value='';this.hidden=false;this.isConnected=true;this.style={};this.open=false;this.classList={contains:k=>this.className.split(' ').includes(k),add:k=>this.classList.toggle(k,true),remove:k=>this.classList.toggle(k,false),toggle:(k,on)=>{let a=new Set(this.className.split(' ').filter(Boolean));if(on??!a.has(k))a.add(k);else a.delete(k);this.className=[...a].join(' ')}}}
  set textContent(v){this._text=String(v);this.replaceChildren()}
  get textContent(){return this._text+this.children.map(n=>n.textContent).join(' ')}
  detach(n){if(n.parent)n.parent.children.splice(n.parent.children.indexOf(n),1);n.parent=null}
@@ -12,6 +12,7 @@ class Node{
  replaceWith(n){if(!this.parent)return;let p=this.parent;p.detach(n);const i=p.children.indexOf(this);p.children[i]=n;n.parent=p;this.parent=null;this.isConnected=false}
  remove(){if(this.parent)this.parent.detach(this);this.isConnected=false}
  setAttribute(k,v){this.attrs[k]=String(v)}
+ addEventListener(k,v){this.events[k]=v}
  getAttribute(k){return this.attrs[k]??null}
  get hash(){return this.href?.startsWith('#')?this.href:''}
  getContext(){return null}
@@ -99,13 +100,21 @@ test('one visible plan, explicit owner-scoped preference writes, and stale detac
  api.init(e.media);const b=api.render(e.ctx,e.A);assert.equal(b.querySelectorAll('select')[0].value,'soc');assert.equal(b.querySelectorAll('select')[1].value,'30');
  assert.equal(JSON.stringify(e.S),before);assert.equal(e.progressWrites(),0);
 });
-test('actual home decorator and Study Center render the same plan, preserve old resume and legacy six-month schedule',()=>{
+test('active home is theory path and calendar only; historical Study Center and resume remain compatible when called directly',()=>{
  const e=setup(),{A,window,ctx}=e,home=el('div'),welcome=el('header'),tracks=el('div');home.className='academy-home';welcome.className='academy-welcome';tracks.className='academy-tracks';home.append(welcome,tracks);A.append(home);
+ const stage={id:'sa-first',title:'Foundation theory',total:1,covered:0,lessons:[],practice:[],next:{kind:'lesson',title:'Lesson',route:'lesson/2',available:true}};
+ window.KVProtected=true;window.location=e.location;window.KVPath62Core={model:()=>({available:true,total:1,covered:0,phases:[{id:'base',title:'Foundation',kind:'base',stages:[stage],total:1,covered:0}],current:{phaseId:'base',stageId:'sa-first',...stage.next}})};
+ for(const name of ['path62.js','plan63.js'])vm.runInNewContext(source(name),e.box);
+ window.KVPath62.init(e.media);window.KVPlan63.init(e.media);
  window.KVUX35.afterRender(ctx,'home');
- assert.equal(A.querySelectorAll('.today54').length,1);
- assert.ok(links(A).some(([t,r])=>t==='Продолжить →'&&r==='#lesson/2'));
- assert.ok(links(A).some(([t,r])=>t==='Начать занятие →'&&r==='#repeat50/5'));
- assert.equal(e.mastery(),1);
+ assert.equal(A.querySelectorAll('.today54').length,0);
+ assert.equal(A.querySelectorAll('.path62-home').length,1);
+ assert.equal(A.querySelectorAll('.p63-shortcut').length,1);
+ assert.ok(links(A).some(([t,r])=>t==='Продолжить обучение →'&&r==='#lesson/2'));
+ assert.ok(links(A).some(([t,r])=>t==='План на сегодня'&&r==='#plan63'));
+ assert.ok(links(A).some(([t,r])=>t==='Повторение'&&r==='#repeat50/5'));
+ assert.ok(!links(A).some(([,r])=>/^#(?:study|career|homelab|exam49|workshift50|cdc|portfolio50|interview50)(?:\/|$)/.test(r)));
+ assert.equal(e.mastery(),0);
  e.location.hash='#foundation51/soc';window.KVUX35.afterRender(ctx,'foundation51');assert.equal(JSON.parse(e.storage.get('kv-ux35:owner-a')).last,'lesson/2');
  e.location.hash='#study';window.KV38.render(ctx,'');
  assert.equal(A.querySelectorAll('.today54').length,1);

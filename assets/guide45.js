@@ -216,9 +216,10 @@ function recall(list){
 }
 function draw(host,data){
  const {compact=false,type,parts,cards,checks,tasks,mistakes,cases,shelves,tables,visuals=[],extra,relatedLinks=[],sourceLinks=[],topicTasks=tasks,topicChecks=checks}=data;
+ const theoryOnly=['i','s','d'].includes(type);
  const root=el(host,'section',null,'guide45 panel39'),id='guide45-'+(++guideId);
  const label=el(root,'h2',compact?'Основное · разбор темы':'Пошаговый разбор','guide45-heading');label.id=id;root.setAttribute('aria-labelledby',id);
- const start=el(root,'button','Начать практику без подсказок','recall47-start');start.type='button';
+ const start=theoryOnly?null:el(root,'button','Начать практику без подсказок','recall47-start');if(start)start.type='button';
  if(extra){
   const block=el(root,'section',null,'foundation45');
   el(block,'h3','Основы темы с нуля');el(block,'p',extra.foundation);
@@ -272,7 +273,7 @@ function draw(host,data){
   }
   return index
  }
- if(compact)tab('Основное',p=>{el(p,'p','Сначала изучи текущую тему. Схемы, подробные примеры и дополнительные задания открывай по необходимости.');if(cases.length){const [name,text]=cases[0];el(p,'h3',name);el(p,'p',text,'example45')}},false,true);
+ if(compact)tab('Основное',p=>{el(p,'p','Сначала изучи текущую тему. Схемы, подробные примеры и вопросы для повторения открывай по необходимости.');if(cases.length){const [name,text]=cases[0];el(p,'h3',name);el(p,'p',text,'example45')}},false,true);
  if(visuals.length||tables.length)tab('Схемы и таблицы',p=>{
   visuals.forEach(v=>diagram(p,v));
   for(const [title,rows] of tables){const a=el(p,'table');el(a,'caption',title);const g=el(a,'tbody');for(const [x,y] of rows){const tr=el(g,'tr');el(tr,'th',x).scope='row';el(tr,'td',y)}}
@@ -298,16 +299,22 @@ function draw(host,data){
    list.forEach(([q,a,w],j)=>{const d=detail(p,(j+1)+'. '+q);el(d,'strong',a);if(w)el(d,'p',w)})
   })
  }
- const practice=topicTasks.length?tab('Практика по теме · '+topicTasks.length,recall(topicTasks),true):-1;
+ const practice=!theoryOnly&&topicTasks.length?tab('Практика по теме · '+topicTasks.length,recall(topicTasks),true):-1;
  if(cards.length)quiz('Карточки',cards);
- if(topicChecks.length)tab('Самопроверка темы · '+topicChecks.length,recall(topicChecks),true);
+ if(!theoryOnly&&topicChecks.length)tab('Самопроверка темы · '+topicChecks.length,recall(topicChecks),true);
  const extraQuestions=[],used=new Set([...topicTasks,...topicChecks].map(x=>x[0]));
  for(const item of [...tasks,...checks])if(!used.has(item[0])){used.add(item[0]);extraQuestions.push(item)};
- if(extraQuestions.length)tab('Доп. задания · '+extraQuestions.length,recall(extraQuestions),true);
+ if(theoryOnly){
+  const unique=new Map();for(const item of [...topicChecks,...topicTasks,...extraQuestions])if(!unique.has(item[0]))unique.set(item[0],item);
+  const questions=[...unique.values()];
+  if(questions.length)tab('Самопроверка · '+questions.length,p=>{el(p,'p','Ответь вслух или на бумаге, затем раскрой образец. Команды и действия выполняй только на своём учебном ПК, не в симуляторе.');
+   const question=(host,[q,a,w],i)=>{const d=detail(host,(i+1)+'. '+q);el(d,'strong',a);if(w)el(d,'p',w)};
+   questions.slice(0,5).forEach((item,i)=>question(p,item,i));if(questions.length>5){const rest=detail(p,'Остальные вопросы и разборы · '+(questions.length-5));questions.slice(5).forEach((item,i)=>question(rest,item,i+5))}
+  });
+ }else if(extraQuestions.length)tab('Доп. задания · '+extraQuestions.length,recall(extraQuestions),true);
  // The learner sees the initial explanation before optional practice.
  const opening=root.querySelector('.foundation45')||Array.from(root.children).find(node=>node.tagName==='P');
- if(opening?.after)opening.after(start);
- start.hidden=practice<0;start.onclick=()=>{if(practice>=0)activate(practice,true)};
+ if(start){if(opening?.after)opening.after(start);start.hidden=practice<0;start.onclick=()=>{if(practice>=0)activate(practice,true)}};
  activate(0)
 }
 const englishWatches=new WeakSet();

@@ -202,7 +202,7 @@ function settings53(ctx){
  focusButton.classList.add('settings53-focus');
  function refreshFocus(){const on=document.body.classList.contains('kv35-focus');focusButton.setAttribute('aria-pressed',String(on));focusButton.textContent=on?'Фокус: включён':'Фокус: выключен';focusButton.disabled=!document.getElementById('kv35-focus')}
  refreshFocus();refreshTheme();
- link(row(look),'Акцент и порядок курсов','hub/style');link(row(look),'Темы и быстрый доступ','pro/style');
+ link(row(look),'Акцент темы','hub/style');link(row(look),'Темы оформления','pro/style');
  const learning=card('Обучение','Параметры читалки и учебного дня сохраняются вместе с прогрессом и могут синхронизироваться.','theory');
  const prefStatus=message(learning);
  const opts={size:[['0','16 px'],['1','19 px'],['2','22 px'],['3','25 px']],spacing:[['0','1,45'],['1','1,75'],['2','2,00']]};
@@ -234,7 +234,7 @@ function settings53(ctx){
  }
  toggle('eco','Экономия батареи');toggle('light','Короткий учебный день');
  prefText(learning,'Основное и подробное','В учебных разделах начни с основного разбора. Схемы и дополнительную теорию раскрывай по необходимости.');
- link(row(learning),'Настроить учебный день','study');link(row(learning),'Готовность к профессии','readiness50');
+ link(row(learning),'План обучения','plan63');
  const account=card('Аккаунт и синхронизация','Локальный прогресс и облачная синхронизация.','profile');
  const cloudStatus=message(account);
  function accountState(){
@@ -256,7 +256,7 @@ function settings53(ctx){
  const danger=card('Сброс прогресса','Необратимое действие. Не используй его для исправления оформления или офлайн-копии.','settings');danger.classList.add('settings53-danger');
  const collapse=el(danger,'details',null,'settings53-danger-box');el(collapse,'summary','Расширенные действия · полный сброс');
  el(collapse,'p','Сброс удаляет учебные результаты, заметки и отметки в этом браузере; изменения могут синхронизироваться и затронуть другие устройства. Сначала скачай резервную копию. Будет запрошено слово СБРОС, создан локальный снимок и показано подтверждение.');const resetRow=row(collapse);
- const about=el(root,'footer',null,'settings53-about');el(about,'strong','KERNVIK Security Academy');el(about,'p','Учебная среда. Виртуальные задания не запускают команды и не проверяют реальную инфраструктуру автоматически. Проверяй наличие офлайн-материалов перед поездкой.');
+ const about=el(root,'footer',null,'settings53-about');el(about,'strong','KERNVIK Security Academy');el(about,'p','Учебная среда для теории, повторения и контроля знаний. Настоящая практика — на собственном ПК или в разрешённой виртуальной машине. Проверяй наличие офлайн-материалов перед поездкой.');
  if(window.KVRelease?.version)el(about,'small','Версия '+window.KVRelease.version);
  // Move only after the new layout is built: all existing listeners survive.
  themes.append(original.darkTheme,original.lightTheme);
@@ -266,10 +266,19 @@ function settings53(ctx){
 }
 
 function afterRender(ctx,route){
- try{KV36.theme(ctx.S);KV37.decorate(ctx.A,ctx.S,route);toolbar();recordRoute(location.hash.slice(1));if(route==='home')home(ctx);if(route==='ready')storage(ctx);KV38.decorate(ctx,route);KV44.decorate(ctx,route);KV38.attachReader?.(ctx,route);KV39.decorate(ctx,route);if(route==='settings')settings53(ctx);if(route==='home')refineHome(ctx.A,ctx);window.KVIntegrated?.updateBreadcrumb()}catch(e){console.warn('Academy 3.5 UI:',e)}
- try{window.KVMastery54?.decorate?.(ctx,route)}catch(e){console.warn('Academy mastery UI:',e)}
- try{window.KVToday54?.decorate?.(ctx,route)}catch(e){console.warn('Academy daily session UI:',e)}
- try{window.KVCampaign61?.decorate(ctx,route)}catch(e){console.warn('Academy campaign UI:',e)}
+ try{
+  KV36.theme(ctx.S);toolbar();
+  if(!window.KVIntegrated?.retiredRoute?.(location.hash))recordRoute(location.hash.slice(1));
+  if(route==='ready')storage(ctx);
+  // Preserve settings safeguards, reading preferences and backups, without
+  // mounting the old dashboard, game or simulated-work decorations.
+  KV38.decorate(ctx,route==='home'?'':route);
+  KV44.decorate(ctx,route);KV38.attachReader?.(ctx,route);
+  KV39.decorate(ctx,route==='home'?'':route);
+  if(route==='settings')settings53(ctx);
+  if(route==='home')window.KVPath62?.organizeHome(ctx,ctx.A.querySelector('.academy-home'));
+  window.KVIntegrated?.updateBreadcrumb()
+ }catch(e){console.warn('Academy study UI:',e)}
  try{window.KVPath62?.decorate(ctx,route)}catch(e){console.warn('Academy path UI:',e)}
  try{window.KVPlan63?.decorate(ctx,route)}catch(e){console.warn('Academy half-year plan UI:',e)}
 }
